@@ -32,3 +32,30 @@ describe('authApi permissions', () => {
     expect(await authApi.permissions()).toEqual(['catalog_product.read'])
   })
 })
+
+describe('authApi session', () => {
+  beforeEach(() => get.mockReset())
+
+  it('memetakan username dan has_password', async () => {
+    get.mockImplementation(async (url: string) =>
+      url === '/auth/me'
+        ? {
+            id: 'u1',
+            name: 'Budi',
+            email: 'b@x.id',
+            username: 'budi.s',
+            has_password: true,
+            permissions: [],
+            roles: [],
+            profile: { avatar_url: 'https://cdn/a.png' },
+          }
+        : [],
+    )
+
+    const { user } = await authApi.session()
+
+    expect(user.username).toBe('budi.s')
+    expect(user.hasPassword).toBe(true)
+    expect(user.avatarUrl).toBe('https://cdn/a.png')
+  })
+})

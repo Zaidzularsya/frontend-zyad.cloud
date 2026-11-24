@@ -28,6 +28,7 @@ interface RawCurrentUserResponse {
   name: string
   email: string
   username?: string
+  has_password?: boolean
   status: string
   roles: string[]
   permissions: string[]
@@ -247,6 +248,8 @@ export const authApi = {
         name: raw.name,
         email: raw.email,
         avatarUrl: raw.profile?.avatar_url,
+        username: raw.username,
+        hasPassword: raw.has_password,
         permissions: mergePermissions(raw.permissions, raw.active_organization_permissions),
         roles: raw.roles,
       },

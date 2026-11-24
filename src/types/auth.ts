@@ -168,6 +168,9 @@ export interface AuthUser {
   name: string
   email: string
   avatarUrl?: string
+  username?: string
+  /** Hanya terisi bila server menyertakan `has_password`; sumber utamanya `/users/me`. */
+  hasPassword?: boolean
   permissions: Permission[]
   roles?: string[]
 }

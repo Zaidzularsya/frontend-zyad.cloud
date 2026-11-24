@@ -13,6 +13,7 @@ import {
   Search,
   ShieldCheck,
   Sun,
+  UserCircle2,
 } from 'lucide-vue-next'
 
 import { useAppStore } from '@/stores/app.store'
@@ -26,6 +27,8 @@ const router = useRouter()
 const route = useRoute()
 
 const isPlatformMode = computed(() => route.path.startsWith('/platform'))
+const profileRouteName = computed(() => (isPlatformMode.value ? 'platform-profile' : 'profile'))
+const userInitial = computed(() => auth.user?.name?.charAt(0).toUpperCase() ?? '')
 
 const accountMenuOpen = ref(false)
 const accountMenuRef = ref<HTMLElement | null>(null)
@@ -123,10 +126,17 @@ onBeforeUnmount(() => {
           class="flex items-center gap-3 rounded-full border px-2 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-900"
           @click.stop="accountMenuOpen = !accountMenuOpen"
         >
+          <img
+            v-if="auth.user?.avatarUrl"
+            :src="auth.user.avatarUrl"
+            :alt="auth.user.name"
+            class="size-9 rounded-full object-cover"
+          />
           <span
+            v-else
             class="grid size-9 place-items-center rounded-full bg-brand-100 font-semibold text-brand-700"
           >
-            {{ auth.user?.name?.charAt(0).toUpperCase() }}
+            {{ userInitial }}
           </span>
           <span class="hidden text-left sm:block">
             <p class="text-sm font-semibold leading-5">{{ auth.user?.name }}</p>
@@ -178,6 +188,14 @@ onBeforeUnmount(() => {
               </code>
             </span>
           </button>
+          <RouterLink
+            :to="{ name: profileRouteName }"
+            class="flex items-center gap-3 border-b px-4 py-3 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-900"
+            @click="accountMenuOpen = false"
+          >
+            <UserCircle2 class="size-4 text-gray-500" />
+            Profil
+          </RouterLink>
           <button
             class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
             @click="logout"
