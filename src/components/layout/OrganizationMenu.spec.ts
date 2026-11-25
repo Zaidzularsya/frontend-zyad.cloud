@@ -13,7 +13,7 @@ import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
 import OrganizationMenu from './OrganizationMenu.vue'
 
-function mountMenu(permissions: string[]) {
+function mountMenu(permissions: string[], attach = false) {
   setActivePinia(createPinia())
   const auth = useAuthStore()
   auth.user = { name: 'Budi', email: 'b@x.id', permissions } as never
@@ -22,6 +22,7 @@ function mountMenu(permissions: string[]) {
   tenant.tenants = [{ id: 'org-123', name: 'Acme' }] as never
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return mount(OrganizationMenu, {
+    attachTo: attach ? document.body : undefined,
     global: {
       plugins: [[VueQueryPlugin, { queryClient: client }]],
       stubs: { RouterLink: { template: '<a><slot /></a>' } },
@@ -30,6 +31,29 @@ function mountMenu(permissions: string[]) {
 }
 
 describe('OrganizationMenu', () => {
+  it('closes on Escape', async () => {
+    const w = mountMenu(['organization.billing.read'], true)
+    await flushPromises()
+    await w.get('button[aria-controls]').trigger('click')
+    expect(w.text()).toContain('Organization ID')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(w.text()).not.toContain('Organization ID')
+    w.unmount()
+  })
+
+  it('does not throw when clipboard write is rejected', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    })
+    const w = mountMenu(['organization.billing.read'])
+    await flushPromises()
+    await w.get('button[aria-controls]').trigger('click')
+    await w.get('button[aria-label="Salin Organization ID"]').trigger('click')
+    await flushPromises()
+    expect(w.find('button[aria-label="Salin Organization ID"]').exists()).toBe(true)
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     subscription.mockResolvedValue({ product: { name: 'Pro' } })
@@ -46,7 +70,7 @@ describe('OrganizationMenu', () => {
     await flushPromises()
     expect(w.text()).toContain('Acme')
     expect(w.text()).toContain('Paket Pro')
-    await w.get('button[aria-haspopup="menu"]').trigger('click')
+    await w.get('button[aria-controls]').trigger('click')
     const text = w.text()
     expect(text).toContain('Organization ID')
     expect(text).toContain('org-123')
@@ -58,7 +82,7 @@ describe('OrganizationMenu', () => {
   it('admin without settlement.read does not see Saldo & rekening', async () => {
     const w = mountMenu(['organization.billing.read'])
     await flushPromises()
-    await w.get('button[aria-haspopup="menu"]').trigger('click')
+    await w.get('button[aria-controls]').trigger('click')
     expect(w.text()).toContain('Tagihan')
     expect(w.text()).not.toContain('Saldo & rekening')
   })

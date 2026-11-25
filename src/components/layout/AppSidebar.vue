@@ -24,6 +24,11 @@ const openMenus = ref(new Set<string>(['Landing Page']))
 const isFeatureHidden = useHiddenFeatures()
 
 const isPlatformMode = computed(() => route.path.startsWith('/platform'))
+const showFooter = computed(
+  () =>
+    isPlatformMode.value ||
+    hasPermission(auth.user?.permissions ?? [], 'organization.billing.read'),
+)
 
 function hasChildren(
   item: MenuItem | MenuChildItem,
@@ -116,7 +121,7 @@ function closeMobileSidebar() {
   >
     <div class="flex h-18 items-center justify-between border-b px-5">
       <RouterLink
-        :to="{ name: isPlatformMode ? 'platform-dashboard' : 'profile' }"
+        :to="{ name: isPlatformMode ? 'platform-dashboard' : 'dashboard' }"
         class="flex items-center gap-3"
       >
         <span
@@ -256,7 +261,7 @@ function closeMobileSidebar() {
       </section>
     </nav>
 
-    <div class="border-t p-4 pt-5">
+    <div v-if="showFooter" class="border-t p-4 pt-5">
       <template v-if="isPlatformMode">
         <div v-if="isOpen('account')" class="mb-2 space-y-1">
           <RouterLink

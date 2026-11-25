@@ -13,7 +13,11 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/app/crm/leads', name: 'crm-leads' }),
   RouterLink: { props: ['to'], template: '<a><slot /></a>' },
 }))
-vi.mock('@/lib/permission', () => ({ hasPermission: () => true }))
+const canBilling = vi.hoisted(() => ({ value: true }))
+vi.mock('@/lib/permission', () => ({
+  hasPermission: (_p: string[], perm: string) =>
+    perm === 'organization.billing.read' ? canBilling.value : true,
+}))
 
 import AppSidebar from './AppSidebar.vue'
 
@@ -38,7 +42,10 @@ function mountSidebar() {
 }
 
 describe('AppSidebar entitlement filtering', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    canBilling.value = true
+  })
 
   it('hides menu items whose feature is hidden once the summary is loaded', async () => {
     summary.mockResolvedValue([
@@ -66,5 +73,16 @@ describe('AppSidebar entitlement filtering', () => {
     const w = mountSidebar()
     await flushPromises()
     expect(w.text()).toContain('Leads')
+  })
+
+  it('renders the footer strip only with organization.billing.read', async () => {
+    summary.mockResolvedValue([])
+    const withPerm = mountSidebar()
+    await flushPromises()
+    expect(withPerm.find('aside > div.border-t').exists()).toBe(true)
+    canBilling.value = false
+    const sales = mountSidebar()
+    await flushPromises()
+    expect(sales.find('aside > div.border-t').exists()).toBe(false)
   })
 })

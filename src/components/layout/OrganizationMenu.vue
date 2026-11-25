@@ -36,7 +36,12 @@ async function copyOrganizationId() {
   const organizationId = tenant.activeTenantId
   if (!organizationId) return
 
-  await navigator.clipboard.writeText(organizationId)
+  try {
+    await navigator.clipboard.writeText(organizationId)
+  } catch {
+    // Clipboard bisa ditolak (izin/konteks tidak aman); UI dibiarkan tanpa umpan balik "Tersalin".
+    return
+  }
   copied.value = true
   window.setTimeout(() => {
     copied.value = false
@@ -48,6 +53,10 @@ function onNavigate() {
   emit('navigate')
 }
 
+function closeOnEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape') open.value = false
+}
+
 function closeOnOutsideClick(event: MouseEvent) {
   const target = event.target
   if (!(target instanceof Node)) return
@@ -55,15 +64,21 @@ function closeOnOutsideClick(event: MouseEvent) {
   open.value = false
 }
 
-onMounted(() => document.addEventListener('click', closeOnOutsideClick))
-onBeforeUnmount(() => document.removeEventListener('click', closeOnOutsideClick))
+onMounted(() => {
+  document.addEventListener('click', closeOnOutsideClick)
+  document.addEventListener('keydown', closeOnEscape)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click', closeOnOutsideClick)
+  document.removeEventListener('keydown', closeOnEscape)
+})
 </script>
 
 <template>
   <div v-if="canView" ref="root" class="relative">
     <div
       v-if="open"
-      role="menu"
+      id="organization-menu-panel"
       class="mb-2 space-y-1 rounded-xl border bg-white p-2 shadow-lg dark:border-gray-800 dark:bg-gray-950"
     >
       <div class="flex items-center gap-2 rounded-lg px-3 py-2">
@@ -87,7 +102,6 @@ onBeforeUnmount(() => document.removeEventListener('click', closeOnOutsideClick)
         v-for="item in items"
         :key="item.label"
         :to="{ name: item.route }"
-        role="menuitem"
         class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
         active-class="!bg-brand-50 !text-brand-600 dark:!bg-brand-950"
         @click="onNavigate"
@@ -98,7 +112,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeOnOutsideClick)
     </div>
     <button
       type="button"
-      aria-haspopup="menu"
+      aria-controls="organization-menu-panel"
       :aria-expanded="open"
       class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-900"
       @click.stop="open = !open"
