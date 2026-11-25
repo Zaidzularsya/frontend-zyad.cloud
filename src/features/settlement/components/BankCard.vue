@@ -13,6 +13,10 @@ const props = defineProps<{
 }>()
 
 const brand = computed(() => bankBrand(props.bankCode))
+const textClass = computed(() => (brand.value.text === 'dark' ? 'text-gray-900' : 'text-white'))
+const mutedClass = computed(() =>
+  brand.value.text === 'dark' ? 'text-gray-900/80' : 'text-white/80',
+)
 const background = computed(
   () => `background: linear-gradient(135deg, ${brand.value.from}, ${brand.value.to})`,
 )
@@ -20,8 +24,8 @@ const background = computed(
 
 <template>
   <div
-    class="relative flex aspect-[1.586/1] w-full max-w-sm flex-col justify-between overflow-hidden rounded-2xl p-4 text-white shadow-md sm:p-5"
-    :class="state === 'pending' ? 'opacity-70 saturate-50' : ''"
+    class="relative flex aspect-[1.586/1] w-full max-w-sm flex-col justify-between overflow-hidden rounded-2xl p-4 shadow-md sm:p-5"
+    :class="[textClass, state === 'pending' ? 'opacity-70 saturate-50' : '']"
     :style="background"
   >
     <div class="flex items-start justify-between gap-3">
@@ -30,11 +34,11 @@ const background = computed(
     </div>
 
     <div class="min-w-0">
-      <Cpu class="mb-2 h-6 w-6 text-white/70" aria-hidden="true" />
+      <Cpu class="mb-2 h-6 w-6 opacity-70" aria-hidden="true" />
       <p class="text-lg font-semibold tracking-widest tabular-nums sm:text-xl">
         {{ formatMaskedNumber(accountNumber) }}
       </p>
-      <p class="mt-0.5 truncate text-xs text-white/80">{{ bankName }}</p>
+      <p class="mt-0.5 truncate text-xs" :class="mutedClass">{{ bankName }}</p>
     </div>
 
     <div class="flex items-end justify-between gap-3">

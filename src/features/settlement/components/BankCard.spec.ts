@@ -42,6 +42,21 @@ describe('BankCard', () => {
   })
 })
 
+describe('BankCard text and logo', () => {
+  it('passes the bank code to BankLogo', () => {
+    const w = mount(BankCard, { props })
+    expect(w.getComponent(BankLogo).props('code')).toBe('BCA')
+    expect(w.getComponent(BankLogo).props('bankName')).toBe('Bank Central Asia')
+  })
+
+  it('uses dark text on light brands and white text on dark brands', () => {
+    expect(mount(BankCard, { props: { ...props, bankCode: 'JAGO' } }).classes()).toContain(
+      'text-gray-900',
+    )
+    expect(mount(BankCard, { props }).classes()).toContain('text-white')
+  })
+})
+
 describe('BankLogo', () => {
   it('renders an img with alt for a bank that has a logo', () => {
     const w = mount(BankLogo, { props: { code: 'BCA', bankName: 'Bank Central Asia' } })

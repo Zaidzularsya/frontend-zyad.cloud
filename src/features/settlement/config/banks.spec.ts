@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { BANK_CODES, bankBrand, formatMaskedNumber } from './banks'
+import {
+  BANK_CODES,
+  CARD_TEXT_HEX,
+  bankBrand,
+  contrastRatio,
+  formatMaskedNumber,
+  pickCardText,
+} from './banks'
 
 // Same directory the config globs; keeps the "which logos exist" truth in the file system.
 const files = import.meta.glob('../assets/banks/*.svg', { eager: true, query: '?url' })
@@ -32,6 +39,7 @@ describe('bankBrand', () => {
       from: '#475569',
       to: '#1e293b',
       monogram: 'XYZ',
+      text: 'light',
     })
     expect(bankBrand('abcdef').monogram).toBe('ABC')
   })
@@ -54,5 +62,30 @@ describe('formatMaskedNumber', () => {
   it('returns input unchanged when there are no digits', () => {
     expect(formatMaskedNumber('****')).toBe('****')
     expect(formatMaskedNumber('')).toBe('')
+  })
+})
+
+describe('pickCardText', () => {
+  it('computes known WCAG ratios', () => {
+    expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 0)
+    expect(contrastRatio('#ffffff', '#ffffff')).toBeCloseTo(1, 5)
+  })
+
+  it('picks dark text on light gradients and light text on dark ones', () => {
+    expect(pickCardText('#f5a300', '#a86f00')).toBe('dark')
+    expect(pickCardText('#003d79', '#00264d')).toBe('light')
+  })
+
+  it.each([...BANK_CODES])('%s: chosen text reaches AA on the relevant stop', (code) => {
+    const b = bankBrand(code)
+    const text = CARD_TEXT_HEX[b.text]
+    if (b.text === 'light') {
+      expect(contrastRatio(text, b.from)).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(text, b.to)).toBeGreaterThanOrEqual(4.5)
+    } else {
+      // dark text must hold on the darker stop, which is its worst case
+      expect(contrastRatio(text, b.to)).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(text, b.from)).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })
