@@ -31,6 +31,7 @@ const groups = computed(() => groupUsage(props.items))
               :format="row.format"
               :percent="row.percent"
               :at-limit="row.atLimit"
+              :unlimited="row.unlimited"
             />
           </li>
         </ul>

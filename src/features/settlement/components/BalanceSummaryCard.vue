@@ -33,7 +33,7 @@ const rows = computed(() => [
       <p v-if="failed" role="alert" class="mt-1 text-sm text-white">Saldo belum dapat dimuat</p>
     </div>
 
-    <dl class="grid grid-cols-3 gap-3 border-t border-white/20 pt-4 text-sm">
+    <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3 border-t border-white/20 pt-4 text-sm">
       <div v-for="r in rows" :key="r.key" class="min-w-0">
         <dt class="text-white">{{ r.label }}</dt>
         <dd class="mt-0.5 truncate font-medium tabular-nums" :title="r.value">{{ r.value }}</dd>

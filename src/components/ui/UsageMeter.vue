@@ -2,9 +2,16 @@
 import { computed } from 'vue'
 import { usageTone } from './tone'
 
-const props = defineProps<{ label: string; format: string; percent?: number; atLimit: boolean }>()
+const props = defineProps<{
+  label: string
+  format: string
+  percent?: number
+  atLimit: boolean
+  /** True only when the row truly has no limit; a missing meter alone is not "unlimited". */
+  unlimited?: boolean
+}>()
 
-const tone = computed(() => usageTone(props.percent, props.atLimit))
+const tone = computed(() => usageTone(props.percent, props.atLimit, props.unlimited))
 const barClass = computed(() =>
   tone.value === 'danger'
     ? 'bg-red-500'

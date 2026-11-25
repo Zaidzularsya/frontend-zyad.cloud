@@ -68,6 +68,8 @@ function keepEditing() {
 
 onBeforeRouteLeave((to) => {
   if (!dirty.value) return true
+  // Logout membersihkan sesi lalu menuju login; jangan ditahan (sesi sudah hilang).
+  if (!auth.user || to.name === 'login' || to.meta.guestOnly) return true
   pendingPath.value = to.fullPath
   confirmOpen.value = true
   return false

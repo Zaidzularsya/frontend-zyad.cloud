@@ -257,6 +257,34 @@ describe('SubscriptionPage', () => {
     expect(scrollIntoView).toHaveBeenCalled()
   })
 
+  it('403 pada langganan (tanpa izin billing) → pemakaian tetap tampil, tanpa galat penuh', async () => {
+    route.hash = ''
+    subscription.mockReset()
+    subscription.mockRejectedValue({ response: { status: 403 } })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = mount(SubscriptionPage, {
+      global: { plugins: [pinia, [VueQueryPlugin, { queryClient: client }]] },
+    })
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Paket dikelola oleh owner/admin organisasi.')
+    expect(wrapper.find('[data-testid="plan-hero"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="plan-compare"]').exists()).toBe(false)
+    expect(wrapper.find('#pemakaian [role="progressbar"]').exists()).toBe(true)
+  })
+
+  it('galat lain pada langganan → galat + muat ulang, pemakaian tetap tampil', async () => {
+    subscription.mockReset()
+    subscription.mockRejectedValue(new Error('boom'))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = mount(SubscriptionPage, {
+      global: { plugins: [pinia, [VueQueryPlugin, { queryClient: client }]] },
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('tidak dapat dimuat')
+    expect(wrapper.find('#pemakaian [role="progressbar"]').exists()).toBe(true)
+  })
+
   it('gagal memuat → pesan galat dengan tombol muat ulang', async () => {
     subscription.mockRejectedValueOnce(new Error('boom'))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

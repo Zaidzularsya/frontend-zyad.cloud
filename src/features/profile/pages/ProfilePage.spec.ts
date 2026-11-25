@@ -46,6 +46,12 @@ async function mountPage() {
     routes: [
       { path: '/app/profile', name: 'profile', component: ProfilePage },
       { path: '/app/account', name: 'account', component: { template: '<div />' } },
+      {
+        path: '/login',
+        name: 'login',
+        component: { template: '<div />' },
+        meta: { guestOnly: true },
+      },
       { path: '/other', name: 'other', component: { template: '<div />' } },
     ],
   })
@@ -132,6 +138,21 @@ describe('ProfilePage', () => {
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/app/profile')
     expect(document.body.textContent).toContain('Buang perubahan?')
+    wrapper.unmount()
+  })
+
+  it('lets logout navigation pass while dirty (session already cleared)', async () => {
+    const { wrapper, router } = await mountPage()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Edit profil')!
+      .trigger('click')
+    await wrapper.find('input[name="name"]').setValue('Budi Santoso')
+    useAuthStore().user = null
+    await router.replace({ name: 'login' })
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(document.body.textContent).not.toContain('Buang perubahan?')
     wrapper.unmount()
   })
 

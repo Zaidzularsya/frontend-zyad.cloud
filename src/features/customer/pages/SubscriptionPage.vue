@@ -29,8 +29,18 @@ const loading = computed(
     subscriptionQuery.isPending.value ||
     (subscriptionQuery.isError.value && subscriptionQuery.isFetching.value),
 )
+// Pengguna tanpa organization.billing.read (mis. sales) mendapat 403 di langganan,
+// tetapi tetap berhak melihat pemakaian (entitlement summary tanpa cek izin).
+const forbidden = computed(
+  () =>
+    subscriptionQuery.isError.value &&
+    (subscriptionQuery.error.value as { response?: { status?: number } } | null)?.response
+      ?.status === 403,
+)
 const loadError = computed(() =>
-  subscriptionQuery.isError.value ? 'Data langganan tidak dapat dimuat. Coba lagi.' : '',
+  subscriptionQuery.isError.value && !forbidden.value
+    ? 'Data langganan tidak dapat dimuat. Coba lagi.'
+    : '',
 )
 function load() {
   void subscriptionQuery.refetch()
@@ -158,16 +168,24 @@ function submitPick() {
 
     <div
       v-else-if="loadError"
-      class="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
       role="alert"
     >
       <span>{{ loadError }}</span>
       <BaseButton variant="outline" @click="load">Muat ulang</BaseButton>
     </div>
 
-    <template v-else-if="view">
-      <PlanHeroCard :view="view" :reset="reset" @pick="openPicker()" />
+    <p
+      v-else-if="forbidden"
+      class="rounded-2xl border border-gray-200/80 bg-gray-50 px-4 py-3 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300"
+      data-testid="plan-managed-note"
+    >
+      Paket dikelola oleh owner/admin organisasi.
+    </p>
 
+    <PlanHeroCard v-else-if="view" :view="view" :reset="reset" @pick="openPicker()" />
+
+    <template v-if="!loading">
       <div
         v-if="nearLimit.length"
         class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200"
@@ -195,11 +213,11 @@ function submitPick() {
       </p>
       <UsageSection v-else :items="summaryItems" />
 
-      <BaseCard v-if="view.features.length || lockedFeatures.length">
+      <BaseCard v-if="(view && view.features.length) || lockedFeatures.length">
         <h2 class="text-base font-semibold">Fitur paket</h2>
         <ul class="mt-3 grid gap-2 sm:grid-cols-2">
           <li
-            v-for="feature in view.features"
+            v-for="feature in view?.features ?? []"
             :key="feature.feature_key"
             class="flex items-center gap-2 text-sm"
           >
@@ -219,12 +237,12 @@ function submitPick() {
         </ul>
       </BaseCard>
 
-      <div v-if="canToggleCompare">
+      <div v-if="view && canToggleCompare">
         <BaseButton variant="outline" data-testid="compare-toggle" @click="toggleCompare">
           {{ showCompare ? 'Sembunyikan paket lain' : 'Lihat paket lain' }}
         </BaseButton>
       </div>
-      <PlanCompare v-if="compareVisible" :listings="selectablePlans" @select="openPicker" />
+      <PlanCompare v-if="view && compareVisible" :listings="selectablePlans" @select="openPicker" />
     </template>
 
     <BaseModal :open="pickerOpen" title="Pilih paket" @close="pickerOpen = false">

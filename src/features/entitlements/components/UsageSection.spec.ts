@@ -26,7 +26,7 @@ describe('UsageSection', () => {
     expect(w.text()).toContain('penuh')
   })
 
-  it('shows "Tanpa batas" for rows without a meter and never renders "null"', () => {
+  it('shows no "Tanpa batas" for limited rows without a meter and never renders "null"', () => {
     const w = mount(UsageSection, {
       props: {
         items: [
@@ -42,9 +42,16 @@ describe('UsageSection', () => {
       },
     })
     expect(w.text()).toContain('batas 12')
-    expect(w.text()).toContain('Tanpa batas')
+    expect(w.text()).not.toContain('Tanpa batas')
     expect(w.text()).not.toContain('null')
     expect(w.text()).not.toContain('Product: tanpa batas')
+  })
+
+  it('shows "Tanpa batas" for a row that truly has no limit', () => {
+    const w = mount(UsageSection, {
+      props: { items: [item({ used: 7, limit: null, remaining: null, at_limit: false })] },
+    })
+    expect(w.text()).toContain('Tanpa batas')
   })
 
   it('shows an empty message when no quota applies', () => {

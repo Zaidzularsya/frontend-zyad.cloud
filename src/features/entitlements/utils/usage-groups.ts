@@ -11,6 +11,8 @@ export interface UsageRow {
   limit?: number
   unit?: string
   atLimit: boolean
+  /** true hanya bila baris benar-benar tanpa batas (limit kosong). */
+  unlimited: boolean
   /** 0-100; undefined bila item tidak punya meter (tanpa used). */
   percent?: number
   /** Teks siap tampil, mis. "32 / 50" atau "batas 5 bagian". */
@@ -99,6 +101,7 @@ function toRow(item: EntitlementSummaryItem): UsageRow {
     limit,
     unit: item.unit,
     atLimit: item.at_limit,
+    unlimited: limit === undefined,
     percent: item.at_limit && hasMeter ? 100 : percent,
     format: formatRow(item),
   }

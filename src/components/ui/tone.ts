@@ -34,9 +34,14 @@ export function toneClasses(tone: Tone): { badge: string; dot: string; text: str
   return TONES[tone]
 }
 
-export function usageTone(percent: number | undefined, atLimit: boolean): UsageToneName {
+export function usageTone(
+  percent: number | undefined,
+  atLimit: boolean,
+  unlimited = false,
+): UsageToneName {
   if (atLimit) return 'danger'
-  if (percent === undefined) return 'unlimited'
+  if (unlimited) return 'unlimited'
+  if (percent === undefined) return 'brand'
   if (percent >= 100) return 'danger'
   if (percent >= 80) return 'warning'
   return 'brand'

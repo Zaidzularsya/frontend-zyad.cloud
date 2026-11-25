@@ -19,9 +19,20 @@ describe('UsageMeter', () => {
     expect(w.text()).toContain('penuh')
   })
 
-  it('shows "Tanpa batas" without percent', () => {
-    const w = mount(UsageMeter, { props: { label: 'Kontak', format: '5', atLimit: false } })
+  it('shows "Tanpa batas" only when explicitly unlimited', () => {
+    const w = mount(UsageMeter, {
+      props: { label: 'Kontak', format: '5', atLimit: false, unlimited: true },
+    })
     expect(w.text()).toContain('Tanpa batas')
+    expect(w.find('[role="progressbar"]').exists()).toBe(false)
+  })
+
+  it('shows no chip and no bar for a limited quota without usage', () => {
+    const w = mount(UsageMeter, {
+      props: { label: 'Kontak', format: 'batas 12', atLimit: false, unlimited: false },
+    })
+    expect(w.text()).toContain('batas 12')
+    expect(w.text()).not.toContain('Tanpa batas')
     expect(w.find('[role="progressbar"]').exists()).toBe(false)
   })
 })
