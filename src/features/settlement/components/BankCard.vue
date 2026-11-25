@@ -14,9 +14,6 @@ const props = defineProps<{
 
 const brand = computed(() => bankBrand(props.bankCode))
 const textClass = computed(() => (brand.value.text === 'dark' ? 'text-gray-900' : 'text-white'))
-const mutedClass = computed(() =>
-  brand.value.text === 'dark' ? 'text-gray-900/80' : 'text-white/80',
-)
 const background = computed(
   () => `background: linear-gradient(135deg, ${brand.value.from}, ${brand.value.to})`,
 )
@@ -34,11 +31,11 @@ const background = computed(
     </div>
 
     <div class="min-w-0">
-      <Cpu class="mb-2 h-6 w-6 opacity-70" aria-hidden="true" />
+      <Cpu class="mb-2 h-6 w-6" aria-hidden="true" />
       <p class="text-lg font-semibold tracking-widest tabular-nums sm:text-xl">
         {{ formatMaskedNumber(accountNumber) }}
       </p>
-      <p class="mt-0.5 truncate text-xs" :class="mutedClass">{{ bankName }}</p>
+      <p class="mt-0.5 truncate text-xs font-normal">{{ bankName }}</p>
     </div>
 
     <div class="flex items-end justify-between gap-3">

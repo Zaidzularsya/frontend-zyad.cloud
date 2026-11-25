@@ -57,6 +57,21 @@ describe('BankCard text and logo', () => {
   })
 })
 
+describe('BankCard text opacity', () => {
+  it.each(['BCA', 'BSI', 'JAGO'])('%s: no opacity modifiers on card content', (bankCode) => {
+    const w = mount(BankCard, {
+      props: { ...props, bankCode },
+      slots: { badge: '<span>B</span>', actions: '<button>A</button>' },
+    })
+    const inner = w.element.querySelectorAll('*')
+    for (const el of inner) {
+      // BankLogo plate has its own fixed colours; only card text/icons are in scope.
+      if (el.closest('[data-bank-logo]')) continue
+      expect(el.getAttribute('class') ?? '').not.toMatch(/(^|\s)(text-\S+\/\d+|opacity-\d+)/)
+    }
+  })
+})
+
 describe('BankLogo', () => {
   it('renders an img with alt for a bank that has a logo', () => {
     const w = mount(BankLogo, { props: { code: 'BCA', bankName: 'Bank Central Asia' } })

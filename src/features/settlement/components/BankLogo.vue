@@ -20,6 +20,7 @@ const sizeClass = computed(() => (props.size === 'sm' ? 'h-7 w-12 p-1' : 'h-9 w-
 
 <template>
   <span
+    data-bank-logo
     class="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-black/5"
     :class="sizeClass"
   >
