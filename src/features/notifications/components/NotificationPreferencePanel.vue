@@ -15,6 +15,8 @@ import type {
   PreferenceRowPayload,
 } from '@/features/notifications/api/notifications.api'
 
+const props = withDefaults(defineProps<{ mode?: 'full' | 'self' }>(), { mode: 'full' })
+
 const selfOrgInput = ref('')
 const selfOrgId = ref('')
 const selfRows = ref<PreferenceRowPayload[]>([])
@@ -144,7 +146,7 @@ function tone(enabled: boolean) {
 </script>
 
 <template>
-  <div class="grid gap-6 xl:grid-cols-2">
+  <div class="grid gap-6" :class="{ 'xl:grid-cols-2': props.mode === 'full' }">
     <BaseCard class="space-y-4">
       <div class="flex items-center gap-2">
         <UserCog class="size-5 text-brand-600" />
@@ -236,7 +238,7 @@ function tone(enabled: boolean) {
       </div>
     </BaseCard>
 
-    <BaseCard class="space-y-4">
+    <BaseCard v-if="props.mode === 'full'" class="space-y-4">
       <div class="flex items-center gap-2">
         <UserCog class="size-5 text-brand-600" />
         <h2 class="text-lg font-semibold">Admin user override</h2>
