@@ -144,6 +144,7 @@ export type Permission =
   | 'catalog_product.update'
   | 'catalog_product.delete'
   | 'catalog_product.manage_entitlements'
+  | 'payout_account.manage'
   | 'settlement.manage'
   | 'settlement.read'
   | 'platform.organization.manage'

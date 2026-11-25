@@ -274,15 +274,6 @@ function closeMobileSidebar() {
             Profile
           </RouterLink>
           <RouterLink
-            :to="{ name: 'platform-bank' }"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
-            active-class="!bg-indigo-50 !text-indigo-600 dark:!bg-indigo-950/50"
-            @click="closeMobileSidebar"
-          >
-            <Landmark class="size-4 shrink-0" />
-            Bank
-          </RouterLink>
-          <RouterLink
             :to="{ name: 'legal-privacy' }"
             target="_blank"
             class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
@@ -324,13 +315,14 @@ function closeMobileSidebar() {
             Profile
           </RouterLink>
           <RouterLink
+            v-if="hasPermission(auth.user?.permissions ?? [], 'settlement.read')"
             :to="{ name: 'account-bank' }"
             class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
             active-class="!bg-brand-50 !text-brand-600 dark:!bg-brand-950"
             @click="closeMobileSidebar"
           >
             <Landmark class="size-4 shrink-0" />
-            Bank
+            Saldo &amp; Rekening
           </RouterLink>
           <RouterLink
             v-for="item in accountItems"

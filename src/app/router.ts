@@ -193,12 +193,8 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'account/bank',
         name: 'account-bank',
-        component: placeholder,
-        props: {
-          title: 'Bank',
-          description: 'Kelola rekening bank tenant untuk pencairan dan detail pembayaran invoice.',
-        },
-        meta: { title: 'Bank' },
+        component: () => import('@/features/settlement/pages/SettlementAccountPage.vue'),
+        meta: { title: 'Saldo & Rekening', permissions: ['settlement.read'] },
       },
       {
         path: 'dashboard',
@@ -396,17 +392,6 @@ const routes: RouteRecordRaw[] = [
         name: 'platform-profile',
         component: () => import('@/features/profile/pages/ProfilePage.vue'),
         meta: { title: 'Profile' },
-      },
-      {
-        path: 'bank',
-        name: 'platform-bank',
-        component: placeholder,
-        props: {
-          title: 'Bank',
-          description:
-            'Kelola rekening bank platform untuk pencairan dan detail pembayaran invoice.',
-        },
-        meta: { title: 'Bank' },
       },
       {
         path: 'landing-pages',
