@@ -86,4 +86,30 @@ describe('PayoutAccountFormModal', () => {
     expect(document.querySelector('[role=listbox]')).toBeNull()
     w.unmount()
   })
+
+  it('returns focus to the trigger after picking, and Esc closes only the listbox', async () => {
+    const w = mountModal()
+    const trigger = document.querySelector('button[name=bank_code]') as HTMLButtonElement
+    trigger.click()
+    await new Promise((r) => setTimeout(r))
+    ;(document.querySelector('[role=option][data-code=BCA]') as HTMLElement).click()
+    await new Promise((r) => setTimeout(r))
+    expect(document.activeElement).toBe(trigger)
+    expect(trigger.getAttribute('aria-labelledby')).toBe('bank-label bank-value')
+
+    trigger.click()
+    await new Promise((r) => setTimeout(r))
+    const search = document.querySelector('input[aria-label="Cari bank"]') as HTMLInputElement
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await new Promise((r) => setTimeout(r))
+    expect(document.querySelector('[role=listbox]')).toBeNull()
+    expect(w.emitted('close')).toBeUndefined()
+    expect(document.querySelector('form')).toBeTruthy()
+    expect(document.activeElement).toBe(trigger)
+    // Logo di opsi dekoratif.
+    trigger.click()
+    await new Promise((r) => setTimeout(r))
+    expect(document.querySelector('[role=option] img')?.getAttribute('alt') ?? '').toBe('')
+    w.unmount()
+  })
 })

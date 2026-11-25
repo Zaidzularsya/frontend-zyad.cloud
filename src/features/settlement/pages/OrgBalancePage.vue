@@ -43,7 +43,10 @@ const total = computed(() => entriesQuery.data.value?.meta?.total ?? 0)
     />
 
     <div class="grid items-start gap-4 lg:grid-cols-2">
-      <BalanceSummaryCard :balance="balanceQuery.data.value" :failed="balanceQuery.isError.value" />
+      <BalanceSummaryCard
+        :balance="balanceQuery.data.value"
+        :failed="balanceQuery.isError.value && !balanceQuery.data.value"
+      />
       <div v-if="accountsQuery.isPending.value" class="text-sm text-gray-500">Memuat data...</div>
       <div v-else-if="accountsQuery.isError.value" class="text-sm text-red-600" role="alert">
         Rekening pencairan belum dapat dimuat.

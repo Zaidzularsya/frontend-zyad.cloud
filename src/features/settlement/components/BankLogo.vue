@@ -2,10 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { bankBrand } from '@/features/settlement/config/banks'
 
-const props = withDefaults(defineProps<{ code: string; bankName?: string; size?: 'sm' | 'md' }>(), {
-  bankName: '',
-  size: 'md',
-})
+const props = withDefaults(
+  defineProps<{ code: string; bankName?: string; size?: 'sm' | 'md'; decorative?: boolean }>(),
+  {
+    bankName: '',
+    decorative: false,
+    size: 'md',
+  },
+)
 
 const brand = computed(() => bankBrand(props.code))
 const failed = ref(false)
@@ -27,7 +31,7 @@ const sizeClass = computed(() => (props.size === 'sm' ? 'h-7 w-12 p-1' : 'h-9 w-
     <img
       v-if="brand.logo && !failed"
       :src="brand.logo"
-      :alt="`Logo ${bankName || brand.code}`"
+      :alt="decorative ? '' : `Logo ${bankName || brand.code}`"
       class="h-full w-full object-contain"
       @error="failed = true"
     />

@@ -166,4 +166,31 @@ describe('PayoutAccountSection', () => {
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('menunggu verifikasi'))
     w.unmount()
   })
+
+  it('placeholder is a button that opens the form when canManage', async () => {
+    const w = mountSection(none)
+    const placeholder = w.findAll('button').find((b) => b.text().includes('Tambah rekening'))!
+    await placeholder.trigger('click')
+    await flushPromises()
+    expect(document.querySelector('form')).toBeTruthy()
+    w.unmount()
+  })
+
+  it('placeholder without canManage is plain text without "Tambah"', () => {
+    const w = mountSection(none, false)
+    expect(w.findAll('button')).toHaveLength(0)
+    expect(w.text()).not.toContain('Tambah')
+    expect(w.text()).toContain('Belum ada rekening pencairan')
+    w.unmount()
+  })
+
+  it('hides the rejection while a pending request exists', () => {
+    const w = mountSection({
+      verified: null,
+      pending: acct({ id: 'p1', status: 'pending' }) as never,
+      history: [acct({ id: 'r', status: 'rejected', review_note: 'Ditolak karena X' }) as never],
+    })
+    expect(w.text()).not.toContain('Ditolak karena X')
+    w.unmount()
+  })
 })

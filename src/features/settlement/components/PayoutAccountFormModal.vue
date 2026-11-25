@@ -53,6 +53,7 @@ const listOpen = ref(false)
 const query = ref('')
 const activeIndex = ref(0)
 const searchEl = ref<HTMLInputElement | null>(null)
+const triggerEl = ref<HTMLButtonElement | null>(null)
 const selectedBank = computed(() => props.banks.find((b) => b.code === bankCode.value))
 const filteredBanks = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -75,14 +76,16 @@ function openList() {
   void nextTick(() => searchEl.value?.focus())
 }
 
-function closeList() {
+function closeList(refocus = false) {
   listOpen.value = false
   query.value = ''
+  // Fokus ada di input pencarian yang akan hilang; kembalikan ke pemicu.
+  if (refocus) void nextTick(() => triggerEl.value?.focus())
 }
 
 function pickBank(code: string) {
   bankCode.value = code
-  closeList()
+  closeList(true)
 }
 
 function onSearchKeydown(event: KeyboardEvent) {
@@ -101,12 +104,19 @@ function onSearchKeydown(event: KeyboardEvent) {
     // Tutup listbox saja, jangan ikut menutup modal.
     event.preventDefault()
     event.stopPropagation()
-    closeList()
+    closeList(true)
   }
 }
 
 watch(query, () => {
   activeIndex.value = 0
+})
+
+watch(activeIndex, () => {
+  void nextTick(() => {
+    const el = activeOptionId.value ? document.getElementById(activeOptionId.value) : null
+    el?.scrollIntoView?.({ block: 'nearest' })
+  })
 })
 
 function submit() {
@@ -142,23 +152,29 @@ const selectClass =
           >Bank</span
         >
         <button
+          ref="triggerEl"
           type="button"
           name="bank_code"
           aria-haspopup="listbox"
           :aria-expanded="listOpen"
-          aria-labelledby="bank-label"
+          aria-labelledby="bank-label bank-value"
           :class="[
             selectClass,
             'flex items-center justify-between gap-2 text-left',
             { 'border-red-500': errors.bank_code },
           ]"
-          @click="listOpen ? closeList() : openList()"
+          @click="listOpen ? closeList(true) : openList()"
         >
           <span v-if="selectedBank" class="flex min-w-0 items-center gap-2">
-            <BankLogo :code="selectedBank.code" :bank-name="selectedBank.name" size="sm" />
-            <span class="truncate">{{ selectedBank.name }}</span>
+            <BankLogo
+              :code="selectedBank.code"
+              :bank-name="selectedBank.name"
+              size="sm"
+              decorative
+            />
+            <span id="bank-value" class="truncate">{{ selectedBank.name }}</span>
           </span>
-          <span v-else class="text-gray-500">Pilih bank</span>
+          <span v-else id="bank-value" class="text-gray-500">Pilih bank</span>
           <ChevronDown class="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
         </button>
         <div v-if="listOpen" class="mt-2 rounded-lg border bg-white p-2 dark:bg-gray-950">
@@ -194,7 +210,7 @@ const selectClass =
               @click="pickBank(b.code)"
               @mousemove="activeIndex = i"
             >
-              <BankLogo :code="b.code" :bank-name="b.name" size="sm" />
+              <BankLogo :code="b.code" :bank-name="b.name" size="sm" decorative />
               <span class="min-w-0 flex-1 truncate">{{ b.name }}</span>
               <Check v-if="b.code === bankCode" class="h-4 w-4 text-brand-600" aria-hidden="true" />
             </li>

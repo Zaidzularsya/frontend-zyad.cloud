@@ -23,7 +23,7 @@ const rows = computed(() => [
     aria-labelledby="balance-heading"
   >
     <div>
-      <div class="flex items-center gap-2 text-sm text-white/85">
+      <div class="flex items-center gap-2 text-sm text-white">
         <Wallet class="h-4 w-4" aria-hidden="true" />
         <h2 id="balance-heading" class="font-medium">Saldo siap disetor</h2>
       </div>
@@ -35,12 +35,12 @@ const rows = computed(() => [
 
     <dl class="grid grid-cols-3 gap-3 border-t border-white/20 pt-4 text-sm">
       <div v-for="r in rows" :key="r.key" class="min-w-0">
-        <dt class="text-white/75">{{ r.label }}</dt>
+        <dt class="text-white">{{ r.label }}</dt>
         <dd class="mt-0.5 truncate font-medium tabular-nums" :title="r.value">{{ r.value }}</dd>
       </div>
     </dl>
 
-    <p class="flex items-start gap-2 text-xs text-white/85">
+    <p class="flex items-start gap-2 text-xs text-white">
       <Info class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       Pembayaran online masuk ke rekening Zyad dan disetor manual oleh tim Zyad.
     </p>

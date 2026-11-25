@@ -119,16 +119,29 @@ async function cancel(id: string) {
       </BankCard>
     </div>
 
-    <div
-      v-if="!verified && !pending"
-      class="flex aspect-[1.586/1] w-full max-w-sm flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-4 text-center text-gray-500 dark:text-gray-400"
-    >
-      <Plus class="h-6 w-6" aria-hidden="true" />
-      <p class="text-sm font-medium">Tambah rekening pencairan</p>
-      <p class="max-w-[16rem] text-xs">
-        Setoran hanya bisa dikirim ke rekening yang sudah diverifikasi
-      </p>
-    </div>
+    <template v-if="!verified && !pending">
+      <button
+        v-if="canManage"
+        type="button"
+        class="flex aspect-[1.586/1] w-full max-w-sm flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-4 text-center text-gray-600 outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-brand-100 dark:text-gray-300 dark:hover:bg-gray-800 dark:focus-visible:ring-brand-900"
+        @click="formOpen = true"
+      >
+        <Plus class="h-6 w-6" aria-hidden="true" />
+        <span class="text-sm font-medium">Tambah rekening pencairan</span>
+        <span class="max-w-[16rem] text-xs text-gray-500 dark:text-gray-400"
+          >Setoran hanya bisa dikirim ke rekening yang sudah diverifikasi</span
+        >
+      </button>
+      <div
+        v-else
+        class="flex aspect-[1.586/1] w-full max-w-sm flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-4 text-center text-gray-500 dark:text-gray-400"
+      >
+        <p class="text-sm font-medium">Belum ada rekening pencairan</p>
+        <p class="max-w-[16rem] text-xs">
+          Setoran hanya bisa dikirim ke rekening yang sudah diverifikasi
+        </p>
+      </div>
+    </template>
 
     <p
       v-if="lastRejected"
