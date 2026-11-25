@@ -42,6 +42,20 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    // Tujuan link email reset/buat password. Tanpa guestOnly: user yang sudah login
+    // (mis. akun Google yang membuat password) harus tetap bisa membukanya.
+    path: '/reset-password',
+    component: () => import('@/layouts/AuthLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'reset-password',
+        component: () => import('@/features/auth/pages/ResetPasswordPage.vue'),
+        meta: { title: 'Atur Password' },
+      },
+    ],
+  },
+  {
     path: '/workspaces',
     component: () => import('@/layouts/PublicLayout.vue'),
     children: [

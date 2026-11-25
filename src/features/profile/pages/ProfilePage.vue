@@ -7,7 +7,8 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import NotificationPreferencePanel from '@/features/notifications/components/NotificationPreferencePanel.vue'
 import { useMeQuery } from '@/features/profile/api/profile.queries'
 import ProfileInfoTab from '@/features/profile/components/ProfileInfoTab.vue'
-import ProfileSecurityPlaceholder from '@/features/profile/components/ProfileSecurityPlaceholder.vue'
+import SecurityTab from '@/features/profile/components/SecurityTab.vue'
+import SessionsTab from '@/features/profile/components/SessionsTab.vue'
 import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
 
@@ -95,8 +96,12 @@ const permissionCount = computed(() => auth.user?.permissions.length ?? 0)
       <p v-else class="text-sm text-gray-500">Memuat profil...</p>
     </div>
 
-    <ProfileSecurityPlaceholder v-if="activeTab === 'keamanan'" title="Keamanan" />
-    <ProfileSecurityPlaceholder v-if="activeTab === 'sesi'" title="Sesi & Perangkat" />
+    <template v-if="activeTab === 'keamanan'">
+      <SecurityTab v-if="meQuery.data.value" :me="meQuery.data.value" />
+      <p v-else-if="meQuery.isError.value" class="text-sm text-red-600">Gagal memuat profil.</p>
+      <p v-else class="text-sm text-gray-500">Memuat profil...</p>
+    </template>
+    <SessionsTab v-if="activeTab === 'sesi'" />
     <NotificationPreferencePanel v-if="activeTab === 'notifikasi'" mode="self" />
   </div>
 </template>

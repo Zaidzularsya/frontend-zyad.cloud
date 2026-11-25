@@ -265,4 +265,16 @@ export const authApi = {
   },
 
   logout: () => apiClient.post<void>('/auth/logout'),
+
+  validateResetToken: (token: string) =>
+    apiClient.post<{ valid: boolean; expires_at: string }>('/auth/reset-password/validate', {
+      token,
+    }),
+
+  resetPassword: (token: string, password: string, passwordConfirmation: string) =>
+    apiClient.post('/auth/reset-password', {
+      token,
+      password,
+      password_confirmation: passwordConfirmation,
+    }),
 }
