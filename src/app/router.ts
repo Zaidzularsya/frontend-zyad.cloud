@@ -9,6 +9,7 @@ import {
   buildReceivableRoutes,
 } from '@/features/receivable/config/receivable-routes'
 import { buildLandingManagementRoutes } from '@/features/landing/builder/config/landing-menu'
+import { profileTabRedirect, settlementRedirect } from '@/app/account-redirects'
 import { authGuard } from '@/middleware/auth.guard'
 import { guestGuard } from '@/middleware/guest.guard'
 import { permissionGuard } from '@/middleware/permission.guard'
@@ -188,11 +189,24 @@ const routes: RouteRecordRaw[] = [
         path: 'profile',
         name: 'profile',
         component: () => import('@/features/profile/pages/ProfilePage.vue'),
+        beforeEnter: (to) => profileTabRedirect(to, 'account'),
         meta: { title: 'Profile' },
+      },
+      {
+        path: 'account',
+        name: 'account',
+        component: () => import('@/features/profile/pages/AccountPage.vue'),
+        meta: { title: 'Akun & keamanan' },
       },
       {
         path: 'account/bank',
         name: 'account-bank',
+        redirect: { name: 'org-balance' },
+      },
+      {
+        path: 'organization/balance',
+        name: 'org-balance',
+        // Temporary body; replaced by the balance page in a later task.
         component: () => import('@/features/settlement/pages/SettlementAccountPage.vue'),
         meta: { title: 'Saldo & Rekening', permissions: ['settlement.read'] },
       },
@@ -234,8 +248,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'billing/settlement',
         name: 'billing-settlement',
-        component: () => import('@/features/settlement/pages/MyBalancePage.vue'),
-        meta: { title: 'Saldo Pembayaran', permissions: ['settlement.read'] },
+        redirect: settlementRedirect,
       },
       {
         path: 'billing/credit-notes',
@@ -325,8 +338,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'billing/usage',
         name: 'billing-usage',
-        component: () => import('@/features/entitlements/pages/UsagePage.vue'),
-        meta: { title: 'Pemakaian Paket' },
+        redirect: { name: 'billing', hash: '#pemakaian' },
       },
       {
         path: 'checkout',
@@ -391,7 +403,14 @@ const routes: RouteRecordRaw[] = [
         path: 'profile',
         name: 'platform-profile',
         component: () => import('@/features/profile/pages/ProfilePage.vue'),
+        beforeEnter: (to) => profileTabRedirect(to, 'platform-account'),
         meta: { title: 'Profile' },
+      },
+      {
+        path: 'account',
+        name: 'platform-account',
+        component: () => import('@/features/profile/pages/AccountPage.vue'),
+        meta: { title: 'Akun & keamanan' },
       },
       {
         path: 'landing-pages',

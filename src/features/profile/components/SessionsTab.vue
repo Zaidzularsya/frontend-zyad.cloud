@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import { HelpCircle, Monitor, Smartphone } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useToast } from '@/components/ui/toast'
 import {
   useLogoutOtherDevicesMutation,
   useRevokeSessionMutation,
   useSessionsQuery,
 } from '@/features/profile/api/profile.queries'
+import { deviceKind } from '@/features/profile/utils/device'
 import { formatDateTime } from '@/features/profile/utils/errors'
 
 const toast = useToast()
@@ -17,6 +20,8 @@ const sessions = useSessionsQuery()
 const revoke = useRevokeSessionMutation()
 const logoutOthers = useLogoutOtherDevicesMutation()
 const confirmOpen = ref(false)
+
+const deviceIcons = { mobile: Smartphone, desktop: Monitor, unknown: HelpCircle }
 
 async function revokeOne(id: string) {
   try {
@@ -56,24 +61,26 @@ async function confirmLogoutOthers() {
         :key="s.id"
         class="flex flex-wrap items-center justify-between gap-3 py-3"
       >
-        <div class="min-w-0 text-sm">
-          <p class="font-medium">
-            {{ s.deviceName || s.userAgent || 'Perangkat tidak dikenal' }}
-            <span
-              v-if="s.isCurrent"
-              class="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700"
-            >
-              Perangkat ini
-            </span>
-          </p>
-          <p class="text-xs text-gray-500">
-            {{ s.ipAddress || '-' }} ·
-            {{
-              s.lastUsedAt
-                ? 'Terakhir aktif ' + formatDateTime(s.lastUsedAt)
-                : 'Dibuat ' + formatDateTime(s.createdAt)
-            }}
-          </p>
+        <div class="flex min-w-0 items-start gap-3 text-sm">
+          <component
+            :is="deviceIcons[deviceKind(s.userAgent)]"
+            class="mt-0.5 h-5 w-5 shrink-0 text-gray-400"
+            aria-hidden="true"
+          />
+          <div class="min-w-0">
+            <p class="flex flex-wrap items-center gap-2 font-medium">
+              {{ s.deviceName || s.userAgent || 'Perangkat tidak dikenal' }}
+              <StatusBadge v-if="s.isCurrent" tone="success" label="Perangkat ini" />
+            </p>
+            <p class="text-xs text-gray-500">
+              {{ s.ipAddress || '-' }} ·
+              {{
+                s.lastUsedAt
+                  ? 'Terakhir aktif ' + formatDateTime(s.lastUsedAt)
+                  : 'Dibuat ' + formatDateTime(s.createdAt)
+              }}
+            </p>
+          </div>
         </div>
         <BaseButton
           v-if="!s.isCurrent"
