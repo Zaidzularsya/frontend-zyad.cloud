@@ -3,12 +3,12 @@ import {
   Bell,
   Building2,
   Calculator,
+  CreditCard,
   ClipboardList,
   FileClock,
   FileMinus,
   FileSignature,
   FileText,
-  Gauge,
   Globe,
   HardDrive,
   Landmark,
@@ -279,9 +279,10 @@ function tagCustomerLandingChildren(children: MenuChildItem[]): MenuChildItem[] 
   }))
 }
 
-// Submenu tombol Account (bawah sidebar workspace): tagihan platform ke tenant dan pemakaian paket
-// miliknya. Dipisah dari group Billing yang khusus piutang tenant ke pelanggannya.
-export const customerAccountMenuItems: MenuChildItem[] = [
+// Menu kartu organisasi (kiri-bawah sidebar workspace): langganan, tagihan platform ke tenant, dan
+// saldo/rekening. Dipisah dari group Billing yang khusus piutang tenant ke pelanggannya.
+export const customerOrganizationMenuItems: MenuChildItem[] = [
+  { label: 'Langganan & pemakaian', route: 'billing', icon: CreditCard },
   {
     label: 'Tagihan',
     route: 'billing-bills',
@@ -289,9 +290,10 @@ export const customerAccountMenuItems: MenuChildItem[] = [
     permission: 'organization.billing.read',
   },
   {
-    label: 'Pemakaian Paket',
-    route: 'billing-usage',
-    icon: Gauge,
+    label: 'Saldo & rekening',
+    route: 'org-balance',
+    icon: Landmark,
+    permission: 'settlement.read',
   },
 ]
 
@@ -416,12 +418,6 @@ export const customerMenuGroups: MenuGroup[] = [
         feature: 'receivable.enabled',
         icon: Wallet,
         permission: 'invoice.read',
-      },
-      {
-        label: 'Balance',
-        route: 'billing-settlement',
-        icon: Landmark,
-        permission: 'settlement.read',
       },
       {
         label: 'Recurring Billing',

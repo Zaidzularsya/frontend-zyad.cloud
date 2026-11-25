@@ -6,6 +6,9 @@ import { createPinia, setActivePinia } from 'pinia'
 const summary = vi.hoisted(() => vi.fn())
 
 vi.mock('@/features/entitlements/api/entitlements.api', () => ({ entitlementsApi: { summary } }))
+vi.mock('@/features/customer/api/self-serve.api', () => ({
+  selfServeApi: { subscription: vi.fn().mockResolvedValue({ product: null }), bills: vi.fn() },
+}))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/app/crm/leads', name: 'crm-leads' }),
   RouterLink: { props: ['to'], template: '<a><slot /></a>' },
