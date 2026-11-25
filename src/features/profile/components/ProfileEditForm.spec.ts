@@ -120,4 +120,12 @@ describe('ProfileEditForm', () => {
     await setFile(new File(['x'], 'ok.png', { type: 'image/png' }))
     expect(uploadMutateAsync).toHaveBeenCalledTimes(1)
   })
+
+  it('opens the file picker from the overlay camera button', async () => {
+    const wrapper = mount(ProfileView, { props: { me, roleLabel: 'Owner' } })
+    const input = wrapper.find('input[type="file"]')
+    const click = vi.spyOn(input.element as HTMLInputElement, 'click')
+    await wrapper.find('button[aria-label="Ganti foto"]').trigger('click')
+    expect(click).toHaveBeenCalled()
+  })
 })

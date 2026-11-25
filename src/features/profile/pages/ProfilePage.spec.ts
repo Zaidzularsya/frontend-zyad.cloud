@@ -132,5 +132,24 @@ describe('ProfilePage', () => {
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/app/profile')
     expect(document.body.textContent).toContain('Buang perubahan?')
+    wrapper.unmount()
+  })
+
+  it('continues to the held destination when discarding', async () => {
+    const { wrapper, router } = await mountPage()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Edit profil')!
+      .trigger('click')
+    await wrapper.find('input[name="name"]').setValue('Budi Santoso')
+    await router.push('/other')
+    await flushPromises()
+    const discard = Array.from(document.body.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Buang',
+    ) as HTMLButtonElement
+    discard.click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/other')
+    wrapper.unmount()
   })
 })

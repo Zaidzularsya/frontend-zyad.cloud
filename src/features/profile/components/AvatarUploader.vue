@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { Camera } from 'lucide-vue-next'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { useToast } from '@/components/ui/toast'
@@ -9,7 +10,10 @@ import {
 } from '@/features/profile/api/profile.queries'
 import { validateAvatarFile } from '@/features/profile/schemas/profile.schema'
 
-const props = defineProps<{ avatarUrl: string; name: string }>()
+const props = withDefaults(
+  defineProps<{ avatarUrl: string; name: string; variant?: 'default' | 'overlay' }>(),
+  { variant: 'default' },
+)
 
 const toast = useToast()
 const uploadMutation = useUploadAvatarMutation()
@@ -51,7 +55,50 @@ async function onRemove() {
 </script>
 
 <template>
-  <div class="flex items-center gap-4">
+  <div v-if="variant === 'overlay'" class="space-y-1">
+    <div class="relative size-20">
+      <img
+        v-if="avatarUrl"
+        :src="avatarUrl"
+        :alt="`Foto profil ${name}`"
+        class="size-20 rounded-3xl object-cover"
+      />
+      <div
+        v-else
+        class="grid size-20 place-items-center rounded-3xl bg-brand-100 text-2xl font-bold text-brand-700 dark:bg-brand-950 dark:text-brand-100"
+      >
+        {{ initial }}
+      </div>
+      <button
+        type="button"
+        aria-label="Ganti foto"
+        title="Ganti foto"
+        :disabled="busy"
+        class="absolute -right-1 -bottom-1 grid size-8 place-items-center rounded-full border bg-white text-gray-700 shadow-sm hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60 dark:bg-gray-900 dark:text-gray-200"
+        @click="input?.click()"
+      >
+        <Camera class="size-4" aria-hidden="true" />
+      </button>
+    </div>
+    <button
+      v-if="avatarUrl"
+      type="button"
+      :disabled="busy"
+      class="text-xs text-gray-500 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60"
+      @click="onRemove"
+    >
+      Hapus foto
+    </button>
+    <p v-if="error" class="max-w-48 text-xs text-red-600">{{ error }}</p>
+    <input
+      ref="input"
+      type="file"
+      class="hidden"
+      accept="image/jpeg,image/png,image/webp"
+      @change="onFileChange"
+    />
+  </div>
+  <div v-else class="flex items-center gap-4">
     <img
       v-if="avatarUrl"
       :src="avatarUrl"

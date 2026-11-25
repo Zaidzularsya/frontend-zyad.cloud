@@ -61,7 +61,7 @@ function onRowClick(row: Row) {
       <div class="px-5 pb-5">
         <div class="-mt-10 flex flex-wrap items-end justify-between gap-3">
           <div class="rounded-3xl bg-white p-1 dark:bg-gray-900">
-            <AvatarUploader :avatar-url="me.profile.avatarUrl" :name="me.name" />
+            <AvatarUploader variant="overlay" :avatar-url="me.profile.avatarUrl" :name="me.name" />
           </div>
           <BaseButton type="button" @click="emit('edit')">Edit profil</BaseButton>
         </div>
