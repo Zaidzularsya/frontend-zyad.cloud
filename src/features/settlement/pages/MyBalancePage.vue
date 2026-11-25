@@ -95,6 +95,13 @@ function formatDate(value: string) {
                 >
                   {{ entryKindLabel(e.kind) }}
                 </span>
+                <span
+                  v-if="e.kind === 'settlement' && e.payout_account"
+                  data-testid="entry-payout-account"
+                  class="mt-1 block text-xs text-gray-500"
+                  >{{ e.payout_account.bank_name }}
+                  {{ e.payout_account.account_number_masked }}</span
+                >
               </td>
               <td class="px-5 py-3 text-right tabular-nums">{{ formatRupiah(e.amount) }}</td>
               <td class="px-5 py-3">{{ e.note || '-' }}</td>

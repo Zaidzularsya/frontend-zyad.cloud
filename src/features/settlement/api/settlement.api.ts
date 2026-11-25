@@ -29,6 +29,13 @@ export interface SettlementEntry {
   note: string
   occurred_at: string
   created_at: string
+  // Aditif dari backend: rekening tujuan (nomor dimask) untuk setoran yang dicatat dengan rekening.
+  payout_account?: SettlementPayoutRef | null
+}
+
+export interface SettlementPayoutRef {
+  bank_name: string
+  account_number_masked: string
 }
 
 export type PayoutAccountStatus = 'pending' | 'verified' | 'rejected' | 'cancelled' | 'superseded'
@@ -112,8 +119,9 @@ export const settlementApi = {
     unwrap<PayoutAccount>(
       http.post(`/platform/settlements/payout-accounts/${id}/reject`, { note }),
     ),
+  // BE mengembalikan array semua rekening organisasi (bukan PayoutOverview).
   getOrgPayoutAccounts: (orgId: string) =>
-    unwrap<PayoutOverview>(http.get(`/platform/settlements/${orgId}/payout-accounts`)),
+    unwrap<PayoutAccount[]>(http.get(`/platform/settlements/${orgId}/payout-accounts`)),
   assignPayoutAccount: (orgId: string, payload: AssignPayoutAccountPayload) =>
     unwrap<PayoutAccount>(http.post(`/platform/settlements/${orgId}/payout-accounts`, payload)),
   platform: {

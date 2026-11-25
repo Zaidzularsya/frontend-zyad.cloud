@@ -40,8 +40,21 @@ async function mountPanel() {
 describe('OrgPayoutPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    api.getOrgPayoutAccounts.mockResolvedValue({
-      verified: {
+    // Bentuk respons asli BE: array PayoutAccountResponse (bukan overview).
+    api.getOrgPayoutAccounts.mockResolvedValue([
+      {
+        id: 'a2',
+        organization_id: 'org-1',
+        bank_code: 'MANDIRI',
+        bank_name: 'Bank Mandiri',
+        account_number: '5555666677',
+        account_holder_name: 'Budi',
+        status: 'pending',
+        submitted_at: '2026-11-05T00:00:00Z',
+        reviewed_at: null,
+        review_note: '',
+      },
+      {
         id: 'a1',
         organization_id: 'org-1',
         bank_code: 'BCA',
@@ -50,12 +63,22 @@ describe('OrgPayoutPanel', () => {
         account_holder_name: 'Budi',
         status: 'verified',
         submitted_at: '2026-11-01T00:00:00Z',
-        reviewed_at: null,
+        reviewed_at: '2026-11-02T00:00:00Z',
         review_note: '',
       },
-      pending: null,
-      history: [],
-    })
+      {
+        id: 'a0',
+        organization_id: 'org-1',
+        bank_code: 'BNI',
+        bank_name: 'Bank BNI',
+        account_number: '1111222233',
+        account_holder_name: 'Budi',
+        status: 'rejected',
+        submitted_at: '2026-10-20T00:00:00Z',
+        reviewed_at: '2026-10-21T00:00:00Z',
+        review_note: 'Nama pemilik tidak cocok',
+      },
+    ])
     api.listPlatformBanks.mockResolvedValue([{ code: 'BCA', name: 'Bank BCA' }])
   })
   afterEach(() => {
@@ -63,9 +86,35 @@ describe('OrgPayoutPanel', () => {
     document.body.innerHTML = ''
   })
 
-  it('shows the verified account', async () => {
+  it('derives verified and pending accounts from the array response', async () => {
     await mountPanel()
-    expect(wrapper.text()).toContain('1234567890')
+    const verified = wrapper.find('[data-testid="verified-account"]')
+    const pending = wrapper.find('[data-testid="pending-account"]')
+    expect(verified.text()).toContain('1234567890')
+    expect(verified.text()).toContain('Terverifikasi')
+    expect(pending.text()).toContain('5555666677')
+    expect(pending.text()).toContain('Menunggu verifikasi')
+    expect(wrapper.text()).not.toContain('Belum ada rekening terverifikasi.')
+  })
+
+  it('shows the account history with status, bank, number, dates and review note', async () => {
+    await mountPanel()
+    const rows = wrapper.findAll('[data-testid="payout-history-row"]')
+    expect(rows).toHaveLength(3)
+    const rejected = rows[2]!.text()
+    expect(rejected).toContain('Ditolak')
+    expect(rejected).toContain('Bank BNI')
+    expect(rejected).toContain('1111222233')
+    expect(rejected).toContain('20 Okt 2026')
+    expect(rejected).toContain('21 Okt 2026')
+    expect(rejected).toContain('Nama pemilik tidak cocok')
+  })
+
+  it('shows the empty state when no verified account exists', async () => {
+    api.getOrgPayoutAccounts.mockResolvedValue([])
+    await mountPanel()
+    expect(wrapper.text()).toContain('Belum ada rekening terverifikasi.')
+    expect(wrapper.find('[data-testid="payout-history-row"]').exists()).toBe(false)
   })
 
   it('assigns an account with a required note', async () => {

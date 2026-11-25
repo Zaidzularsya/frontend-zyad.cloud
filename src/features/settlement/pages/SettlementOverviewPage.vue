@@ -357,7 +357,16 @@ const inputClass =
               <tbody>
                 <tr v-for="e in entries" :key="e.id" class="border-b last:border-0">
                   <td class="py-2 pr-3">{{ formatDate(e.occurred_at) }}</td>
-                  <td class="py-2 pr-3">{{ entryKindLabel(e.kind) }}</td>
+                  <td class="py-2 pr-3">
+                    {{ entryKindLabel(e.kind) }}
+                    <span
+                      v-if="e.kind === 'settlement' && e.payout_account"
+                      data-testid="entry-payout-account"
+                      class="block text-xs text-gray-500"
+                      >{{ e.payout_account.bank_name }}
+                      {{ e.payout_account.account_number_masked }}</span
+                    >
+                  </td>
                   <td class="py-2 pr-3 text-right tabular-nums">{{ formatRupiah(e.amount) }}</td>
                   <td class="py-2">{{ e.note || e.provider_reference || '-' }}</td>
                 </tr>

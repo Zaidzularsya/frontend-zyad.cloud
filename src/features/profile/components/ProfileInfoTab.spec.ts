@@ -54,6 +54,40 @@ describe('ProfileInfoTab', () => {
     expect(updateMutateAsync).not.toHaveBeenCalled()
   })
 
+  it('keeps unsaved edits when me is refetched after an avatar change', async () => {
+    const wrapper = mountTab()
+    await wrapper.find('input[name="name"]').setValue('Budi Santoso')
+    await wrapper.setProps({
+      me: { ...me, profile: { ...me.profile, avatarUrl: 'https://x/a.png' } },
+    })
+    await flushPromises()
+    expect((wrapper.find('input[name="name"]').element as HTMLInputElement).value).toBe(
+      'Budi Santoso',
+    )
+  })
+
+  it('treats saved values as the new baseline after a successful save', async () => {
+    const wrapper = mountTab()
+    await wrapper.find('input[name="name"]').setValue('Budi Santoso')
+    await wrapper.find('form').trigger('submit')
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Profil berhasil disimpan.'))
+    await wrapper.setProps({ me: { ...me, name: 'Budi Santoso' } })
+    await wrapper.find('form').trigger('submit')
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Tidak ada perubahan.'))
+    expect(updateMutateAsync).toHaveBeenCalledTimes(1)
+    expect((wrapper.find('input[name="name"]').element as HTMLInputElement).value).toBe(
+      'Budi Santoso',
+    )
+  })
+
+  it('resets the form when a different user is shown', async () => {
+    const wrapper = mountTab()
+    await wrapper.find('input[name="name"]').setValue('Budi Santoso')
+    await wrapper.setProps({ me: { ...me, id: 'u2', name: 'Siti' } })
+    await flushPromises()
+    expect((wrapper.find('input[name="name"]').element as HTMLInputElement).value).toBe('Siti')
+  })
+
   it('submits only changed fields', async () => {
     const wrapper = mountTab()
     await wrapper.find('input[name="phone"]').setValue('+628123')

@@ -6,8 +6,10 @@ import TextField from '@/components/form/TextField.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { authApi } from '@/features/auth/api/auth.api'
 import { apiErrorBody } from '@/features/profile/utils/errors'
+import { useAuthStore } from '@/stores/auth.store'
 
 const route = useRoute()
+const auth = useAuthStore()
 const token = typeof route.query.token === 'string' ? route.query.token : ''
 
 type State = 'checking' | 'invalid' | 'form' | 'done'
@@ -40,6 +42,8 @@ async function submit() {
   submitting.value = true
   try {
     await authApi.resetPassword(token, password.value, confirmation.value)
+    // BE mencabut semua sesi user; buang sesi lokal supaya "Ke halaman login" tidak memantul 401.
+    auth.clearSession()
     state.value = 'done'
   } catch (e) {
     const body = apiErrorBody(e)

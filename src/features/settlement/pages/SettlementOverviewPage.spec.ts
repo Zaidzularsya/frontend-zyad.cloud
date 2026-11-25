@@ -85,13 +85,25 @@ describe('SettlementOverviewPage', () => {
           note: 'Transfer Okt',
           occurred_at: '2026-10-20T00:00:00Z',
           created_at: '2026-10-20T00:00:00Z',
+          payout_account: { bank_name: 'Bank BCA', account_number_masked: '••••7890' },
+        },
+        {
+          id: 'e0',
+          organization_id: 'org-1',
+          kind: 'payment',
+          amount: '1500000.00',
+          provider_reference: 'DOKU-1',
+          note: '',
+          occurred_at: '2026-10-19T00:00:00Z',
+          created_at: '2026-10-19T00:00:00Z',
+          payout_account: null,
         },
       ],
       meta,
     })
     record.mockReset()
     payoutApi.listPendingPayoutAccounts.mockResolvedValue({ data: [], meta })
-    payoutApi.getOrgPayoutAccounts.mockResolvedValue({ verified: null, pending: null, history: [] })
+    payoutApi.getOrgPayoutAccounts.mockResolvedValue([])
     payoutApi.listPlatformBanks.mockResolvedValue([])
   })
   afterEach(() => {
@@ -120,6 +132,9 @@ describe('SettlementOverviewPage', () => {
     await openDetail()
     expect(entries).toHaveBeenCalledWith('org-1', expect.objectContaining({ page: 1 }))
     expect(body().textContent).toContain('Transfer Okt')
+    const accounts = body().querySelectorAll('[data-testid="entry-payout-account"]')
+    expect(accounts).toHaveLength(1)
+    expect(accounts[0]!.textContent?.trim()).toBe('Bank BCA ••••7890')
   })
 
   it('asks for confirmation with org name and amount before posting a setoran', async () => {

@@ -14,6 +14,9 @@ vi.mock('@/features/auth/api/auth.api', () => ({
   },
 }))
 
+const clearSession = vi.fn()
+vi.mock('@/stores/auth.store', () => ({ useAuthStore: () => ({ clearSession }) }))
+
 async function mountPage(query = '?token=abc') {
   const testRouter = createRouter({
     history: createMemoryHistory(),
@@ -62,6 +65,17 @@ describe('ResetPasswordPage', () => {
     expect(reset).toHaveBeenCalledWith('abc', 'Password123!', 'Password123!')
     expect(wrapper.text()).toContain('Password berhasil diatur')
     expect(wrapper.findComponent({ name: 'RouterLink' }).props('to')).toEqual({ name: 'login' })
+    // BE mencabut semua sesi; sesi lokal dibersihkan supaya link login tidak memantul 401.
+    expect(clearSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the session when reset fails', async () => {
+    validate.mockResolvedValue({ valid: true })
+    reset.mockRejectedValue({ response: { data: { code: 'AUTH_RESET_TOKEN_INVALID' } } })
+    const wrapper = await mountPage()
+    await fill(wrapper, 'Password123!', 'Password123!')
+    expect(wrapper.text()).toContain('Link tidak valid')
+    expect(clearSession).not.toHaveBeenCalled()
   })
 
   it('TestResetRouteNotGuestOnly: reset-password route is not guest-only', () => {

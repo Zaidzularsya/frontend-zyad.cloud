@@ -14,11 +14,59 @@ import type {
   NotificationPreferenceResponse,
   PreferenceRowPayload,
 } from '@/features/notifications/api/notifications.api'
+import { useTenantStore } from '@/stores/tenant.store'
 
 const props = withDefaults(defineProps<{ mode?: 'full' | 'self' }>(), { mode: 'full' })
 
+const isSelf = props.mode === 'self'
+const tenantStore = useTenantStore()
+
+// Mode self (halaman profil): organisasi diambil dari tenant aktif, bukan input mentah.
+// Tanpa tenant aktif, preferensi global (organization_id kosong) yang dipakai.
 const selfOrgInput = ref('')
-const selfOrgId = ref('')
+const selfOrgId = ref(isSelf ? (tenantStore.activeTenantId ?? '') : '')
+if (isSelf) {
+  watch(
+    () => tenantStore.activeTenantId,
+    (id) => {
+      selfOrgId.value = id ?? ''
+    },
+  )
+}
+
+const selfCopy = isSelf
+  ? {
+      title: 'Preferensi notifikasi saya',
+      description:
+        'Atur notifikasi yang ingin kamu terima untuk organisasi yang sedang aktif. Isi jenis event lalu pilih kanalnya.',
+      load: 'Muat ulang',
+      eventPlaceholder: 'Jenis event',
+      enabled: 'Aktif',
+      remove: 'Hapus',
+      empty: 'Belum ada preferensi. Tambah baris untuk mulai mengatur.',
+      addRow: 'Tambah baris',
+      save: 'Simpan preferensi',
+      saving: 'Menyimpan...',
+      loadedRows: 'Jumlah baris',
+      loadError: 'Gagal memuat preferensi notifikasi.',
+      saveError: 'Gagal menyimpan preferensi notifikasi.',
+    }
+  : {
+      title: 'My preferences',
+      description:
+        'Edit preferensi notifikasi yang aktif untuk user login saat ini. Organization ID bisa dipakai jika environment kamu multi-tenant.',
+      load: 'Load',
+      eventPlaceholder: 'event type',
+      enabled: 'Enabled',
+      remove: 'Remove',
+      empty: 'Belum ada preference. Load data lalu tambah baris baru.',
+      addRow: 'Add row',
+      save: 'Save preferences',
+      saving: 'Saving...',
+      loadedRows: 'Loaded rows',
+      loadError: 'Gagal memuat self preferences.',
+      saveError: 'Gagal menyimpan self preferences.',
+    }
 const selfRows = ref<PreferenceRowPayload[]>([])
 const selfError = ref('')
 
@@ -83,13 +131,13 @@ function removeRow(target: 'self' | 'admin', index: number) {
 }
 
 async function loadSelf() {
-  selfOrgId.value = selfOrgInput.value.trim()
+  if (!isSelf) selfOrgId.value = selfOrgInput.value.trim()
   selfError.value = ''
   try {
     await selfQuery.refetch()
   } catch (error) {
     console.error(error)
-    selfError.value = 'Gagal memuat self preferences.'
+    selfError.value = selfCopy.loadError
   }
 }
 
@@ -115,7 +163,7 @@ async function saveSelf() {
     await selfQuery.refetch()
   } catch (error) {
     console.error(error)
-    selfError.value = 'Gagal menyimpan self preferences.'
+    selfError.value = selfCopy.saveError
   }
 }
 
@@ -150,22 +198,20 @@ function tone(enabled: boolean) {
     <BaseCard class="space-y-4">
       <div class="flex items-center gap-2">
         <UserCog class="size-5 text-brand-600" />
-        <h2 class="text-lg font-semibold">My preferences</h2>
+        <h2 class="text-lg font-semibold">{{ selfCopy.title }}</h2>
       </div>
-      <p class="text-sm text-gray-500">
-        Edit preferensi notifikasi yang aktif untuk user login saat ini. Organization ID bisa
-        dipakai jika environment kamu multi-tenant.
-      </p>
+      <p class="text-sm text-gray-500">{{ selfCopy.description }}</p>
 
       <div class="flex flex-col gap-3 sm:flex-row">
         <input
+          v-if="!isSelf"
           v-model="selfOrgInput"
           type="text"
           placeholder="Organization ID (optional)"
           class="flex-1 rounded-lg border bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
         />
         <BaseButton variant="secondary" @click="loadSelf">
-          <RefreshCw class="size-4" /> Load
+          <RefreshCw class="size-4" /> {{ selfCopy.load }}
         </BaseButton>
       </div>
 
@@ -178,7 +224,7 @@ function tone(enabled: boolean) {
           <input
             v-model="row.event_type"
             type="text"
-            placeholder="event type"
+            :placeholder="selfCopy.eventPlaceholder"
             class="rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
           />
           <select
@@ -195,13 +241,13 @@ function tone(enabled: boolean) {
               class="flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm dark:bg-gray-950"
             >
               <input v-model="row.is_enabled" type="checkbox" class="rounded border-gray-300" />
-              Enabled
+              {{ selfCopy.enabled }}
             </label>
             <button
               class="rounded-lg border px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
               @click="removeRow('self', index)"
             >
-              Remove
+              {{ selfCopy.remove }}
             </button>
           </div>
         </div>
@@ -210,17 +256,21 @@ function tone(enabled: boolean) {
           v-if="!selfRows.length"
           class="rounded-2xl border border-dashed p-8 text-center text-sm text-gray-500"
         >
-          Belum ada preference. Load data lalu tambah baris baru.
+          {{ selfCopy.empty }}
         </div>
       </div>
 
       <div class="flex flex-wrap gap-3">
         <BaseButton variant="secondary" @click="addRow('self')">
-          <Plus class="size-4" /> Add row
+          <Plus class="size-4" /> {{ selfCopy.addRow }}
         </BaseButton>
-        <BaseButton :disabled="updateSelfMut.isPending.value" @click="saveSelf">
+        <BaseButton
+          data-testid="save-self-preferences"
+          :disabled="updateSelfMut.isPending.value"
+          @click="saveSelf"
+        >
           <Save class="size-4" />
-          {{ updateSelfMut.isPending.value ? 'Saving...' : 'Save preferences' }}
+          {{ updateSelfMut.isPending.value ? selfCopy.saving : selfCopy.save }}
         </BaseButton>
       </div>
 
@@ -230,7 +280,7 @@ function tone(enabled: boolean) {
 
       <div class="rounded-xl border bg-gray-50 p-4 text-sm dark:bg-gray-900">
         <div class="flex items-center justify-between gap-3">
-          <span class="text-gray-500">Loaded rows</span>
+          <span class="text-gray-500">{{ selfCopy.loadedRows }}</span>
           <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="tone(selfCount > 0)">
             {{ selfCount }}
           </span>

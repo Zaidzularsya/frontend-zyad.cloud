@@ -35,9 +35,11 @@ const { defineField, errors, handleSubmit, resetForm } = useForm({
   initialValues: toFormValues(props.me),
 })
 
+// Reset hanya saat user berganti. Refetch `me` (mis. setelah upload/hapus avatar) tidak boleh
+// menghapus isian yang belum disimpan; setelah simpan sukses form di-reset di onSubmit.
 watch(
-  () => props.me,
-  (me) => resetForm({ values: toFormValues(me) }),
+  () => props.me.id,
+  () => resetForm({ values: toFormValues(props.me) }),
 )
 
 const [name] = defineField('name')
@@ -62,6 +64,8 @@ const onSubmit = handleSubmit(async (values) => {
   }
   try {
     await updateMutation.mutateAsync(payload as UpdateProfilePayload)
+    // Nilai yang baru tersimpan menjadi baseline form (tidak lagi dirty).
+    resetForm({ values: { ...values } })
     toast.success('Profil berhasil disimpan.')
   } catch {
     toast.error('Gagal menyimpan profil.')

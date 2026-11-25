@@ -88,7 +88,10 @@ export const profileApi = {
   uploadAvatar: (file: File) => {
     const form = new FormData()
     form.append('file', file)
-    return apiClient.post('/users/me/avatar', form)
+    // Content-Type default instance http adalah JSON; tanpa override axios menyerialisasi FormData ke JSON.
+    return apiClient.post('/users/me/avatar', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
   },
 
   removeAvatar: () => apiClient.patch('/users/me/avatar', { avatar_url: '' }),

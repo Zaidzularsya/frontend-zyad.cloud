@@ -78,6 +78,7 @@ describe('MyBalancePage', () => {
           note: 'Setoran Okt',
           occurred_at: '2026-10-22T03:00:00Z',
           created_at: '2026-10-22T03:00:00Z',
+          payout_account: { bank_name: 'Bank BCA', account_number_masked: '••••7890' },
         },
       ],
       meta,
@@ -89,6 +90,10 @@ describe('MyBalancePage', () => {
     expect(text).toContain('Setoran Okt')
     expect(text).toContain('DOKU-123')
     expect(w.find('a').exists()).toBe(true)
+    // Rekening tujuan hanya tampil pada baris setoran.
+    const accounts = w.findAll('[data-testid="entry-payout-account"]')
+    expect(accounts).toHaveLength(1)
+    expect(accounts[0]!.text()).toBe('Bank BCA ••••7890')
   })
 
   it('shows an empty state', async () => {

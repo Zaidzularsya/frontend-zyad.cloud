@@ -21,9 +21,25 @@ const accountsQuery = useOrgPayoutAccountsQuery(computed(() => props.organizatio
 const banksQuery = usePlatformBanksQuery()
 const assignMutation = useAssignPayoutAccountMutation()
 
-const verified = computed(() => accountsQuery.data.value?.verified ?? null)
-const pending = computed(() => accountsQuery.data.value?.pending ?? null)
+// BE mengembalikan array semua rekening organisasi (terbaru dulu), bukan overview.
+const accounts = computed(() => accountsQuery.data.value ?? [])
+const verified = computed(() => accounts.value.find((a) => a.status === 'verified') ?? null)
+const pending = computed(() => accounts.value.find((a) => a.status === 'pending') ?? null)
 const formOpen = ref(false)
+
+const statusLabel: Record<string, string> = {
+  pending: 'Menunggu verifikasi',
+  verified: 'Terverifikasi',
+  rejected: 'Ditolak',
+  cancelled: 'Dibatalkan',
+  superseded: 'Digantikan',
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(
+    new Date(value),
+  )
+}
 
 async function assign(payload: PayoutAccountFormPayload) {
   try {
@@ -51,6 +67,7 @@ async function assign(payload: PayoutAccountFormPayload) {
     <template v-else>
       <PayoutAccountCard
         v-if="verified"
+        data-testid="verified-account"
         :account="verified"
         badge="Terverifikasi"
         badge-class="bg-green-100 text-green-700"
@@ -58,10 +75,34 @@ async function assign(payload: PayoutAccountFormPayload) {
       <p v-else class="text-gray-500">Belum ada rekening terverifikasi.</p>
       <PayoutAccountCard
         v-if="pending"
+        data-testid="pending-account"
         :account="pending"
         badge="Menunggu verifikasi"
         badge-class="bg-amber-100 text-amber-700"
       />
+      <div v-if="accounts.length > 0" class="space-y-2">
+        <h4 class="text-sm font-semibold">Riwayat rekening</h4>
+        <ul class="divide-y rounded-lg border text-sm">
+          <li
+            v-for="a in accounts"
+            :key="a.id"
+            data-testid="payout-history-row"
+            class="space-y-1 p-3"
+          >
+            <div class="flex flex-wrap justify-between gap-2">
+              <span class="min-w-0 break-words"
+                >{{ a.bank_name }} {{ a.account_number }} - {{ a.account_holder_name }}</span
+              >
+              <span class="font-medium">{{ statusLabel[a.status] ?? a.status }}</span>
+            </div>
+            <p class="text-gray-500">
+              Diajukan {{ formatDate(a.submitted_at) }}
+              <template v-if="a.reviewed_at"> · Ditinjau {{ formatDate(a.reviewed_at) }}</template>
+            </p>
+            <p v-if="a.review_note" class="text-gray-500">Catatan: {{ a.review_note }}</p>
+          </li>
+        </ul>
+      </div>
     </template>
   </section>
 
