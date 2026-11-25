@@ -1,56 +1,106 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, nextTick, ref } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import PageHeader from '@/components/common/PageHeader.vue'
-import BaseCard from '@/components/ui/BaseCard.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { useMeQuery } from '@/features/profile/api/profile.queries'
-import ProfileInfoTab from '@/features/profile/components/ProfileInfoTab.vue'
+import ProfileEditForm from '@/features/profile/components/ProfileEditForm.vue'
+import ProfileView from '@/features/profile/components/ProfileView.vue'
 import { useAuthStore } from '@/stores/auth.store'
-import { useTenantStore } from '@/stores/tenant.store'
 
 const auth = useAuthStore()
-const tenant = useTenantStore()
 const route = useRoute()
+const router = useRouter()
 const meQuery = useMeQuery()
 
 const isPlatformMode = computed(() => route.path.startsWith('/platform'))
+const accountRoute = computed(() => (isPlatformMode.value ? 'platform-account' : 'account'))
 
-const permissionCount = computed(() => auth.user?.permissions.length ?? 0)
+function formatRole(role?: string): string {
+  if (!role) return ''
+  if (role === 'organization_owner') return 'Owner'
+  if (role === 'admin') return 'Admin'
+  const text = role.replace(/_/g, ' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+const roleLabel = computed(() => formatRole(auth.user?.roles?.[0]))
+
+const editing = ref(false)
+const dirty = ref(false)
+const confirmOpen = ref(false)
+// Tujuan navigasi yang ditahan; null berarti dialog berasal dari tombol Batal.
+const pendingPath = ref<string | null>(null)
+
+async function startEdit(field?: string) {
+  editing.value = true
+  if (!field) return
+  await nextTick()
+  document.querySelector<HTMLElement>(`[name="${field}"]`)?.focus()
+}
+
+function exitEdit() {
+  dirty.value = false
+  editing.value = false
+}
+
+function onCancel() {
+  if (dirty.value) {
+    pendingPath.value = null
+    confirmOpen.value = true
+  } else {
+    exitEdit()
+  }
+}
+
+function confirmDiscard() {
+  const target = pendingPath.value
+  confirmOpen.value = false
+  pendingPath.value = null
+  exitEdit()
+  if (target) void router.push(target)
+}
+
+function keepEditing() {
+  confirmOpen.value = false
+  pendingPath.value = null
+}
+
+onBeforeRouteLeave((to) => {
+  if (!dirty.value) return true
+  pendingPath.value = to.fullPath
+  confirmOpen.value = true
+  return false
+})
 </script>
 
 <template>
   <div class="space-y-6">
-    <PageHeader title="Profil" description="Kelola identitas dan informasi profil kamu." />
+    <PageHeader title="Profil" description="Identitas dan informasi profil kamu." />
 
-    <div class="space-y-6">
-      <BaseCard class="grid gap-3 sm:grid-cols-3">
-        <div>
-          <p class="text-sm text-gray-500">{{ isPlatformMode ? 'Mode' : 'Workspace aktif' }}</p>
-          <p class="mt-1 font-semibold">
-            {{
-              isPlatformMode ? 'Super Admin Console' : tenant.activeTenant?.name || 'Belum dipilih'
-            }}
-          </p>
-          <p class="text-xs text-gray-500">
-            {{ isPlatformMode ? 'Akses platform-wide' : tenant.activeTenant?.slug || '-' }}
-          </p>
-        </div>
-        <div>
-          <p class="text-sm text-gray-500">Permission</p>
-          <p class="mt-1 font-semibold">{{ permissionCount }}</p>
-          <p class="text-xs text-gray-500">Akses yang dimiliki user saat ini</p>
-        </div>
-        <div>
-          <p class="text-sm text-gray-500">Masuk sebagai</p>
-          <p class="mt-1 truncate font-semibold">{{ auth.user?.name || '-' }}</p>
-          <p class="truncate text-xs text-gray-500">{{ auth.user?.email || '-' }}</p>
-        </div>
-      </BaseCard>
+    <template v-if="meQuery.data.value">
+      <ProfileEditForm
+        v-if="editing"
+        :me="meQuery.data.value"
+        :account-route="accountRoute"
+        @saved="exitEdit"
+        @cancel="onCancel"
+        @dirty-change="dirty = $event"
+      />
+      <ProfileView v-else :me="meQuery.data.value" :role-label="roleLabel" @edit="startEdit" />
+    </template>
+    <p v-else-if="meQuery.isError.value" class="text-sm text-red-600">Gagal memuat profil.</p>
+    <p v-else class="text-sm text-gray-500">Memuat profil...</p>
 
-      <ProfileInfoTab v-if="meQuery.data.value" :me="meQuery.data.value" />
-      <p v-else-if="meQuery.isError.value" class="text-sm text-red-600">Gagal memuat profil.</p>
-      <p v-else class="text-sm text-gray-500">Memuat profil...</p>
-    </div>
+    <ConfirmDialog
+      :open="confirmOpen"
+      title="Buang perubahan?"
+      message="Perubahan profil yang belum disimpan akan hilang."
+      confirm-label="Buang"
+      cancel-label="Lanjut mengedit"
+      tone="danger"
+      @confirm="confirmDiscard"
+      @cancel="keepEditing"
+    />
   </div>
 </template>

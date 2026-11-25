@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import ProfileInfoTab from '@/features/profile/components/ProfileInfoTab.vue'
+import ProfileEditForm from '@/features/profile/components/ProfileEditForm.vue'
+import ProfileView from '@/features/profile/components/ProfileView.vue'
 import type { Me } from '@/features/profile/types'
 
 const updateMutateAsync = vi.fn().mockResolvedValue({})
@@ -40,10 +41,13 @@ const me: Me = {
 }
 
 function mountTab() {
-  return mount(ProfileInfoTab, { props: { me } })
+  return mount(ProfileEditForm, {
+    props: { me, accountRoute: 'account' },
+    global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+  })
 }
 
-describe('ProfileInfoTab', () => {
+describe('ProfileEditForm', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('shows an error and skips the mutation when name is empty', async () => {
@@ -70,10 +74,10 @@ describe('ProfileInfoTab', () => {
     const wrapper = mountTab()
     await wrapper.find('input[name="name"]').setValue('Budi Santoso')
     await wrapper.find('form').trigger('submit')
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Profil berhasil disimpan.'))
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Profil diperbarui'))
     await wrapper.setProps({ me: { ...me, name: 'Budi Santoso' } })
     await wrapper.find('form').trigger('submit')
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Tidak ada perubahan.'))
+    await vi.waitFor(() => expect(wrapper.emitted('saved')).toHaveLength(2))
     expect(updateMutateAsync).toHaveBeenCalledTimes(1)
     expect((wrapper.find('input[name="name"]').element as HTMLInputElement).value).toBe(
       'Budi Santoso',
@@ -97,7 +101,7 @@ describe('ProfileInfoTab', () => {
   })
 
   it('rejects avatar files that are too large or of the wrong type', async () => {
-    const wrapper = mountTab()
+    const wrapper = mount(ProfileView, { props: { me, roleLabel: 'Owner' } })
     const input = wrapper.find('input[type="file"]')
     const setFile = async (file: File) => {
       Object.defineProperty(input.element, 'files', { value: [file], configurable: true })

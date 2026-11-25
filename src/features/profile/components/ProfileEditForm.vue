@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useForm } from 'vee-validate'
 
 import TextField from '@/components/form/TextField.vue'
@@ -7,11 +8,16 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import { useToast } from '@/components/ui/toast'
 import { useUpdateProfileMutation } from '@/features/profile/api/profile.queries'
-import AvatarUploader from '@/features/profile/components/AvatarUploader.vue'
+import { languageOptions, timezoneOptions } from '@/features/profile/config/locale-options'
 import { profileSchema } from '@/features/profile/schemas/profile.schema'
 import type { Me, UpdateProfilePayload } from '@/features/profile/types'
 
-const props = defineProps<{ me: Me }>()
+const props = defineProps<{ me: Me; accountRoute: string }>()
+const emit = defineEmits<{
+  (e: 'saved'): void
+  (e: 'cancel'): void
+  (e: 'dirty-change', dirty: boolean): void
+}>()
 
 const toast = useToast()
 const updateMutation = useUpdateProfileMutation()
@@ -30,7 +36,7 @@ function toFormValues(me: Me) {
   }
 }
 
-const { defineField, errors, handleSubmit, resetForm } = useForm({
+const { defineField, errors, handleSubmit, resetForm, meta } = useForm({
   validationSchema: profileSchema,
   initialValues: toFormValues(props.me),
 })
@@ -40,6 +46,11 @@ const { defineField, errors, handleSubmit, resetForm } = useForm({
 watch(
   () => props.me.id,
   () => resetForm({ values: toFormValues(props.me) }),
+)
+
+watch(
+  () => meta.value.dirty,
+  (dirty) => emit('dirty-change', dirty),
 )
 
 const [name] = defineField('name')
@@ -59,14 +70,15 @@ const onSubmit = handleSubmit(async (values) => {
     if (values[key] !== initial[key]) payload[key] = values[key] ?? ''
   }
   if (Object.keys(payload).length === 0) {
-    toast.success('Tidak ada perubahan.')
+    emit('saved')
     return
   }
   try {
     await updateMutation.mutateAsync(payload as UpdateProfilePayload)
     // Nilai yang baru tersimpan menjadi baseline form (tidak lagi dirty).
     resetForm({ values: { ...values } })
-    toast.success('Profil berhasil disimpan.')
+    toast.success('Profil diperbarui')
+    emit('saved')
   } catch {
     toast.error('Gagal menyimpan profil.')
   }
@@ -75,8 +87,6 @@ const onSubmit = handleSubmit(async (values) => {
 
 <template>
   <BaseCard class="space-y-6">
-    <AvatarUploader :avatar-url="me.profile.avatarUrl" :name="me.name" />
-
     <form class="space-y-4" novalidate @submit.prevent="onSubmit">
       <div class="grid gap-4 sm:grid-cols-2">
         <TextField v-model="name" name="name" label="Nama lengkap" :error="errors.name" />
@@ -87,7 +97,15 @@ const onSubmit = handleSubmit(async (values) => {
           :error="errors.phone"
         />
         <TextField :model-value="me.email" name="email" label="Email" type="email" disabled />
-        <TextField :model-value="me.username" name="username" label="Username" disabled />
+        <div>
+          <TextField :model-value="me.username" name="username" label="Username" disabled />
+          <RouterLink
+            :to="{ name: accountRoute }"
+            class="mt-1 inline-block text-xs text-brand-600 hover:underline"
+          >
+            Ubah di Akun &amp; keamanan
+          </RouterLink>
+        </div>
         <TextField v-model="jobTitle" name="jobTitle" label="Jabatan" :error="errors.jobTitle" />
         <TextField
           v-model="department"
@@ -96,20 +114,50 @@ const onSubmit = handleSubmit(async (values) => {
           :error="errors.department"
         />
         <TextField v-model="company" name="company" label="Perusahaan" :error="errors.company" />
-        <TextField
-          v-model="timezone"
-          name="timezone"
-          label="Zona waktu"
-          placeholder="Asia/Jakarta"
-          :error="errors.timezone"
-        />
-        <TextField
-          v-model="language"
-          name="language"
-          label="Bahasa"
-          placeholder="id"
-          :error="errors.language"
-        />
+        <label class="block">
+          <span class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            Zona waktu
+          </span>
+          <select
+            v-model="timezone"
+            name="timezone"
+            class="w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
+          >
+            <option value="">Pilih zona waktu</option>
+            <option
+              v-for="o in timezoneOptions(me.profile.timezone)"
+              :key="o.value"
+              :value="o.value"
+            >
+              {{ o.label }}
+            </option>
+          </select>
+          <span v-if="errors.timezone" class="mt-1 block text-xs text-red-600">
+            {{ errors.timezone }}
+          </span>
+        </label>
+        <label class="block">
+          <span class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            Bahasa
+          </span>
+          <select
+            v-model="language"
+            name="language"
+            class="w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
+          >
+            <option value="">Pilih bahasa</option>
+            <option
+              v-for="o in languageOptions(me.profile.language)"
+              :key="o.value"
+              :value="o.value"
+            >
+              {{ o.label }}
+            </option>
+          </select>
+          <span v-if="errors.language" class="mt-1 block text-xs text-red-600">
+            {{ errors.language }}
+          </span>
+        </label>
       </div>
       <TextField v-model="address" name="address" label="Alamat" :error="errors.address" />
       <label class="block">
@@ -122,9 +170,10 @@ const onSubmit = handleSubmit(async (values) => {
         />
         <span v-if="errors.bio" class="mt-1 block text-xs text-red-600">{{ errors.bio }}</span>
       </label>
-      <div class="flex justify-end">
+      <div class="flex justify-end gap-2">
+        <BaseButton type="button" variant="outline" @click="emit('cancel')">Batal</BaseButton>
         <BaseButton type="submit" :disabled="updateMutation.isPending.value">
-          {{ updateMutation.isPending.value ? 'Menyimpan...' : 'Simpan perubahan' }}
+          {{ updateMutation.isPending.value ? 'Menyimpan...' : 'Simpan' }}
         </BaseButton>
       </div>
     </form>
