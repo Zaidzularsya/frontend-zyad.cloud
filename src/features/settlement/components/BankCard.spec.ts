@@ -1,0 +1,63 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import BankCard from './BankCard.vue'
+import BankLogo from './BankLogo.vue'
+
+const props = {
+  bankCode: 'BCA',
+  bankName: 'Bank Central Asia',
+  accountNumber: '******7890',
+  holderName: 'budi santoso',
+  state: 'verified' as const,
+}
+
+describe('BankCard', () => {
+  it('renders uppercase holder with a title and the masked number', () => {
+    const w = mount(BankCard, { props })
+    const holder = w.get('[data-testid="holder"]')
+    expect(holder.text()).toBe('BUDI SANTOSO')
+    expect(holder.attributes('title')).toBe('budi santoso')
+    expect(w.text()).toContain('•••• 7890')
+  })
+
+  it('dims the card when pending', () => {
+    const w = mount(BankCard, { props: { ...props, state: 'pending' } })
+    expect(w.classes()).toContain('opacity-70')
+    expect(w.classes()).toContain('saturate-50')
+  })
+
+  it('does not dim a verified card and renders slots', () => {
+    const w = mount(BankCard, {
+      props,
+      slots: { badge: '<span id="b">B</span>', actions: '<button id="a">A</button>' },
+    })
+    expect(w.classes()).not.toContain('opacity-70')
+    expect(w.find('#b').exists()).toBe(true)
+    expect(w.find('#a').exists()).toBe(true)
+  })
+
+  it('applies the brand gradient via style', () => {
+    const w = mount(BankCard, { props })
+    expect(w.attributes('style')).toContain('135deg')
+  })
+})
+
+describe('BankLogo', () => {
+  it('renders an img with alt for a bank that has a logo', () => {
+    const w = mount(BankLogo, { props: { code: 'BCA', bankName: 'Bank Central Asia' } })
+    expect(w.get('img').attributes('alt')).toBe('Logo Bank Central Asia')
+  })
+
+  it('falls back to the monogram after an image error', async () => {
+    const w = mount(BankLogo, { props: { code: 'BCA', bankName: 'Bank Central Asia' } })
+    await w.get('img').trigger('error')
+    expect(w.find('img').exists()).toBe(false)
+    expect(w.text()).toBe('BCA')
+  })
+
+  it('shows the monogram for a bank without a logo', () => {
+    const w = mount(BankLogo, { props: { code: 'XYZ', bankName: 'Bank X' } })
+    expect(w.find('img').exists()).toBe(false)
+    expect(w.text()).toBe('XYZ')
+  })
+})
