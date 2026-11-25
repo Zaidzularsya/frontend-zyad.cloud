@@ -10,6 +10,7 @@ import DataPagination from '@/components/ui/DataPagination.vue'
 import { useToast } from '@/components/ui/toast'
 import { apiErrorBody } from '@/features/profile/utils/errors'
 import type { PendingPayoutAccount } from '@/features/settlement/api/settlement.api'
+import BankLogo from '@/features/settlement/components/BankLogo.vue'
 import {
   usePendingPayoutAccountsQuery,
   useRejectPayoutAccountMutation,
@@ -96,7 +97,10 @@ function formatDate(value: string) {
           <tr v-for="r in rows" :key="r.id" class="border-b last:border-0">
             <td class="px-5 py-3 font-medium">{{ r.organization_name }}</td>
             <td class="px-5 py-3">
-              <p>{{ r.bank_name }}</p>
+              <p class="flex items-center gap-2">
+                <BankLogo :code="r.bank_code" :bank-name="r.bank_name" size="sm" />
+                {{ r.bank_name }}
+              </p>
               <p class="tabular-nums">{{ r.account_number }}</p>
               <p class="text-xs text-gray-500">a.n. {{ r.account_holder_name }}</p>
             </td>

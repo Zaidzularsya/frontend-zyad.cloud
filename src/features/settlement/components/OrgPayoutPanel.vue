@@ -5,6 +5,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import { useToast } from '@/components/ui/toast'
 import { apiErrorBody } from '@/features/profile/utils/errors'
 import PayoutAccountCard from '@/features/settlement/components/PayoutAccountCard.vue'
+import BankLogo from '@/features/settlement/components/BankLogo.vue'
 import PayoutAccountFormModal, {
   type PayoutAccountFormPayload,
 } from '@/features/settlement/components/PayoutAccountFormModal.vue'
@@ -90,8 +91,11 @@ async function assign(payload: PayoutAccountFormPayload) {
             class="space-y-1 p-3"
           >
             <div class="flex flex-wrap justify-between gap-2">
-              <span class="min-w-0 break-words"
-                >{{ a.bank_name }} {{ a.account_number }} - {{ a.account_holder_name }}</span
+              <span class="flex min-w-0 items-center gap-2 break-words"
+                ><BankLogo :code="a.bank_code" :bank-name="a.bank_name" size="sm" />
+                <span class="min-w-0"
+                  >{{ a.bank_name }} {{ a.account_number }} - {{ a.account_holder_name }}</span
+                ></span
               >
               <span class="font-medium">{{ statusLabel[a.status] ?? a.status }}</span>
             </div>

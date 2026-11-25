@@ -206,8 +206,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'organization/balance',
         name: 'org-balance',
-        // Temporary body; replaced by the balance page in a later task.
-        component: () => import('@/features/settlement/pages/SettlementAccountPage.vue'),
+        component: () => import('@/features/settlement/pages/OrgBalancePage.vue'),
         meta: { title: 'Saldo & Rekening', permissions: ['settlement.read'] },
       },
       {

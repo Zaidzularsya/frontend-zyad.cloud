@@ -16,9 +16,11 @@ function mountModal(props: Record<string, unknown> = {}) {
 }
 
 async function fill(bank: string, number: string, name: string) {
-  const select = document.querySelector('select[name=bank_code]') as HTMLSelectElement
-  select.value = bank
-  select.dispatchEvent(new Event('change'))
+  if (bank) {
+    ;(document.querySelector('button[name=bank_code]') as HTMLButtonElement).click()
+    await new Promise((r) => setTimeout(r))
+    ;(document.querySelector(`[role=option][data-code=${bank}]`) as HTMLElement).click()
+  }
   const num = document.querySelector('#account_number') as HTMLInputElement
   num.value = number
   num.dispatchEvent(new Event('input'))
@@ -57,6 +59,31 @@ describe('PayoutAccountFormModal', () => {
     expect(document.body.textContent).toContain('Bank wajib dipilih')
     expect(document.body.textContent).toContain('Catatan wajib diisi')
     expect(w.emitted('submit')).toBeUndefined()
+    w.unmount()
+  })
+
+  it('opens a listbox with bank logos and selects with the keyboard', async () => {
+    const w = mountModal()
+    const trigger = document.querySelector('button[name=bank_code]') as HTMLButtonElement
+    expect(trigger.getAttribute('aria-haspopup')).toBe('listbox')
+    trigger.click()
+    await new Promise((r) => setTimeout(r))
+    const list = document.querySelector('[role=listbox]') as HTMLElement
+    expect(list).toBeTruthy()
+    expect(list.querySelectorAll('[role=option]')).toHaveLength(2)
+    expect(list.querySelector('[data-bank-logo]')).toBeTruthy()
+
+    const search = document.querySelector('input[aria-label="Cari bank"]') as HTMLInputElement
+    search.value = 'bni'
+    search.dispatchEvent(new Event('input'))
+    await new Promise((r) => setTimeout(r))
+    expect(list.querySelectorAll('[role=option]')).toHaveLength(1)
+
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await new Promise((r) => setTimeout(r))
+    expect(trigger.textContent).toContain('Bank BNI')
+    expect(document.querySelector('[role=listbox]')).toBeNull()
     w.unmount()
   })
 })

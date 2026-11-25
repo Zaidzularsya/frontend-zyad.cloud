@@ -122,7 +122,10 @@ describe('OrgPayoutPanel', () => {
     await mountPanel()
     body().querySelector<HTMLElement>('[data-testid="assign-account"]')!.click()
     await flushPromises()
-    setField('bank_code', 'BCA')
+    body().querySelector<HTMLElement>('button[name=bank_code]')!.click()
+    await flushPromises()
+    body().querySelector<HTMLElement>('[role=option][data-code=BCA]')!.click()
+    await flushPromises()
     setField('account_number', '9876543210')
     setField('account_holder_name', 'Siti Aminah')
     // tanpa catatan: tidak boleh terkirim
