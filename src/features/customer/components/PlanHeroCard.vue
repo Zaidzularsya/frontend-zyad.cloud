@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 import { CircleAlert, CircleCheck, Clock, Info } from 'lucide-vue-next'
 
 import { FREQUENCIES } from '@/features/catalog/utils/pricing'
 import type { SubscriptionView } from '@/features/customer/api/self-serve.api'
 import { formatDay, statusBanner } from '@/features/customer/utils/subscription-view'
+import { useAuthStore } from '@/stores/auth.store'
 
 const props = defineProps<{
   view: SubscriptionView
@@ -14,19 +14,20 @@ const props = defineProps<{
 }>()
 defineEmits<{ pick: [] }>()
 
-const router = useRouter()
+const auth = useAuthStore()
+const canSeeBills = computed(() => auth.can('organization.billing.read'))
 
 const banner = computed(() => statusBanner(props.view))
 const bannerClass = computed(() => {
   switch (banner.value.tone) {
     case 'success':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-800'
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950 dark:text-emerald-200'
     case 'warning':
-      return 'border-amber-200 bg-amber-50 text-amber-800'
+      return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950 dark:text-amber-200'
     case 'danger':
-      return 'border-red-200 bg-red-50 text-red-800'
+      return 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/50 dark:bg-red-950 dark:text-red-200'
     default:
-      return 'border-sky-200 bg-sky-50 text-sky-800'
+      return 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900/50 dark:bg-sky-950 dark:text-sky-200'
   }
 })
 const bannerIcon = computed(() => {
@@ -101,14 +102,14 @@ const resetText = computed(() => {
         Tagihan berikutnya:
         <b class="font-semibold">{{ formatDay(view.next_invoice_date) }}</b>
       </span>
-      <button
-        type="button"
+      <RouterLink
+        v-if="canSeeBills"
+        :to="{ name: 'billing-bills' }"
         class="rounded font-semibold underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-white"
         data-testid="see-bills"
-        @click="router.push({ name: 'billing-bills' })"
       >
         Lihat tagihan
-      </button>
+      </RouterLink>
     </p>
   </section>
 </template>

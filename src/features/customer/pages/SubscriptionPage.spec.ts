@@ -1,5 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { createPinia, setActivePinia } from 'pinia'
+
+import { useAuthStore } from '@/stores/auth.store'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SubscriptionView } from '@/features/customer/api/self-serve.api'
@@ -103,12 +106,23 @@ const quota = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
+let pinia = createPinia()
+function grantBills(granted: boolean) {
+  setActivePinia(pinia)
+  useAuthStore().user = {
+    permissions: granted ? ['organization.billing.read'] : [],
+  } as never
+}
+
 async function mountPage(view: SubscriptionView) {
   subscription.mockResolvedValue(view)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = mount(SubscriptionPage, {
     attachTo: document.body,
-    global: { plugins: [[VueQueryPlugin, { queryClient: client }]] },
+    global: {
+      plugins: [pinia, [VueQueryPlugin, { queryClient: client }]],
+      stubs: { RouterLink: { props: ['to'], template: '<a :href="to.name"><slot /></a>' } },
+    },
   })
   await flushPromises()
   return wrapper
@@ -123,6 +137,8 @@ describe('SubscriptionPage', () => {
     summary.mockResolvedValue([quota()])
     listListings.mockResolvedValue([listing])
     route.hash = ''
+    pinia = createPinia()
+    grantBills(true)
     document.body.innerHTML = ''
   })
 
@@ -140,8 +156,15 @@ describe('SubscriptionPage', () => {
   it('baris tagihan berikutnya mengarah ke halaman Tagihan', async () => {
     const wrapper = await mountPage(base)
     expect(wrapper.get('[data-testid="next-invoice"]').text()).toContain('29 Okt 2026')
-    await wrapper.get('[data-testid="see-bills"]').trigger('click')
-    expect(push).toHaveBeenCalledWith({ name: 'billing-bills' })
+    expect(wrapper.get('[data-testid="see-bills"]').attributes('href')).toBe('billing-bills')
+
+    wrapper.unmount()
+    grantBills(false)
+    const noPerm = await mountPage(base)
+    expect(noPerm.find('[data-testid="see-bills"]').exists()).toBe(false)
+    expect(noPerm.find('[data-testid="next-invoice"]').exists()).toBe(true)
+    noPerm.unmount()
+    grantBills(true)
 
     const none = await mountPage({ ...base, next_invoice_date: '' })
     expect(none.find('[data-testid="next-invoice"]').exists()).toBe(false)
@@ -181,6 +204,14 @@ describe('SubscriptionPage', () => {
     document.body.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
     await flushPromises()
     expect(push).toHaveBeenCalledWith('/app/checkout?product=p-m')
+  })
+
+  it('katalog tanpa paket yang bisa dibeli → toggle disembunyikan', async () => {
+    listListings.mockResolvedValue([])
+    const wrapper = await mountPage(base)
+    await wrapper.get('[data-testid="compare-toggle"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="compare-toggle"]').exists()).toBe(false)
   })
 
   it('katalog gagal → Bandingkan paket disembunyikan, halaman tetap jalan', async () => {

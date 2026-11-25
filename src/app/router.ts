@@ -326,7 +326,7 @@ const routes: RouteRecordRaw[] = [
         path: 'billing',
         name: 'billing',
         component: () => import('@/features/customer/pages/SubscriptionPage.vue'),
-        meta: { title: 'Langganan' },
+        meta: { title: 'Langganan & pemakaian' },
       },
       {
         path: 'billing/bills',

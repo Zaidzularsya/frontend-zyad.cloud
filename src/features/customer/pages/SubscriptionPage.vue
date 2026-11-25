@@ -24,7 +24,11 @@ const subscriptionQuery = useSubscriptionQuery()
 const summaryQuery = useEntitlementSummaryQuery()
 
 const view = computed(() => subscriptionQuery.data.value ?? null)
-const loading = computed(() => subscriptionQuery.isPending.value)
+const loading = computed(
+  () =>
+    subscriptionQuery.isPending.value ||
+    (subscriptionQuery.isError.value && subscriptionQuery.isFetching.value),
+)
 const loadError = computed(() =>
   subscriptionQuery.isError.value ? 'Data langganan tidak dapat dimuat. Coba lagi.' : '',
 )
@@ -44,12 +48,10 @@ const reset = computed(() =>
 const lockedFeatures = computed(() => summaryItems.value.filter((i) => i.state === 'hidden'))
 
 // Scroll ke #pemakaian setelah data dimuat (anchor dari redirect /app/billing/usage).
-const scrolled = ref(false)
 watch(
   () => [loading.value, summaryQuery.isPending.value, route.hash] as const,
   async ([subLoading, sumPending, hash]) => {
-    if (scrolled.value || hash !== '#pemakaian' || subLoading || sumPending) return
-    scrolled.value = true
+    if (hash !== '#pemakaian' || subLoading || sumPending) return
     await nextTick()
     document.getElementById('pemakaian')?.scrollIntoView?.()
   },
@@ -60,6 +62,7 @@ watch(
 const catalogListings = ref<PublicListing[]>([])
 const catalogLoading = ref(false)
 const catalogError = ref('')
+const catalogLoaded = ref(false)
 let catalogRequested = false
 
 const selectablePlans = computed(() =>
@@ -74,6 +77,7 @@ async function loadCatalog() {
   try {
     const categories = await publicCatalogApi.listListings()
     catalogListings.value = categories.flatMap((category) => category.listings)
+    catalogLoaded.value = true
   } catch {
     catalogError.value = 'Katalog paket tidak dapat dimuat.'
   } finally {
@@ -94,7 +98,13 @@ const compareVisible = computed(
   () =>
     !catalogError.value && selectablePlans.value.length > 0 && (isFree.value || showCompare.value),
 )
-const canToggleCompare = computed(() => !!view.value && !isFree.value && !catalogError.value)
+const canToggleCompare = computed(
+  () =>
+    !!view.value &&
+    !isFree.value &&
+    !catalogError.value &&
+    !(catalogLoaded.value && !selectablePlans.value.length),
+)
 
 function toggleCompare() {
   showCompare.value = !showCompare.value
