@@ -34,7 +34,14 @@ const view = computed(() => billsQuery.data.value ?? null)
 const invoices = computed(() => view.value?.invoices ?? [])
 const today = computed(() => todayInJakarta())
 const summary = computed(() => summarizeBills(invoices.value, today.value))
-const firstOverdue = computed(() => summary.value.overdue[0] ?? null)
+// Terlama dulu (due_date terkecil); due_date kosong di urutan terakhir.
+const firstOverdue = computed(
+  () =>
+    [...summary.value.overdue].sort((a, b) => {
+      if (!a.due_date !== !b.due_date) return a.due_date ? -1 : 1
+      return a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : 0
+    })[0] ?? null,
+)
 
 const FILTERS: { key: BillFilter; label: string }[] = [
   { key: 'all', label: 'Semua' },
@@ -80,11 +87,7 @@ const nextDueHint = computed(() => summary.value.nextDue?.number)
   <div class="space-y-6">
     <PageHeader
       title="Tagihan"
-      :description="
-        view?.seller
-          ? `Tagihan dari ${view.seller.name} untuk workspace ini.`
-          : 'Tagihan yang diterbitkan penjual paket untuk workspace ini.'
-      "
+      description="Tagihan yang diterbitkan penjual paket untuk workspace ini."
     />
 
     <div v-if="billsQuery.isPending.value" class="space-y-3" data-testid="bills-loading">
@@ -93,7 +96,7 @@ const nextDueHint = computed(() => summary.value.nextDue?.number)
 
     <div
       v-else-if="billsQuery.isError.value"
-      class="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
       role="alert"
       data-testid="bills-error"
     >
@@ -110,7 +113,12 @@ const nextDueHint = computed(() => summary.value.nextDue?.number)
       </p>
 
       <BaseCard v-if="!invoices.length">
-        <div data-testid="bills-empty">
+        <div
+          v-if="subscriptionQuery.isPending.value"
+          class="h-40 animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-900"
+          data-testid="bills-empty-loading"
+        ></div>
+        <div v-else data-testid="bills-empty">
           <EmptyState
             v-if="emptyKind === 'free'"
             :icon="FileText"
@@ -160,7 +168,7 @@ const nextDueHint = computed(() => summary.value.nextDue?.number)
 
         <div
           v-if="firstOverdue"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
           role="alert"
           data-testid="overdue-banner"
         >

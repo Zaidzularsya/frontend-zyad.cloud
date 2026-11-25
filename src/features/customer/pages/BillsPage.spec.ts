@@ -122,6 +122,31 @@ describe('BillsPage', () => {
     expect(wrapper.get('[data-testid="bills-empty"]').text()).toContain('Belum ada tagihan.')
   })
 
+  it('skeleton saat subscription masih dimuat, bukan empty state keliru', async () => {
+    bills.mockResolvedValue({ seller: null, invoices: [] })
+    subscription.mockReturnValue(new Promise(() => {}))
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="bills-empty-loading"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Belum ada tagihan.')
+    expect(wrapper.find('[data-testid="bills-empty"]').exists()).toBe(false)
+  })
+
+  it('banner memilih invoice terlambat tertua, due_date kosong terakhir', async () => {
+    vi.setSystemTime(new Date('2026-11-20T03:00:00Z'))
+    bills.mockResolvedValue({
+      seller: null,
+      invoices: [
+        invoice('NODATE', 'overdue', 'https://x/i/NODATE', ''),
+        invoice('NEW', 'issued', 'https://x/i/NEW', '2026-11-15'),
+        invoice('OLD', 'issued', 'https://x/i/OLD', '2026-11-01'),
+      ],
+    })
+    const wrapper = await mountPage()
+    const banner = wrapper.get('[data-testid="overdue-banner"]')
+    expect(banner.text()).toContain('OLD')
+    expect(banner.get('a').attributes('href')).toBe('https://x/i/OLD')
+  })
+
   it('menampilkan galat dan bisa memuat ulang', async () => {
     bills.mockRejectedValueOnce(new Error('boom'))
     const wrapper = await mountPage()
