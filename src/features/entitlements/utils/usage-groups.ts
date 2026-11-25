@@ -1,3 +1,5 @@
+import { Globe, Package, Receipt, Users, UsersRound, type LucideIcon } from 'lucide-vue-next'
+
 import { formatBytes } from '@/features/storage/utils/formatBytes'
 
 import type { EntitlementSummaryItem } from '../types'
@@ -17,6 +19,7 @@ export interface UsageRow {
 
 export interface UsageGroup {
   title: string
+  icon: LucideIcon
   rows: UsageRow[]
 }
 
@@ -54,6 +57,13 @@ const LABELS: Record<string, string> = {
   'domain.max_domains': 'Domain',
   'storage.max_bytes': 'Storage',
   'users.max_users': 'User',
+}
+
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  [GROUP_CRM]: Users,
+  [GROUP_BILLING]: Receipt,
+  [GROUP_FILES]: Globe,
+  [GROUP_TEAM]: UsersRound,
 }
 
 const FILE_MODULES = ['landing', 'domain', 'media', 'storage']
@@ -113,6 +123,7 @@ export function groupUsage(items: EntitlementSummaryItem[]): UsageGroup[] {
   return [...buckets.entries()]
     .map(([title, list]) => ({
       title,
+      icon: GROUP_ICONS[title] ?? Package,
       rows: list
         .map((item, index) => ({ item, index }))
         .sort(
@@ -121,4 +132,9 @@ export function groupUsage(items: EntitlementSummaryItem[]): UsageGroup[] {
         .map(({ item }) => toRow(item)),
     }))
     .filter((g) => g.rows.length > 0)
+}
+
+/** Baris yang perlu perhatian: >= 80% atau penuh. */
+export function nearLimitRows(groups: UsageGroup[]): UsageRow[] {
+  return groups.flatMap((g) => g.rows).filter((r) => r.atLimit || (r.percent ?? 0) >= 80)
 }
