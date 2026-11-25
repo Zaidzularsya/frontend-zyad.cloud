@@ -14,6 +14,9 @@ export interface SettlementBalance {
 export interface OrgBalance extends SettlementBalance {
   organization_id: string
   organization_name: string
+  // Aditif dari backend: rekening terverifikasi (null bila belum ada) dan penanda pengajuan menunggu.
+  payout_account?: PayoutAccount | null
+  has_pending_payout_account?: boolean
 }
 
 export interface SettlementEntry {

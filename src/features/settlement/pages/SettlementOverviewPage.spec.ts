@@ -5,8 +5,13 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 const list = vi.hoisted(() => vi.fn())
 const entries = vi.hoisted(() => vi.fn())
 const record = vi.hoisted(() => vi.fn())
+const payoutApi = vi.hoisted(() => ({
+  listPendingPayoutAccounts: vi.fn(),
+  getOrgPayoutAccounts: vi.fn(),
+  listPlatformBanks: vi.fn(),
+}))
 vi.mock('@/features/settlement/api/settlement.api', () => ({
-  settlementApi: { platform: { list, entries, record } },
+  settlementApi: { platform: { list, entries, record }, ...payoutApi },
 }))
 
 import SettlementOverviewPage from './SettlementOverviewPage.vue'
@@ -18,6 +23,19 @@ const org = {
   settled: '500000.00',
   adjusted: '0.00',
   balance: '1000000.00',
+  payout_account: {
+    id: 'a1',
+    organization_id: 'org-1',
+    bank_code: 'BCA',
+    bank_name: 'Bank BCA',
+    account_number: '1234567890',
+    account_holder_name: 'Budi',
+    status: 'verified',
+    submitted_at: '2026-11-01T00:00:00Z',
+    reviewed_at: null,
+    review_note: '',
+  },
+  has_pending_payout_account: false,
 }
 const meta = { page: 1, per_page: 20, total: 1, total_pages: 1 }
 
@@ -72,6 +90,9 @@ describe('SettlementOverviewPage', () => {
       meta,
     })
     record.mockReset()
+    payoutApi.listPendingPayoutAccounts.mockResolvedValue({ data: [], meta })
+    payoutApi.getOrgPayoutAccounts.mockResolvedValue({ verified: null, pending: null, history: [] })
+    payoutApi.listPlatformBanks.mockResolvedValue([])
   })
   afterEach(() => {
     wrapper.unmount()
@@ -185,5 +206,71 @@ describe('SettlementOverviewPage', () => {
     await flushPromises()
     expect(list.mock.calls.length).toBeGreaterThan(listCalls)
     expect(entries.mock.calls.length).toBeGreaterThan(entryCalls)
+  })
+
+  it('shows the masked-free account column and a pending badge', async () => {
+    list.mockResolvedValue({
+      data: [
+        org,
+        {
+          ...org,
+          organization_id: 'org-2',
+          organization_name: 'CV Baru',
+          payout_account: null,
+          has_pending_payout_account: true,
+        },
+      ],
+      meta,
+    })
+    await mountPage()
+    expect(wrapper.text()).toContain('Bank BCA')
+    expect(wrapper.text()).toContain('1234567890')
+    expect(wrapper.text()).toContain('Belum ada rekening')
+    expect(wrapper.find('[data-testid="pending-badge-org-2"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="pending-badge-org-1"]').exists()).toBe(false)
+  })
+
+  it('disables setoran without a verified account but keeps adjustment available', async () => {
+    list.mockResolvedValue({
+      data: [{ ...org, payout_account: null }],
+      meta,
+    })
+    record.mockResolvedValue({})
+    await mountPage()
+    await openDetail()
+    const settlementBtn = body().querySelector<HTMLButtonElement>(
+      '[data-testid="kind-settlement"]',
+    )!
+    expect(settlementBtn.disabled).toBe(true)
+    expect(body().textContent).toContain('Organisasi belum punya rekening terverifikasi')
+
+    click('kind-adjustment')
+    await flushPromises()
+    setField('amount', '-1000')
+    setField('note', 'koreksi')
+    click('submit-entry')
+    await flushPromises()
+    click('confirm-entry')
+    await flushPromises()
+    expect(record).toHaveBeenCalledWith('org-1', expect.objectContaining({ kind: 'adjustment' }))
+  })
+
+  it('shows a message when the server rejects setoran with PAYOUT_ACCOUNT_NOT_VERIFIED', async () => {
+    record.mockRejectedValue({ response: { data: { code: 'PAYOUT_ACCOUNT_NOT_VERIFIED' } } })
+    await mountPage()
+    await openDetail()
+    setField('amount', '1000')
+    click('submit-entry')
+    await flushPromises()
+    click('confirm-entry')
+    await flushPromises()
+    expect(body().textContent).toContain('Organisasi belum punya rekening terverifikasi')
+  })
+
+  it('switches to the verification queue tab', async () => {
+    await mountPage()
+    await wrapper.find('[data-testid="tab-verification"]').trigger('click')
+    await flushPromises()
+    expect(payoutApi.listPendingPayoutAccounts).toHaveBeenCalled()
   })
 })

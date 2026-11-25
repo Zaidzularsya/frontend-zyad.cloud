@@ -17,6 +17,10 @@ export const settlementKeys = {
   ownBalance: () => [...settlementKeys.all, 'own-balance'] as const,
   payoutAccounts: () => [...settlementKeys.all, 'payout-accounts'] as const,
   banks: () => [...settlementKeys.all, 'banks'] as const,
+  platformBanks: () => [...settlementKeys.all, 'platform-banks'] as const,
+  pendingAccounts: (params: object) => [...settlementKeys.all, 'pending-accounts', params] as const,
+  orgPayoutAccounts: (orgId: string) =>
+    [...settlementKeys.all, 'org-payout-accounts', orgId] as const,
   ownEntries: (params: object) => [...settlementKeys.all, 'own-entries', params] as const,
 }
 
@@ -71,6 +75,30 @@ export function useBanksQuery() {
     queryKey: settlementKeys.banks(),
     queryFn: settlementApi.listBanks,
     staleTime: 60 * 60 * 1000,
+  })
+}
+
+export function usePlatformBanksQuery() {
+  return useQuery({
+    queryKey: settlementKeys.platformBanks(),
+    queryFn: settlementApi.listPlatformBanks,
+    staleTime: 60 * 60 * 1000,
+  })
+}
+
+export function usePendingPayoutAccountsQuery(params: Ref<{ page: number; per_page: number }>) {
+  return useQuery({
+    queryKey: computed(() => settlementKeys.pendingAccounts(params.value)),
+    queryFn: () => settlementApi.listPendingPayoutAccounts(params.value),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useOrgPayoutAccountsQuery(orgId: Ref<string | null>) {
+  return useQuery({
+    queryKey: computed(() => settlementKeys.orgPayoutAccounts(orgId.value ?? '')),
+    queryFn: () => settlementApi.getOrgPayoutAccounts(orgId.value as string),
+    enabled: computed(() => !!orgId.value),
   })
 }
 
