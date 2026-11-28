@@ -15,8 +15,12 @@ export const MIN_SEARCH_LENGTH = 3
 // Data referensi wilayah jarang berubah (backend memberi Cache-Control 1 hari).
 const REGION_STALE_MS = 10 * 60 * 1000
 
-export function useServiceAreasQuery() {
-  return useQuery({ queryKey: serviceAreaKeys.all, queryFn: () => serviceAreasApi.get() })
+export function useServiceAreasQuery(options: { enabled?: MaybeRefOrGetter<boolean> } = {}) {
+  return useQuery({
+    queryKey: serviceAreaKeys.all,
+    queryFn: () => serviceAreasApi.get(),
+    enabled: options.enabled,
+  })
 }
 
 export function useReplaceServiceAreasMutation() {
