@@ -75,8 +75,13 @@ function reset() {
 }
 
 interface ApiFailure {
-  response?: { data?: { code?: string; data?: { limit?: number } } }
+  response?: { status?: number; data?: { code?: string; data?: { limit?: number } } }
 }
+
+// Fitur dimatikan lewat entitlement: muat ulang tidak akan berhasil, jadi tombolnya disembunyikan.
+const featureDisabled = computed(
+  () => (query.error.value as ApiFailure | null)?.response?.data?.code === 'FEATURE_NOT_ENABLED',
+)
 
 async function save() {
   saveError.value = ''
@@ -88,6 +93,8 @@ async function save() {
     const body = (error as ApiFailure).response?.data
     if (body?.code === 'SERVICE_AREA_LIMIT_EXCEEDED') {
       saveError.value = limitMessage(body.data?.limit ?? null)
+    } else if ((error as ApiFailure).response?.status === 429) {
+      saveError.value = 'Terlalu sering menyimpan. Coba lagi beberapa saat lagi.'
     } else if (body?.code === 'REGION_INVALID') {
       saveError.value =
         'Ada kecamatan yang sudah tidak berlaku. Muat ulang halaman, lalu pilih ulang kecamatannya.'
@@ -128,11 +135,16 @@ async function save() {
     />
     <div
       v-else-if="query.isError.value"
-      class="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
       role="alert"
     >
-      <span>Area Layanan gagal dimuat.</span>
-      <BaseButton variant="outline" @click="query.refetch()">Muat ulang</BaseButton>
+      <span v-if="featureDisabled">
+        Fitur Area Layanan belum aktif untuk organisasi Anda. Hubungi admin platform.
+      </span>
+      <template v-else>
+        <span>Area Layanan gagal dimuat.</span>
+        <BaseButton variant="outline" @click="query.refetch()">Muat ulang</BaseButton>
+      </template>
     </div>
 
     <BaseCard v-else class="space-y-4">
@@ -165,7 +177,7 @@ async function save() {
             type="button"
             :data-testid="`remove-region-${region.code}`"
             :aria-label="`Hapus ${region.name}`"
-            class="rounded p-1 text-gray-500 hover:bg-gray-200 hover:text-gray-900 dark:hover:bg-gray-700"
+            class="rounded p-1.5 text-gray-500 hover:bg-gray-200 hover:text-gray-900 dark:hover:bg-gray-700"
             @click="remove(region.code)"
           >
             <X class="h-3.5 w-3.5" aria-hidden="true" />

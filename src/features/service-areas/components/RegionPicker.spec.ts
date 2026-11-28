@@ -106,4 +106,34 @@ describe('RegionPicker', () => {
     expect(w.emitted('select')?.[0]?.[0]).toMatchObject({ code: '32.16.09' })
     vi.useRealTimers()
   })
+
+  it('memfokuskan kolom pencarian saat picker dibuka', async () => {
+    const w = mount(RegionPicker, {
+      props: { excluded: [] },
+      attachTo: document.body,
+      global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] },
+    })
+    await flushPromises()
+    expect(document.activeElement).toBe(w.get('input[name="region_search"]').element)
+    w.unmount()
+    vi.useRealTimers()
+  })
+
+  it('mengumumkan status pencarian lewat region aria-live polite', async () => {
+    const w = mountPicker()
+    await w.get('input[name="region_search"]').setValue('cik')
+    vi.advanceTimersByTime(350)
+    await flushPromises()
+    const status = w.get('[aria-live="polite"]')
+    expect(status.text()).toContain('2 kecamatan ditemukan.')
+
+    vi.mocked(regionsApi.search).mockResolvedValue([])
+    await w.get('input[name="region_search"]').setValue('xyz')
+    vi.advanceTimersByTime(350)
+    await flushPromises()
+    expect(w.get('[aria-live="polite"]').text()).toContain(
+      'Tidak ada kecamatan yang cocok dengan "xyz".',
+    )
+    vi.useRealTimers()
+  })
 })

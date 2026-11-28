@@ -59,7 +59,7 @@ function dismiss() {
     <button
       type="button"
       aria-label="Tutup"
-      class="rounded-md p-1 text-brand-700 hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-brand-200 dark:hover:bg-brand-900"
+      class="rounded-md p-1.5 text-brand-700 hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-brand-200 dark:hover:bg-brand-900 dark:focus-visible:outline-brand-300"
       @click="dismiss"
     >
       <X class="size-4" aria-hidden="true" />

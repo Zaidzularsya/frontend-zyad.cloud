@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import {
   MIN_SEARCH_LENGTH,
@@ -14,6 +14,9 @@ const emit = defineEmits<{ select: [region: RegionItem] }>()
 const SEARCH_DEBOUNCE_MS = 300
 
 const term = ref('')
+const searchInput = ref<HTMLInputElement | null>(null)
+// Picker dirender saat dibuka, jadi fokus langsung ke kolom pencarian.
+onMounted(() => searchInput.value?.focus())
 const debouncedTerm = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -32,6 +35,21 @@ const browseParent = computed(() => trail.value.at(-1)?.code ?? '')
 const children = useRegionChildrenQuery(browseParent)
 
 const excludedSet = computed(() => new Set(props.excluded))
+
+const results = computed(() => search.data.value ?? [])
+// Hasil sudah untuk teks yang sedang diketik (debounce selesai).
+const settled = computed(() => debouncedTerm.value === term.value.trim())
+const noMatch = computed(
+  () => !search.isFetching.value && !search.isError.value && settled.value && !results.value.length,
+)
+// Galat diumumkan lewat role="alert"; region ini hanya untuk status biasa.
+const searchStatus = computed(() => {
+  if (!searching.value || search.isError.value) return ''
+  if (search.isFetching.value) return 'Mencari…'
+  if (noMatch.value) return `Tidak ada kecamatan yang cocok dengan "${term.value.trim()}".`
+  if (settled.value) return `${results.value.length} kecamatan ditemukan.`
+  return ''
+})
 
 function open(region: RegionItem) {
   trail.value = [...trail.value, region]
@@ -57,6 +75,7 @@ const browseHint = computed(() => {
       <label for="region-search" class="mb-1 block text-sm font-medium">Cari kecamatan</label>
       <input
         id="region-search"
+        ref="searchInput"
         v-model="term"
         name="region_search"
         type="search"
@@ -66,19 +85,19 @@ const browseHint = computed(() => {
       />
     </div>
 
+    <!-- Selalu dirender (sr-only, di luar alur layout) agar perubahan status diumumkan. -->
+    <p class="sr-only" aria-live="polite">{{ searchStatus }}</p>
+
     <template v-if="searching">
       <p v-if="search.isFetching.value" class="text-sm text-gray-500">Mencari…</p>
       <p v-else-if="search.isError.value" class="text-sm text-red-600" role="alert">
         Pencarian gagal. Coba lagi sebentar lagi.
       </p>
-      <p
-        v-else-if="debouncedTerm === term.trim() && !(search.data.value ?? []).length"
-        class="text-sm text-gray-500"
-      >
+      <p v-else-if="noMatch" class="text-sm text-gray-500">
         Tidak ada kecamatan yang cocok dengan "{{ term.trim() }}".
       </p>
       <ul v-else class="max-h-64 divide-y overflow-y-auto rounded-lg border">
-        <li v-for="region in search.data.value ?? []" :key="region.code">
+        <li v-for="region in results" :key="region.code">
           <button
             type="button"
             :data-testid="`pick-region-${region.code}`"

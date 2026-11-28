@@ -140,4 +140,40 @@ describe('ServiceAreasPage', () => {
     const alert = w.get('[role="alert"]')
     expect(alert.text()).toContain('Batas Area Layanan Anda 2 kecamatan.')
   })
+
+  it('GET 403 FEATURE_NOT_ENABLED menampilkan pesan fitur belum aktif tanpa tombol muat ulang', async () => {
+    vi.mocked(serviceAreasApi.get).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 403, data: { code: 'FEATURE_NOT_ENABLED' } },
+    })
+    const w = await mountPage()
+    expect(w.get('[role="alert"]').text()).toContain(
+      'Fitur Area Layanan belum aktif untuk organisasi Anda. Hubungi admin platform.',
+    )
+    expect(w.text()).not.toContain('Muat ulang')
+  })
+
+  it('GET gagal karena hal lain tetap menampilkan pesan umum dengan tombol muat ulang', async () => {
+    vi.mocked(serviceAreasApi.get).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 500, data: { code: 'INTERNAL_ERROR' } },
+    })
+    const w = await mountPage()
+    expect(w.get('[role="alert"]').text()).toContain('Area Layanan gagal dimuat.')
+    expect(w.text()).toContain('Muat ulang')
+  })
+
+  it('PUT 429 menampilkan pesan terlalu sering menyimpan', async () => {
+    vi.mocked(serviceAreasApi.replace).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 429, data: { code: 'RATE_LIMITED' } },
+    })
+    const w = await mountPage()
+    await w.get('button[data-testid="remove-region-32.16.09"]').trigger('click')
+    await w.get('button[data-testid="save"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toContain(
+      'Terlalu sering menyimpan. Coba lagi beberapa saat lagi.',
+    )
+  })
 })
