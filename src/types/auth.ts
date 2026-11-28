@@ -119,6 +119,7 @@ export type Permission =
   | 'whatsapp.conversation.assign'
   | 'whatsapp.message.send'
   | 'crm_settings.update'
+  | 'service_area.manage'
   | 'email.read'
   | 'email.send'
   | 'mikrotik_router.read'

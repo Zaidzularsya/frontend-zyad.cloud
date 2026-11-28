@@ -31,6 +31,7 @@ import {
   Mail,
   MessageCircle,
   Settings2,
+  MapPin,
 } from 'lucide-vue-next'
 
 import { buildFinanceMenuItems } from '@/features/finance/config/finance-menu'
@@ -254,6 +255,7 @@ export const platformMenuGroups: MenuGroup[] = [
         icon: Settings2,
         permission: 'crm_settings.update',
       },
+      { label: 'Area Layanan', route: 'platform-service-areas', icon: MapPin },
       {
         label: 'Akun Email',
         route: 'platform-email-accounts',
@@ -308,6 +310,7 @@ export const customerMenuGroups: MenuGroup[] = [
         children: tagCustomerLandingChildren(buildLandingManagementMenuItems('landing-pages')),
       },
       { label: 'Team & Roles', route: 'users', icon: ShieldCheck, permission: 'user.read' },
+      { label: 'Area Layanan', route: 'service-areas', icon: MapPin },
     ],
   },
   {

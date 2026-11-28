@@ -229,6 +229,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'WhatsApp', permissions: ['whatsapp.session.read'] },
       },
       {
+        path: 'service-areas',
+        name: 'service-areas',
+        component: () => import('@/features/service-areas/pages/ServiceAreasPage.vue'),
+        meta: { title: 'Area Layanan' },
+      },
+      {
         path: 'crm/settings',
         name: 'crm-settings',
         component: () => import('@/features/crm/settings/pages/CrmSettingsPage.vue'),
@@ -457,6 +463,12 @@ const routes: RouteRecordRaw[] = [
         name: 'platform-whatsapp',
         component: () => import('@/features/whatsapp/pages/WhatsAppConnectionsPage.vue'),
         meta: { title: 'WhatsApp', permissions: ['whatsapp.session.read'] },
+      },
+      {
+        path: 'service-areas',
+        name: 'platform-service-areas',
+        component: () => import('@/features/service-areas/pages/ServiceAreasPage.vue'),
+        meta: { title: 'Area Layanan' },
       },
       {
         path: 'crm/settings',
