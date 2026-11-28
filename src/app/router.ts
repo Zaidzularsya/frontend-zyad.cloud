@@ -9,6 +9,7 @@ import {
   buildReceivableRoutes,
 } from '@/features/receivable/config/receivable-routes'
 import { buildLandingManagementRoutes } from '@/features/landing/builder/config/landing-menu'
+import { profileTabRedirect, settlementRedirect } from '@/app/account-redirects'
 import { authGuard } from '@/middleware/auth.guard'
 import { guestGuard } from '@/middleware/guest.guard'
 import { permissionGuard } from '@/middleware/permission.guard'
@@ -38,6 +39,20 @@ const routes: RouteRecordRaw[] = [
         name: 'google-callback',
         component: () => import('@/features/auth/pages/GoogleCallbackPage.vue'),
         meta: { title: 'Login Google' },
+      },
+    ],
+  },
+  {
+    // Tujuan link email reset/buat password. Tanpa guestOnly: user yang sudah login
+    // (mis. akun Google yang membuat password) harus tetap bisa membukanya.
+    path: '/reset-password',
+    component: () => import('@/layouts/AuthLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'reset-password',
+        component: () => import('@/features/auth/pages/ResetPasswordPage.vue'),
+        meta: { title: 'Atur Password' },
       },
     ],
   },
@@ -174,17 +189,25 @@ const routes: RouteRecordRaw[] = [
         path: 'profile',
         name: 'profile',
         component: () => import('@/features/profile/pages/ProfilePage.vue'),
+        beforeEnter: (to) => profileTabRedirect(to, 'account'),
         meta: { title: 'Profile' },
+      },
+      {
+        path: 'account',
+        name: 'account',
+        component: () => import('@/features/profile/pages/AccountPage.vue'),
+        meta: { title: 'Akun & keamanan' },
       },
       {
         path: 'account/bank',
         name: 'account-bank',
-        component: placeholder,
-        props: {
-          title: 'Bank',
-          description: 'Kelola rekening bank tenant untuk pencairan dan detail pembayaran invoice.',
-        },
-        meta: { title: 'Bank' },
+        redirect: { name: 'org-balance' },
+      },
+      {
+        path: 'organization/balance',
+        name: 'org-balance',
+        component: () => import('@/features/settlement/pages/OrgBalancePage.vue'),
+        meta: { title: 'Saldo & Rekening', permissions: ['settlement.read'] },
       },
       {
         path: 'dashboard',
@@ -206,6 +229,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'WhatsApp', permissions: ['whatsapp.session.read'] },
       },
       {
+        path: 'service-areas',
+        name: 'service-areas',
+        component: () => import('@/features/service-areas/pages/ServiceAreasPage.vue'),
+        meta: { title: 'Area Layanan' },
+      },
+      {
         path: 'crm/settings',
         name: 'crm-settings',
         component: () => import('@/features/crm/settings/pages/CrmSettingsPage.vue'),
@@ -224,8 +253,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'billing/settlement',
         name: 'billing-settlement',
-        component: () => import('@/features/settlement/pages/MyBalancePage.vue'),
-        meta: { title: 'Saldo Pembayaran', permissions: ['settlement.read'] },
+        redirect: settlementRedirect,
       },
       {
         path: 'billing/credit-notes',
@@ -304,7 +332,7 @@ const routes: RouteRecordRaw[] = [
         path: 'billing',
         name: 'billing',
         component: () => import('@/features/customer/pages/SubscriptionPage.vue'),
-        meta: { title: 'Langganan' },
+        meta: { title: 'Langganan & pemakaian' },
       },
       {
         path: 'billing/bills',
@@ -315,8 +343,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'billing/usage',
         name: 'billing-usage',
-        component: () => import('@/features/entitlements/pages/UsagePage.vue'),
-        meta: { title: 'Pemakaian Paket' },
+        redirect: { name: 'billing', hash: '#pemakaian' },
       },
       {
         path: 'checkout',
@@ -381,18 +408,14 @@ const routes: RouteRecordRaw[] = [
         path: 'profile',
         name: 'platform-profile',
         component: () => import('@/features/profile/pages/ProfilePage.vue'),
+        beforeEnter: (to) => profileTabRedirect(to, 'platform-account'),
         meta: { title: 'Profile' },
       },
       {
-        path: 'bank',
-        name: 'platform-bank',
-        component: placeholder,
-        props: {
-          title: 'Bank',
-          description:
-            'Kelola rekening bank platform untuk pencairan dan detail pembayaran invoice.',
-        },
-        meta: { title: 'Bank' },
+        path: 'account',
+        name: 'platform-account',
+        component: () => import('@/features/profile/pages/AccountPage.vue'),
+        meta: { title: 'Akun & keamanan' },
       },
       {
         path: 'landing-pages',
@@ -440,6 +463,12 @@ const routes: RouteRecordRaw[] = [
         name: 'platform-whatsapp',
         component: () => import('@/features/whatsapp/pages/WhatsAppConnectionsPage.vue'),
         meta: { title: 'WhatsApp', permissions: ['whatsapp.session.read'] },
+      },
+      {
+        path: 'service-areas',
+        name: 'platform-service-areas',
+        component: () => import('@/features/service-areas/pages/ServiceAreasPage.vue'),
+        meta: { title: 'Area Layanan' },
       },
       {
         path: 'crm/settings',

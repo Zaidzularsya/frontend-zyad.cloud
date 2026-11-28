@@ -7,6 +7,7 @@ defineProps<{
   placeholder?: string
   error?: string
   autocomplete?: string
+  disabled?: boolean
 }>()
 
 defineEmits<{
@@ -26,7 +27,8 @@ defineEmits<{
       :value="modelValue"
       :placeholder="placeholder"
       :autocomplete="autocomplete"
-      class="w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm outline-none placeholder:text-gray-400 focus:border-brand-500 focus:ring-3 focus:ring-brand-100 dark:bg-gray-950 dark:focus:ring-brand-900"
+      :disabled="disabled"
+      class="w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm outline-none placeholder:text-gray-400 focus:border-brand-500 focus:ring-3 focus:ring-brand-100 dark:bg-gray-950 dark:focus:ring-brand-900 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
       :class="{ 'border-red-500': error }"
       @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
     />

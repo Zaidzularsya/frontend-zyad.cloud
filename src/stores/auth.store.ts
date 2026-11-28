@@ -34,6 +34,16 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = { ...user.value, permissions: await authApi.permissions() }
   }
 
+  /** Muat ulang data user (nama/avatar/username) tanpa menyentuh token atau tenant aktif. */
+  async function reloadSession() {
+    if (!user.value) return
+    try {
+      user.value = (await authApi.session()).user
+    } catch (err) {
+      console.error('Failed to reload session:', err)
+    }
+  }
+
   async function bootstrap() {
     if (initialized.value) return
     try {
@@ -83,6 +93,7 @@ export const useAuthStore = defineStore('auth', () => {
     can,
     refreshPermissions,
     bootstrap,
+    reloadSession,
     login,
     loginWithGoogle,
     completeGoogleRedirect,

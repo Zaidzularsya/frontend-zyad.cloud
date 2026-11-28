@@ -119,6 +119,7 @@ export type Permission =
   | 'whatsapp.conversation.assign'
   | 'whatsapp.message.send'
   | 'crm_settings.update'
+  | 'service_area.manage'
   | 'email.read'
   | 'email.send'
   | 'mikrotik_router.read'
@@ -144,6 +145,7 @@ export type Permission =
   | 'catalog_product.update'
   | 'catalog_product.delete'
   | 'catalog_product.manage_entitlements'
+  | 'payout_account.manage'
   | 'settlement.manage'
   | 'settlement.read'
   | 'platform.organization.manage'
@@ -168,6 +170,9 @@ export interface AuthUser {
   name: string
   email: string
   avatarUrl?: string
+  username?: string
+  /** Hanya terisi bila server menyertakan `has_password`; sumber utamanya `/users/me`. */
+  hasPassword?: boolean
   permissions: Permission[]
   roles?: string[]
 }

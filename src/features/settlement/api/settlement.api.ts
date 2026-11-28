@@ -14,6 +14,9 @@ export interface SettlementBalance {
 export interface OrgBalance extends SettlementBalance {
   organization_id: string
   organization_name: string
+  // Aditif dari backend: rekening terverifikasi (null bila belum ada) dan penanda pengajuan menunggu.
+  payout_account?: PayoutAccount | null
+  has_pending_payout_account?: boolean
 }
 
 export interface SettlementEntry {
@@ -26,6 +29,53 @@ export interface SettlementEntry {
   note: string
   occurred_at: string
   created_at: string
+  // Aditif dari backend: rekening tujuan (nomor dimask) untuk setoran yang dicatat dengan rekening.
+  payout_account?: SettlementPayoutRef | null
+}
+
+export interface SettlementPayoutRef {
+  bank_name: string
+  account_number_masked: string
+}
+
+export type PayoutAccountStatus = 'pending' | 'verified' | 'rejected' | 'cancelled' | 'superseded'
+
+export interface PayoutAccount {
+  id: string
+  organization_id: string
+  bank_code: string
+  bank_name: string
+  account_number: string
+  account_holder_name: string
+  status: PayoutAccountStatus
+  submitted_at: string
+  reviewed_at: string | null
+  review_note: string
+}
+
+export interface PendingPayoutAccount extends PayoutAccount {
+  organization_name: string
+}
+
+export interface PayoutOverview {
+  verified: PayoutAccount | null
+  pending: PayoutAccount | null
+  history: PayoutAccount[]
+}
+
+export interface Bank {
+  code: string
+  name: string
+}
+
+export interface PayoutAccountPayload {
+  bank_code: string
+  account_number: string
+  account_holder_name: string
+}
+
+export interface AssignPayoutAccountPayload extends PayoutAccountPayload {
+  note: string
 }
 
 export interface PageParams {
@@ -42,7 +92,38 @@ async function paged<T>(promise: Promise<{ data: ApiEnvelope<T[]> }>) {
   }
 }
 
+async function unwrap<T>(promise: Promise<{ data: ApiEnvelope<T> }>) {
+  return (await promise).data.data
+}
+
 export const settlementApi = {
+  // Rekening pencairan: owner (/app) dan super admin (/platform).
+  getPayoutAccounts: () => unwrap<PayoutOverview>(http.get('/app/settlement/payout-accounts')),
+  submitPayoutAccount: (payload: PayoutAccountPayload) =>
+    unwrap<PayoutAccount>(http.post('/app/settlement/payout-accounts', payload)),
+  cancelPayoutAccount: (id: string) =>
+    unwrap<PayoutAccount>(http.post(`/app/settlement/payout-accounts/${id}/cancel`)),
+  listBanks: () => unwrap<Bank[]>(http.get('/app/settlement/banks')),
+  listPlatformBanks: () => unwrap<Bank[]>(http.get('/platform/settlements/banks')),
+  listPendingPayoutAccounts: (params: { page: number; per_page: number }) =>
+    paged<PendingPayoutAccount>(
+      http.get('/platform/settlements/payout-accounts', {
+        params: { status: 'pending', ...params },
+      }),
+    ),
+  verifyPayoutAccount: (id: string, note?: string) =>
+    unwrap<PayoutAccount>(
+      http.post(`/platform/settlements/payout-accounts/${id}/verify`, { note: note ?? '' }),
+    ),
+  rejectPayoutAccount: (id: string, note: string) =>
+    unwrap<PayoutAccount>(
+      http.post(`/platform/settlements/payout-accounts/${id}/reject`, { note }),
+    ),
+  // BE mengembalikan array semua rekening organisasi (bukan PayoutOverview).
+  getOrgPayoutAccounts: (orgId: string) =>
+    unwrap<PayoutAccount[]>(http.get(`/platform/settlements/${orgId}/payout-accounts`)),
+  assignPayoutAccount: (orgId: string, payload: AssignPayoutAccountPayload) =>
+    unwrap<PayoutAccount>(http.post(`/platform/settlements/${orgId}/payout-accounts`, payload)),
   platform: {
     list: (params: PageParams) => paged<OrgBalance>(http.get('/platform/settlements', { params })),
     entries: (orgId: string, params: PageParams) =>

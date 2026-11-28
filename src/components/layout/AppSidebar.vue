@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ChevronDown, FileText, Landmark, ShieldQuestion, UserCircle2, X } from 'lucide-vue-next'
+import { ChevronDown, FileText, ShieldQuestion, UserCircle2, X } from 'lucide-vue-next'
 
-import { platformMenuGroups, customerMenuGroups, customerAccountMenuItems } from '@/config/menu'
+import { platformMenuGroups, customerMenuGroups } from '@/config/menu'
 import type { MenuChildItem, MenuItem } from '@/config/menu'
 import type { LandingMenuTone } from '@/features/landing/builder/config/landing-menu'
 import { useHiddenFeatures } from '@/features/entitlements/composables/useHiddenFeatures'
 import { filterMenuByEntitlement } from '@/features/entitlements/utils/menu-filter'
+import OrganizationMenu from '@/components/layout/OrganizationMenu.vue'
 import { hasPermission } from '@/lib/permission'
 import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
@@ -23,6 +24,11 @@ const openMenus = ref(new Set<string>(['Landing Page']))
 const isFeatureHidden = useHiddenFeatures()
 
 const isPlatformMode = computed(() => route.path.startsWith('/platform'))
+const showFooter = computed(
+  () =>
+    isPlatformMode.value ||
+    hasPermission(auth.user?.permissions ?? [], 'organization.billing.read'),
+)
 
 function hasChildren(
   item: MenuItem | MenuChildItem,
@@ -59,12 +65,6 @@ const visibleGroups = computed(() => {
     }))
     .filter((group) => group.items.length)
 })
-
-const accountItems = computed(() =>
-  customerAccountMenuItems.filter(
-    (item) => !item.permission || hasPermission(auth.user?.permissions ?? [], item.permission),
-  ),
-)
 
 function itemKey(item: MenuItem | MenuChildItem, parentKey = '') {
   return parentKey ? `${parentKey}/${item.label}` : item.label
@@ -121,7 +121,7 @@ function closeMobileSidebar() {
   >
     <div class="flex h-18 items-center justify-between border-b px-5">
       <RouterLink
-        :to="{ name: isPlatformMode ? 'platform-dashboard' : 'profile' }"
+        :to="{ name: isPlatformMode ? 'platform-dashboard' : 'dashboard' }"
         class="flex items-center gap-3"
       >
         <span
@@ -261,27 +261,9 @@ function closeMobileSidebar() {
       </section>
     </nav>
 
-    <div class="border-t p-4 pt-5">
+    <div v-if="showFooter" class="border-t p-4 pt-5">
       <template v-if="isPlatformMode">
         <div v-if="isOpen('account')" class="mb-2 space-y-1">
-          <RouterLink
-            :to="{ name: 'platform-profile' }"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
-            active-class="!bg-indigo-50 !text-indigo-600 dark:!bg-indigo-950/50"
-            @click="closeMobileSidebar"
-          >
-            <UserCircle2 class="size-4 shrink-0" />
-            Profile
-          </RouterLink>
-          <RouterLink
-            :to="{ name: 'platform-bank' }"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
-            active-class="!bg-indigo-50 !text-indigo-600 dark:!bg-indigo-950/50"
-            @click="closeMobileSidebar"
-          >
-            <Landmark class="size-4 shrink-0" />
-            Bank
-          </RouterLink>
           <RouterLink
             :to="{ name: 'legal-privacy' }"
             target="_blank"
@@ -312,51 +294,7 @@ function closeMobileSidebar() {
           />
         </button>
       </template>
-      <template v-else>
-        <div v-if="isOpen('account')" class="mb-2 space-y-1">
-          <RouterLink
-            :to="{ name: 'profile' }"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
-            active-class="!bg-brand-50 !text-brand-600 dark:!bg-brand-950"
-            @click="closeMobileSidebar"
-          >
-            <UserCircle2 class="size-4 shrink-0" />
-            Profile
-          </RouterLink>
-          <RouterLink
-            :to="{ name: 'account-bank' }"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
-            active-class="!bg-brand-50 !text-brand-600 dark:!bg-brand-950"
-            @click="closeMobileSidebar"
-          >
-            <Landmark class="size-4 shrink-0" />
-            Bank
-          </RouterLink>
-          <RouterLink
-            v-for="item in accountItems"
-            :key="item.label"
-            :to="{ name: item.route }"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
-            active-class="!bg-brand-50 !text-brand-600 dark:!bg-brand-950"
-            @click="closeMobileSidebar"
-          >
-            <component :is="item.icon" class="size-4 shrink-0" />
-            {{ item.label }}
-          </RouterLink>
-        </div>
-        <button
-          type="button"
-          class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-900"
-          @click="toggleMenu('account')"
-        >
-          <UserCircle2 class="size-5" />
-          <span class="flex-1 text-left">Account</span>
-          <ChevronDown
-            class="size-4 shrink-0 text-gray-400 transition-transform"
-            :class="isOpen('account') ? 'rotate-180' : ''"
-          />
-        </button>
-      </template>
+      <OrganizationMenu v-else @navigate="closeMobileSidebar" />
     </div>
   </aside>
 </template>

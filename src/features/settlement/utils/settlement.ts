@@ -74,6 +74,7 @@ const messages: Record<string, string> = {
   ADJUSTMENT_BELOW_ZERO: 'Penyesuaian membuat saldo kurang dari nol',
   ORGANIZATION_NOT_FOUND: 'Organisasi tidak ditemukan.',
   BENEFICIARY_NOT_CUSTOMER: 'Hanya organisasi pelanggan yang bisa menerima setoran.',
+  PAYOUT_ACCOUNT_NOT_VERIFIED: 'Organisasi belum punya rekening terverifikasi',
   FORBIDDEN: 'Anda tidak punya izin untuk tindakan ini.',
 }
 

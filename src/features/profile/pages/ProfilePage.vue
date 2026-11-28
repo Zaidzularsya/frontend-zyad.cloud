@@ -1,131 +1,108 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { Bell, ShieldCheck, UserCircle2, Users } from 'lucide-vue-next'
+import { computed, nextTick, ref } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import PageHeader from '@/components/common/PageHeader.vue'
-import BaseButton from '@/components/ui/BaseButton.vue'
-import BaseCard from '@/components/ui/BaseCard.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { useMeQuery } from '@/features/profile/api/profile.queries'
+import ProfileEditForm from '@/features/profile/components/ProfileEditForm.vue'
+import ProfileView from '@/features/profile/components/ProfileView.vue'
 import { useAuthStore } from '@/stores/auth.store'
-import { useTenantStore } from '@/stores/tenant.store'
 
 const auth = useAuthStore()
-const tenant = useTenantStore()
-const router = useRouter()
 const route = useRoute()
+const router = useRouter()
+const meQuery = useMeQuery()
 
 const isPlatformMode = computed(() => route.path.startsWith('/platform'))
-const notificationsRoute = computed(() =>
-  isPlatformMode.value ? 'platform-notifications' : 'notifications',
-)
-const usersRoute = computed(() => (isPlatformMode.value ? 'platform-users' : 'users'))
+const accountRoute = computed(() => (isPlatformMode.value ? 'platform-account' : 'account'))
 
-const permissionPreview = computed(() => auth.user?.permissions.slice(0, 8) ?? [])
-const permissionCount = computed(() => auth.user?.permissions.length ?? 0)
+function formatRole(role?: string): string {
+  if (!role) return ''
+  if (role === 'organization_owner') return 'Owner'
+  if (role === 'admin') return 'Admin'
+  const text = role.replace(/_/g, ' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+const roleLabel = computed(() => formatRole(auth.user?.roles?.[0]))
+
+const editing = ref(false)
+const dirty = ref(false)
+const confirmOpen = ref(false)
+// Tujuan navigasi yang ditahan; null berarti dialog berasal dari tombol Batal.
+const pendingPath = ref<string | null>(null)
+
+async function startEdit(field?: string) {
+  editing.value = true
+  if (!field) return
+  await nextTick()
+  document.querySelector<HTMLElement>(`[name="${field}"]`)?.focus()
+}
+
+function exitEdit() {
+  dirty.value = false
+  editing.value = false
+}
+
+function onCancel() {
+  if (dirty.value) {
+    pendingPath.value = null
+    confirmOpen.value = true
+  } else {
+    exitEdit()
+  }
+}
+
+function confirmDiscard() {
+  const target = pendingPath.value
+  confirmOpen.value = false
+  pendingPath.value = null
+  exitEdit()
+  if (target) void router.push(target)
+}
+
+function keepEditing() {
+  confirmOpen.value = false
+  pendingPath.value = null
+}
+
+onBeforeRouteLeave((to) => {
+  if (!dirty.value) return true
+  // Logout membersihkan sesi lalu menuju login; jangan ditahan (sesi sudah hilang).
+  if (!auth.user || to.name === 'login' || to.meta.guestOnly) return true
+  pendingPath.value = to.fullPath
+  confirmOpen.value = true
+  return false
+})
 </script>
 
 <template>
   <div class="space-y-6">
-    <PageHeader
-      title="Profile"
-      description="Halaman utama setelah login menampilkan identitas pengguna, workspace aktif, dan akses cepat."
-    >
-      <BaseButton variant="secondary" @click="router.push({ name: notificationsRoute })">
-        <Bell class="size-4" /> Notification Settings
-      </BaseButton>
-    </PageHeader>
+    <PageHeader title="Profil" description="Identitas dan informasi profil kamu." />
 
-    <div class="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-      <BaseCard class="space-y-5">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div
-            class="grid size-20 place-items-center rounded-3xl bg-brand-100 text-2xl font-bold text-brand-700 dark:bg-brand-950 dark:text-brand-100"
-          >
-            {{ auth.user?.name?.charAt(0).toUpperCase() || 'U' }}
-          </div>
-          <div class="min-w-0">
-            <p class="text-sm uppercase tracking-wider text-gray-500">Signed in as</p>
-            <h1 class="truncate text-3xl font-bold tracking-tight">
-              {{ auth.user?.name || 'Unknown user' }}
-            </h1>
-            <p class="mt-1 text-sm text-gray-500">{{ auth.user?.email || '-' }}</p>
-          </div>
-        </div>
+    <template v-if="meQuery.data.value">
+      <ProfileEditForm
+        v-if="editing"
+        :me="meQuery.data.value"
+        :account-route="accountRoute"
+        @saved="exitEdit"
+        @cancel="onCancel"
+        @dirty-change="dirty = $event"
+      />
+      <ProfileView v-else :me="meQuery.data.value" :role-label="roleLabel" @edit="startEdit" />
+    </template>
+    <p v-else-if="meQuery.isError.value" class="text-sm text-red-600">Gagal memuat profil.</p>
+    <p v-else class="text-sm text-gray-500">Memuat profil...</p>
 
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div class="rounded-2xl border bg-gray-50 p-4 dark:bg-gray-900">
-            <p class="text-sm text-gray-500">{{ isPlatformMode ? 'Mode' : 'Workspace aktif' }}</p>
-            <p class="mt-1 font-semibold">
-              {{
-                isPlatformMode
-                  ? 'Super Admin Console'
-                  : tenant.activeTenant?.name || 'Belum dipilih'
-              }}
-            </p>
-            <p class="text-xs text-gray-500">
-              {{ isPlatformMode ? 'Akses platform-wide' : tenant.activeTenant?.slug || '-' }}
-            </p>
-          </div>
-          <div class="rounded-2xl border bg-gray-50 p-4 dark:bg-gray-900">
-            <p class="text-sm text-gray-500">Permission</p>
-            <p class="mt-1 font-semibold">{{ permissionCount }}</p>
-            <p class="text-xs text-gray-500">Akses yang dimiliki user saat ini</p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap gap-2">
-          <span
-            v-for="permission in permissionPreview"
-            :key="permission"
-            class="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600 ring-1 ring-gray-200 dark:bg-gray-950 dark:text-gray-300 dark:ring-gray-800"
-          >
-            {{ permission }}
-          </span>
-          <span
-            v-if="permissionCount > permissionPreview.length"
-            class="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-500 ring-1 ring-gray-200 dark:bg-gray-950 dark:text-gray-400 dark:ring-gray-800"
-          >
-            +{{ permissionCount - permissionPreview.length }}
-          </span>
-        </div>
-      </BaseCard>
-
-      <BaseCard class="space-y-4">
-        <div class="flex items-center gap-2">
-          <UserCircle2 class="size-5 text-brand-600" />
-          <h2 class="text-lg font-semibold">Quick access</h2>
-        </div>
-        <p class="text-sm text-gray-500">
-          Dari halaman ini kamu bisa lanjut ke area yang paling sering dipakai setelah login.
-        </p>
-        <div class="grid gap-3">
-          <BaseButton
-            variant="secondary"
-            class="w-full justify-start"
-            @click="router.push({ name: notificationsRoute })"
-          >
-            <Bell class="size-4" />
-            Notification Management
-          </BaseButton>
-          <BaseButton
-            variant="secondary"
-            class="w-full justify-start"
-            @click="router.push({ name: usersRoute })"
-          >
-            <Users class="size-4" />
-            {{ isPlatformMode ? 'Members' : 'Users' }}
-          </BaseButton>
-          <BaseButton
-            v-if="!isPlatformMode"
-            variant="secondary"
-            class="w-full justify-start"
-            @click="router.push({ name: 'rbac' })"
-          >
-            <ShieldCheck class="size-4" />
-            Core Permission & RBAC
-          </BaseButton>
-        </div>
-      </BaseCard>
-    </div>
+    <ConfirmDialog
+      :open="confirmOpen"
+      title="Buang perubahan?"
+      message="Perubahan profil yang belum disimpan akan hilang."
+      confirm-label="Buang"
+      cancel-label="Lanjut mengedit"
+      tone="danger"
+      @confirm="confirmDiscard"
+      @cancel="keepEditing"
+    />
   </div>
 </template>

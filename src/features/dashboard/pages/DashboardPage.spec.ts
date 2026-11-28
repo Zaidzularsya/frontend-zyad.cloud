@@ -55,7 +55,9 @@ const base: SubscriptionView = {
 async function mountPage(view: SubscriptionView) {
   subscription.mockResolvedValue(view)
   const wrapper = mount(DashboardPage, {
-    global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    global: {
+      stubs: { RouterLink: { template: '<a><slot /></a>' }, ServiceAreaPrompt: true },
+    },
   })
   await flushPromises()
   return wrapper
@@ -90,7 +92,9 @@ describe('DashboardPage', () => {
   it('tetap tampil saat memuat langganan gagal', async () => {
     subscription.mockRejectedValue(new Error('boom'))
     const wrapper = mount(DashboardPage, {
-      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+      global: {
+        stubs: { RouterLink: { template: '<a><slot /></a>' }, ServiceAreaPrompt: true },
+      },
     })
     await flushPromises()
     expect(wrapper.text()).toContain('Dashboard')

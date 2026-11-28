@@ -5,6 +5,7 @@ import { ChevronRight, CreditCard, FileClock, FileText, Waypoints } from 'lucide
 
 import BaseCard from '@/components/ui/BaseCard.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import ServiceAreaPrompt from '@/features/service-areas/components/ServiceAreaPrompt.vue'
 import {
   selfServeApi,
   type BillsView,
@@ -77,6 +78,8 @@ const statusTone: Record<string, string> = {
       title="Dashboard"
       description="Ringkasan langganan, tagihan, dan aktivitas terbaru workspace Anda."
     />
+
+    <ServiceAreaPrompt />
 
     <div class="grid gap-4 md:grid-cols-3">
       <BaseCard>
