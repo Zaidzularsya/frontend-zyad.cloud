@@ -111,6 +111,28 @@ describe('createPageRuntime', () => {
     expect(observers[0]!.unobserved).toContain(root.querySelector('#a'))
   })
 
+  it('observes clip-reveal elements with threshold 0 (fully clipped ratio stays 0)', () => {
+    const root = html(
+      '<div id="f" class="zy-anim-fade-up"></div><div id="c" class="zy-anim-clip-reveal"></div>',
+    )
+    const rt = createPageRuntime(root, env)
+    rt.start()
+    const clipObs = observers.findIndex((o) => o.observed.includes(root.querySelector('#c')!))
+    const fadeObs = observers.findIndex((o) => o.observed.includes(root.querySelector('#f')!))
+    expect(clipObs).toBeGreaterThanOrEqual(0)
+    expect(clipObs).not.toBe(fadeObs)
+    expect(observers[clipObs]!.options).toMatchObject({
+      threshold: 0,
+      rootMargin: '0px 0px -8% 0px',
+    })
+    expect(observers[fadeObs]!.options).toMatchObject({ threshold: 0.15 })
+    fireIntersect('#c', true, clipObs)
+    expect(root.querySelector('#c')!.classList.contains('is-in')).toBe(true)
+    expect(observers[clipObs]!.unobserved).toContain(root.querySelector('#c'))
+    rt.stop()
+    expect(observers[clipObs]!.disconnected).toBe(true)
+  })
+
   it('does not observe the hero (one-shot css animation)', () => {
     const root = html('<h1 class="zy-anim-hero">x</h1>')
     createPageRuntime(root, env).start()

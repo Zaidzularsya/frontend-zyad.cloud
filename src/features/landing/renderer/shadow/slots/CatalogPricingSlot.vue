@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
@@ -53,6 +53,20 @@ const loading = ref(false)
 let loaded = false
 const failed = ref(false)
 const activeCategoryId = ref('')
+
+// Daftar fitur katalog bisa puluhan baris (kuota per modul). Kartu menampilkan beberapa baris
+// pertama (urut `position`) supaya tinggi kartu sebanding; sisanya dibuka lewat tombol.
+const BENEFIT_PREVIEW = 6
+const listId = useId()
+const expandedBenefits = ref<Record<string, boolean>>({})
+
+function benefitsFor(card: PricingCard): string[] {
+  return expandedBenefits.value[card.code] ? card.benefits : card.benefits.slice(0, BENEFIT_PREVIEW)
+}
+
+function toggleBenefits(code: string) {
+  expandedBenefits.value = { ...expandedBenefits.value, [code]: !expandedBenefits.value[code] }
+}
 const chosenFrequency = ref<Record<string, string>>({})
 
 async function loadCatalog() {
@@ -273,9 +287,27 @@ function setFrequency(frequency: string) {
             {{ view.card.description }}
           </p>
           <p class="zy-slot-catalog-pricing__price">{{ view.card.priceLabel }}</p>
-          <ul v-if="view.card.benefits.length" class="zy-slot-catalog-pricing__points">
-            <li v-for="benefit in view.card.benefits" :key="benefit">{{ benefit }}</li>
+          <ul
+            v-if="view.card.benefits.length"
+            :id="`zy-benefits-${listId}-${view.card.code}`"
+            class="zy-slot-catalog-pricing__points"
+          >
+            <li v-for="benefit in benefitsFor(view.card)" :key="benefit">{{ benefit }}</li>
           </ul>
+          <button
+            v-if="view.card.benefits.length > BENEFIT_PREVIEW"
+            type="button"
+            class="zy-slot-catalog-pricing__more"
+            :aria-expanded="expandedBenefits[view.card.code] ? 'true' : 'false'"
+            :aria-controls="`zy-benefits-${listId}-${view.card.code}`"
+            @click="toggleBenefits(view.card.code)"
+          >
+            {{
+              expandedBenefits[view.card.code]
+                ? 'Sembunyikan fitur'
+                : `Lihat semua fitur (${view.card.benefits.length})`
+            }}
+          </button>
           <button
             type="button"
             class="zy-slot-catalog-pricing__cta"

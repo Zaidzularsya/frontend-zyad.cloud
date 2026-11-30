@@ -125,6 +125,10 @@ export function formatCount(p: ParsedCount, value: number): string {
 // ---------------------------------------------------------------------------------------------
 
 const REVEAL_OPTIONS = { threshold: 0.15, rootMargin: '0px 0px -8% 0px' } as const
+// Elemen `zy-anim-clip-reveal` ter-clip penuh sebelum muncul, sehingga intersectionRatio-nya selalu 0
+// dan threshold 0.15 tidak pernah terlewati. Threshold 0 tetap terpicu oleh perubahan isIntersecting.
+const CLIP_REVEAL = 'zy-anim-clip-reveal'
+const CLIP_REVEAL_OPTIONS = { threshold: 0, rootMargin: REVEAL_OPTIONS.rootMargin } as const
 const COUNTER_MS = 1200
 const TILT_MAX = 6
 const HERO = 'zy-anim-hero'
@@ -146,6 +150,7 @@ export function createPageRuntime(contentRoot: HTMLElement, env?: RuntimeEnv): P
 
   let started = false
   let reveal: IntersectionObserver | null = null
+  let revealClip: IntersectionObserver | null = null
   let visibility: IntersectionObserver | null = null
   let scrollBound = false
   let scrollRaf = 0
@@ -170,6 +175,7 @@ export function createPageRuntime(contentRoot: HTMLElement, env?: RuntimeEnv): P
       if (!entry.isIntersecting) continue
       revealEl(entry.target)
       reveal?.unobserve(entry.target)
+      revealClip?.unobserve(entry.target)
     }
   }
 
@@ -312,10 +318,15 @@ export function createPageRuntime(contentRoot: HTMLElement, env?: RuntimeEnv): P
           el.classList.add('is-in')
         }
       } else {
-        reveal ??= new win.IntersectionObserver(onReveal, { ...REVEAL_OPTIONS })
         for (const el of targets) {
           watched.add(el)
-          reveal.observe(el)
+          if (el.classList.contains(CLIP_REVEAL)) {
+            revealClip ??= new win.IntersectionObserver(onReveal, { ...CLIP_REVEAL_OPTIONS })
+            revealClip.observe(el)
+          } else {
+            reveal ??= new win.IntersectionObserver(onReveal, { ...REVEAL_OPTIONS })
+            reveal.observe(el)
+          }
         }
       }
     }
@@ -377,8 +388,10 @@ export function createPageRuntime(contentRoot: HTMLElement, env?: RuntimeEnv): P
     if (!started) return
     started = false
     reveal?.disconnect()
+    revealClip?.disconnect()
     visibility?.disconnect()
     reveal = null
+    revealClip = null
     visibility = null
     if (scrollBound) {
       win.removeEventListener('scroll', onScroll)
@@ -409,7 +422,9 @@ export function createPageRuntime(contentRoot: HTMLElement, env?: RuntimeEnv): P
   function replay(): void {
     if (!started) return
     reveal?.disconnect()
+    revealClip?.disconnect()
     reveal = null
+    revealClip = null
     cancelCounters()
     for (const el of contentRoot.querySelectorAll('[class*="zy-anim-"], .zy-count')) {
       if (isAnim(el) || el.classList.contains('zy-count')) {

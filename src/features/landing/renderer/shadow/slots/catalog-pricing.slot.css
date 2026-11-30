@@ -158,6 +158,28 @@
   color: #0058be;
   font-weight: 700;
 }
+.zy-slot-catalog-pricing__points:has(+ .zy-slot-catalog-pricing__more) {
+  margin-bottom: 8px;
+}
+.zy-slot-catalog-pricing__more {
+  align-self: flex-start;
+  min-height: 44px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0058be;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.zy-slot-catalog-pricing__more:focus-visible {
+  outline: 2px solid #0058be;
+  outline-offset: 2px;
+}
 .zy-slot-catalog-pricing__cta {
   display: block;
   width: 100%;
