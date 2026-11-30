@@ -316,6 +316,39 @@ describe('CatalogPricingSlot', () => {
     expect(w.text()).toContain('Harga belum dapat dimuat.')
   })
 
+  it('shows the first 6 benefits and toggles the rest', async () => {
+    const benefits = Array.from({ length: 9 }, (_, i) => ({ label: `Fitur ${i + 1}` }))
+    listListings.mockResolvedValue([category('c1', { listings: [listing({ benefits })] })])
+    const { w } = mountSlot()
+    await flushPromises()
+    const card = () => w.findAll('.zy-slot-catalog-pricing__card')[0]!
+    const items = () =>
+      card()
+        .findAll('.zy-slot-catalog-pricing__points li')
+        .map((li) => li.text())
+    expect(items()).toEqual(benefits.slice(0, 6).map((b) => b.label))
+    const more = w.find('.zy-slot-catalog-pricing__more')
+    expect(more.text()).toBe('Lihat semua fitur (9)')
+    expect(more.attributes('aria-expanded')).toBe('false')
+    expect(more.attributes('aria-controls')).toBe(
+      card().find('.zy-slot-catalog-pricing__points').attributes('id'),
+    )
+    await more.trigger('click')
+    expect(items()).toHaveLength(9)
+    expect(more.attributes('aria-expanded')).toBe('true')
+    expect(more.text()).toBe('Sembunyikan fitur')
+  })
+
+  it('has no benefit toggle when a card has 6 benefits or fewer', async () => {
+    const benefits = Array.from({ length: 6 }, (_, i) => ({ label: `Fitur ${i + 1}` }))
+    listListings.mockResolvedValue([category('c1', { listings: [listing({ benefits })] })])
+    const { w } = mountSlot()
+    await flushPromises()
+    const card = w.findAll('.zy-slot-catalog-pricing__card')[0]!
+    expect(card.findAll('.zy-slot-catalog-pricing__points li')).toHaveLength(6)
+    expect(w.find('.zy-slot-catalog-pricing__more').exists()).toBe(false)
+  })
+
   it('loads once when orgType becomes platform after mount', async () => {
     listListings.mockResolvedValue([category('c1')])
     const orgType = ref('')

@@ -37,6 +37,39 @@ describe('HeaderSlot', () => {
     expect(host.className).toBe('')
   })
 
+  it('toggles the mobile menu and closes it on link click and Escape', async () => {
+    const { w } = mountHeader('{}', {
+      nav: [
+        { label: 'Fitur', href: '#fitur' },
+        { label: 'Harga', href: '#harga' },
+      ],
+    })
+    const toggle = w.find('.zyad-tenant-header__toggle')
+    const nav = w.find('.zyad-tenant-header__nav')
+    expect(toggle.attributes('aria-controls')).toBe(nav.attributes('id'))
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(nav.classes()).not.toContain('is-open')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(nav.classes()).toContain('is-open')
+
+    await nav.find('a').trigger('click')
+    expect(nav.classes()).not.toContain('is-open')
+
+    await toggle.trigger('click')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await w.vm.$nextTick()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    w.unmount()
+  })
+
+  it('renders no menu toggle when there are no nav links', () => {
+    const { w } = mountHeader('{}', { nav: [] })
+    expect(w.find('.zyad-tenant-header__toggle').exists()).toBe(false)
+    w.unmount()
+  })
+
   it('uses fixed class for position fixed', () => {
     const { host, w } = mountHeader('{"position":"fixed"}')
     expect(host.classList.contains('zyad-tenant-header-host--fixed')).toBe(true)

@@ -196,4 +196,25 @@ describe('LeadFormView', () => {
     expect(document.activeElement).toBe(w.get('input[name="email"]').element)
     w.unmount()
   })
+
+  it('links the privacy phrase already in the consent label instead of repeating it', () => {
+    const label = 'Saya setuju data saya diproses sesuai Kebijakan Privasi'
+    const form = {
+      ...FORM,
+      fields: FORM.fields.map((x) => (x.key === 'consent' ? { ...x, label } : x)),
+    }
+    const w = mountView({}, { form })
+    const consent = w.find('input[name="consent"]').element.closest('label')!
+    expect(consent.textContent?.replace(/\s+/g, ' ').trim()).toBe(label)
+    const links = consent.querySelectorAll('a')
+    expect(links).toHaveLength(1)
+    expect(links[0]!.getAttribute('href')).toBe('/legal/privacy')
+    expect(links[0]!.textContent).toBe('Kebijakan Privasi')
+  })
+
+  it('appends the privacy link when the consent label does not mention it', () => {
+    const w = mountView()
+    const consent = w.find('input[name="consent"]').element.closest('label')!
+    expect(consent.textContent?.replace(/\s+/g, ' ').trim()).toBe('Saya setuju (Kebijakan Privasi)')
+  })
 })

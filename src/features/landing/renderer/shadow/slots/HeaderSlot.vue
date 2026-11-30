@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watchEffect } from 'vue'
 
 import {
   readHeaderPresentation,
@@ -30,6 +30,27 @@ const presentation = computed(() => readHeaderPresentation(props.dataset.zyadHea
 const headerHidden = ref(false)
 let lastScrollY = 0
 
+// Menu mobile: di bawah 768px nav disembunyikan di balik tombol (CSS), supaya link tidak menumpuk
+// vertikal di samping logo dan header sticky tidak memakan seperlima layar.
+const navId = `zyad-tenant-nav-${useId()}`
+const menuOpen = ref(false)
+const toggleRef = ref<HTMLButtonElement | null>(null)
+const hasNav = computed(() => (props.chrome.nav ?? []).length > 0)
+
+function toggleMenu() {
+  menuOpen.value = !menuOpen.value
+}
+
+function onNavClick(event: MouseEvent) {
+  if ((event.target as HTMLElement | null)?.closest('a')) menuOpen.value = false
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !menuOpen.value) return
+  menuOpen.value = false
+  toggleRef.value?.focus()
+}
+
 function handleScroll() {
   if (!presentation.value.hideOnScroll) return
   const y = window.scrollY
@@ -52,9 +73,13 @@ watchEffect(
   { flush: 'sync' },
 )
 
-onMounted(() => window.addEventListener('scroll', handleScroll, { passive: true }))
+onMounted(() => {
+  window.addEventListener('scroll', handleScroll, { passive: true })
+  window.addEventListener('keydown', handleKeydown)
+})
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
+  window.removeEventListener('keydown', handleKeydown)
   props.host.classList.remove(...HOST_CLASSES)
   if (!props.host.getAttribute('class')) props.host.removeAttribute('class')
 })
@@ -91,7 +116,27 @@ function linkTarget(link: GrapesChromeLink): '_blank' | undefined {
         />
         <span v-if="chrome.brand?.name">{{ chrome.brand.name }}</span>
       </a>
-      <nav class="zyad-tenant-header__nav">
+      <button
+        v-if="hasNav"
+        ref="toggleRef"
+        type="button"
+        class="zyad-tenant-header__toggle"
+        :aria-expanded="menuOpen ? 'true' : 'false'"
+        :aria-controls="navId"
+        :aria-label="menuOpen ? 'Tutup menu' : 'Buka menu'"
+        @click="toggleMenu"
+      >
+        <span class="zyad-tenant-header__toggle-bar" aria-hidden="true"></span>
+        <span class="zyad-tenant-header__toggle-bar" aria-hidden="true"></span>
+        <span class="zyad-tenant-header__toggle-bar" aria-hidden="true"></span>
+      </button>
+      <nav
+        :id="navId"
+        class="zyad-tenant-header__nav"
+        :class="{ 'is-open': menuOpen }"
+        aria-label="Navigasi utama"
+        @click="onNavClick"
+      >
         <a
           v-for="(link, i) in chrome.nav ?? []"
           :key="i"
