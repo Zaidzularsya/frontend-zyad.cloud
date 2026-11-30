@@ -56,6 +56,17 @@ const showAside = computed(
 )
 const isGlass = computed(() => style.value === 'glass')
 
+// Label consent dari data form sering sudah menyebut "Kebijakan Privasi". Frasa itu yang dijadikan
+// link, supaya tidak tampil dua kali ("... sesuai Kebijakan Privasi (Kebijakan Privasi)").
+const PRIVACY_PHRASE = 'kebijakan privasi'
+
+function consentParts(label: string): { before: string; phrase: string; after: string } | null {
+  const i = label.toLowerCase().indexOf(PRIVACY_PHRASE)
+  if (i < 0) return null
+  const end = i + PRIVACY_PHRASE.length
+  return { before: label.slice(0, i), phrase: label.slice(i, end), after: label.slice(end) }
+}
+
 function inputId(key: string): string {
   return `${uid}-${key}`
 }
@@ -175,7 +186,14 @@ defineExpose({ focusField })
                     v-bind="ariaFor(field.key)"
                     @change="emit('update', field.key, ($event.target as HTMLInputElement).checked)"
                   />
-                  <span>
+                  <span v-if="field.key === 'consent' && consentParts(field.label)"
+                    >{{ consentParts(field.label)!.before
+                    }}<a href="/legal/privacy" target="_blank" rel="noopener noreferrer">{{
+                      consentParts(field.label)!.phrase
+                    }}</a
+                    >{{ consentParts(field.label)!.after }}</span
+                  >
+                  <span v-else>
                     {{ field.label }}
                     <template v-if="field.key === 'consent'">
                       (<a href="/legal/privacy" target="_blank" rel="noopener noreferrer"
