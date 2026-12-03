@@ -27,7 +27,7 @@ const isPlatformMode = computed(() => route.path.startsWith('/platform'))
 
 // Badge for the "Moderasi Sosial" menu; only fetched for users allowed to moderate.
 const moderationSummary = useModerationSummaryQuery(
-  () => isPlatformMode.value && (auth.user?.permissions ?? []).includes('platform.social.moderate'),
+  () => isPlatformMode.value && auth.can('platform.social.moderate'),
 )
 function badgeCount(item: MenuItem): number {
   if (item.badge === 'social-open-reports') return moderationSummary.data.value?.open_reports ?? 0

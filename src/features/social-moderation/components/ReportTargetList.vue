@@ -97,7 +97,14 @@ const selectClass =
       v-else-if="!visibleItems.length"
       class="rounded-lg border border-dashed p-6 text-center text-sm text-gray-500"
     >
-      Tidak ada laporan dengan filter ini.
+      <template v-if="filters.reason && hasMore">
+        Belum ada di laporan yang sudah dimuat. Filter alasan hanya menyaring yang tampil di sini;
+        klik "Muat lebih banyak" untuk mencari lagi.
+      </template>
+      <template v-else>Tidak ada laporan dengan filter ini.</template>
+    </p>
+    <p v-if="filters.reason && hasMore && visibleItems.length" class="text-xs text-gray-500">
+      Filter alasan hanya menyaring laporan yang sudah dimuat.
     </p>
 
     <ul v-else class="space-y-2">

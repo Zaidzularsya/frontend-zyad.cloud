@@ -19,14 +19,16 @@ const MAX_BYTES = 1024 ** 4
 const quota = useUserQuotaQuery(() => props.userId)
 const mutation = useSetUserQuotaMutation()
 
-const limitMb = ref<number | null>(null)
+const limitMb = ref<number | string | null>(null)
+const initialMb = ref<number | null>(null)
 const reason = ref('')
 const errorMessage = ref('')
 
 watch(
   () => quota.data.value,
   (value) => {
-    limitMb.value = value?.quota_bytes != null ? Math.round(value.quota_bytes / MIB) : null
+    initialMb.value = value?.quota_bytes != null ? Math.round(value.quota_bytes / MIB) : null
+    limitMb.value = initialMb.value
   },
   { immediate: true },
 )
@@ -38,7 +40,15 @@ watch(
   },
 )
 
-const quotaBytes = computed(() => (limitMb.value === null ? null : Math.round(limitMb.value * MIB)))
+// Empty/NaN means "reset to default" (null), never 0. An untouched field keeps the exact stored
+// bytes instead of the value rounded to MB.
+const quotaBytes = computed<number | null>(() => {
+  const raw = limitMb.value
+  if (raw === null || raw === '' || Number.isNaN(Number(raw))) return null
+  const mb = Number(raw)
+  if (mb === initialMb.value) return quota.data.value?.quota_bytes ?? Math.round(mb * MIB)
+  return Math.round(mb * MIB)
+})
 const outOfRange = computed(
   () => quotaBytes.value !== null && (quotaBytes.value < 0 || quotaBytes.value > MAX_BYTES),
 )
@@ -85,6 +95,7 @@ async function save() {
         Kuota khusus (MB)
         <input
           v-model.number="limitMb"
+          data-test="quota-mb"
           type="number"
           min="0"
           step="1"
@@ -102,6 +113,7 @@ async function save() {
         Alasan (wajib)
         <textarea
           v-model="reason"
+          data-test="quota-reason"
           rows="2"
           maxlength="500"
           class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"

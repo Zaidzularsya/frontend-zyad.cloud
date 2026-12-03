@@ -228,4 +228,13 @@ describe('SocialModerationPage', () => {
     expect(typeGetter()).toBe('post')
     expect(idGetter()).toBe('abc')
   })
+
+  it('revokes photo object URLs on unmount', async () => {
+    route.query = { target: 'post:p1' }
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(URL.createObjectURL).toHaveBeenCalled()
+    wrapper.unmount()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:fake')
+  })
 })
