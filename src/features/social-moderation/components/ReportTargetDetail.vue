@@ -42,6 +42,20 @@ const userId = computed(() => {
 
 const openReport = computed(() => target.value?.reports.find((r) => r.status === 'open') ?? null)
 
+// A post hidden automatically needs an explicit restore or remove; dismissing
+// would leave it hidden and out of the queue (the API answers 409).
+const canDismiss = computed(
+  () => !!openReport.value && target.value?.moderation_state !== 'hidden_pending_review',
+)
+// For a user target `moderation_state` is `active` or `suspended`; for posts and
+// comments the author's state is not in the response, so both actions stay.
+const canSuspend = computed(
+  () => target.value?.target_type !== 'user' || target.value.moderation_state !== 'suspended',
+)
+const canUnsuspend = computed(
+  () => target.value?.target_type !== 'user' || target.value.moderation_state === 'suspended',
+)
+
 const canRestore = computed(() => {
   const t = target.value
   if (!t || t.target_type === 'user' || t.deleted_by_author) return false
@@ -169,10 +183,10 @@ onBeforeUnmount(() => {
           Hapus
         </BaseButton>
         <BaseButton
-          v-if="openReport"
+          v-if="canDismiss"
           variant="outline"
           data-test="action-dismiss"
-          @click="emit('action', { kind: 'dismiss', id: openReport.id })"
+          @click="emit('action', { kind: 'dismiss', id: openReport!.id })"
         >
           Abaikan laporan
         </BaseButton>
@@ -180,6 +194,7 @@ onBeforeUnmount(() => {
 
       <div v-if="userId" class="flex flex-wrap gap-2 border-t pt-3 dark:border-gray-800">
         <BaseButton
+          v-if="canSuspend"
           variant="outline"
           data-test="action-suspend"
           @click="emit('action', { kind: 'suspend', id: userId })"
@@ -187,6 +202,7 @@ onBeforeUnmount(() => {
           Suspend penulis
         </BaseButton>
         <BaseButton
+          v-if="canUnsuspend"
           variant="outline"
           data-test="action-unsuspend"
           @click="emit('action', { kind: 'unsuspend', id: userId })"

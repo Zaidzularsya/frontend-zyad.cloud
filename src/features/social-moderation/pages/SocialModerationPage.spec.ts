@@ -220,6 +220,43 @@ describe('SocialModerationPage', () => {
     expect(wrapper.get('[data-test="storage-bar"]').attributes('data-level')).toBe(level)
   })
 
+  it('hides dismiss for an auto-hidden post but keeps restore and remove', async () => {
+    route.query = { target: 'post:p1' }
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find('[data-test="action-dismiss"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="action-restore-post"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="action-remove-post"]').exists()).toBe(true)
+  })
+
+  it('offers dismiss for a visible reported post', async () => {
+    target.value = detail({ moderation_state: 'visible' })
+    route.query = { target: 'post:p1' }
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find('[data-test="action-dismiss"]').exists()).toBe(true)
+  })
+
+  it.each([
+    ['active', true, false],
+    ['suspended', false, true],
+  ])('for a %s user target shows a single suspend action', async (state, suspend, unsuspend) => {
+    target.value = detail({ target_type: 'user', target_id: 'u1', moderation_state: state })
+    route.query = { target: 'user:u1' }
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find('[data-test="action-suspend"]').exists()).toBe(suspend)
+    expect(wrapper.find('[data-test="action-unsuspend"]').exists()).toBe(unsuspend)
+  })
+
+  it('does not promise that purged photos come back on restore', async () => {
+    route.query = { target: 'post:p1' }
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.get('[data-test="action-restore-post"]').trigger('click')
+    expect(document.body.textContent).toContain('tidak bisa dipulihkan')
+  })
+
   it('opens the detail directly from ?target=', async () => {
     route.query = { target: 'post:abc' }
     mountPage()

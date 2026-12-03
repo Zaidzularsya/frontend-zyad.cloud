@@ -85,7 +85,7 @@ const DIALOGS: Record<
   'restore-post': {
     title: 'Pulihkan postingan',
     description:
-      'Postingan tampil lagi dan laporan yang terbuka ditutup. Foto dikembalikan dari karantina.',
+      'Postingan tampil lagi dan laporan yang terbuka ditutup. Foto yang masih di karantina akan dikembalikan; foto yang sudah dihapus permanen tidak bisa dipulihkan.',
     confirm: 'Pulihkan',
     danger: false,
   },
