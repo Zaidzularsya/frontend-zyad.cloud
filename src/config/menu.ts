@@ -3,13 +3,13 @@ import {
   Bell,
   Building2,
   Calculator,
+  CreditCard,
   ClipboardList,
   FileClock,
   FileMinus,
   FileSignature,
   FileText,
   Flag,
-  Gauge,
   Globe,
   HardDrive,
   Landmark,
@@ -32,6 +32,7 @@ import {
   Mail,
   MessageCircle,
   Settings2,
+  MapPin,
 } from 'lucide-vue-next'
 
 import { buildFinanceMenuItems } from '@/features/finance/config/finance-menu'
@@ -265,6 +266,7 @@ export const platformMenuGroups: MenuGroup[] = [
         icon: Settings2,
         permission: 'crm_settings.update',
       },
+      { label: 'Area Layanan', route: 'platform-service-areas', icon: MapPin },
       {
         label: 'Akun Email',
         route: 'platform-email-accounts',
@@ -290,9 +292,10 @@ function tagCustomerLandingChildren(children: MenuChildItem[]): MenuChildItem[] 
   }))
 }
 
-// Submenu tombol Account (bawah sidebar workspace): tagihan platform ke tenant dan pemakaian paket
-// miliknya. Dipisah dari group Billing yang khusus piutang tenant ke pelanggannya.
-export const customerAccountMenuItems: MenuChildItem[] = [
+// Menu kartu organisasi (kiri-bawah sidebar workspace): langganan, tagihan platform ke tenant, dan
+// saldo/rekening. Dipisah dari group Billing yang khusus piutang tenant ke pelanggannya.
+export const customerOrganizationMenuItems: MenuChildItem[] = [
+  { label: 'Langganan & pemakaian', route: 'billing', icon: CreditCard },
   {
     label: 'Tagihan',
     route: 'billing-bills',
@@ -300,9 +303,10 @@ export const customerAccountMenuItems: MenuChildItem[] = [
     permission: 'organization.billing.read',
   },
   {
-    label: 'Pemakaian Paket',
-    route: 'billing-usage',
-    icon: Gauge,
+    label: 'Saldo & rekening',
+    route: 'org-balance',
+    icon: Landmark,
+    permission: 'settlement.read',
   },
 ]
 
@@ -317,6 +321,7 @@ export const customerMenuGroups: MenuGroup[] = [
         children: tagCustomerLandingChildren(buildLandingManagementMenuItems('landing-pages')),
       },
       { label: 'Team & Roles', route: 'users', icon: ShieldCheck, permission: 'user.read' },
+      { label: 'Area Layanan', route: 'service-areas', icon: MapPin },
     ],
   },
   {
@@ -427,12 +432,6 @@ export const customerMenuGroups: MenuGroup[] = [
         feature: 'receivable.enabled',
         icon: Wallet,
         permission: 'invoice.read',
-      },
-      {
-        label: 'Balance',
-        route: 'billing-settlement',
-        icon: Landmark,
-        permission: 'settlement.read',
       },
       {
         label: 'Recurring Billing',
