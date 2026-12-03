@@ -1,5 +1,10 @@
 import type { useAuthStore } from '@/stores/auth.store'
 
+/** Hanya path relatif same-origin: diawali satu `/`, bukan `//`, `/\`, atau skema. */
+export function isSafeRedirectPath(value: string): boolean {
+  return /^\/(?![/\\])/.test(value)
+}
+
 export function resolvePostLoginRedirect(
   auth: ReturnType<typeof useAuthStore>,
   redirectQuery: unknown,
@@ -7,7 +12,9 @@ export function resolvePostLoginRedirect(
   const isSuperAdmin = auth.user?.roles?.includes('super_admin')
   const defaultRedirect = isSuperAdmin ? '/platform/dashboard' : '/app/dashboard'
 
-  if (typeof redirectQuery !== 'string') return defaultRedirect
+  if (typeof redirectQuery !== 'string' || !isSafeRedirectPath(redirectQuery)) {
+    return defaultRedirect
+  }
 
   // A super_admin can end up with a stray ?redirect=/app/... (old bookmark,
   // browser autocomplete, a stale link) from before they ever picked a

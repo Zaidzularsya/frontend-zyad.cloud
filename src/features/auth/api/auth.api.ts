@@ -216,6 +216,8 @@ export const authApi = {
       id_token: payload.idToken,
       remember_me: payload.remember ?? true,
       device_name: payload.deviceName || 'Web Browser',
+      ...(payload.intent ? { intent: payload.intent } : {}),
+      ...(payload.attribution ? { attribution: payload.attribution } : {}),
     })
 
     return finalizeGoogleSession(raw)

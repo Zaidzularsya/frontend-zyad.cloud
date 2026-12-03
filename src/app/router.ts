@@ -84,6 +84,20 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    // Penutup alur daftar sosial (tujuan `redirect` dari halaman share). Dua-segmen tidak perlu:
+    // route statis menang atas `/:slug` landing page.
+    path: '/selamat-datang',
+    component: () => import('@/layouts/PublicLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'social-welcome',
+        component: () => import('@/features/social-welcome/pages/WelcomePage.vue'),
+        meta: { title: 'Akun siap', requiresAuth: true },
+      },
+    ],
+  },
+  {
     // Link penawaran untuk customer: tanpa login/tenant. Dua segmen path, jadi tidak
     // bertabrakan dengan `/:slug` landing page di bawah MarketingLayout.
     path: '/q/:token',
