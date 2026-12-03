@@ -103,10 +103,6 @@ const selectClass =
       </template>
       <template v-else>Tidak ada laporan dengan filter ini.</template>
     </p>
-    <p v-if="filters.reason && hasMore && visibleItems.length" class="text-xs text-gray-500">
-      Filter alasan hanya menyaring laporan yang sudah dimuat.
-    </p>
-
     <ul v-else class="space-y-2">
       <li v-for="item in visibleItems" :key="`${item.target_type}:${item.target_id}`">
         <button
@@ -152,6 +148,10 @@ const selectClass =
         </button>
       </li>
     </ul>
+
+    <p v-if="filters.reason && hasMore && visibleItems.length" class="text-xs text-gray-500">
+      Filter alasan hanya menyaring laporan yang sudah dimuat.
+    </p>
 
     <BaseButton v-if="hasMore" variant="outline" :disabled="loadingMore" @click="emit('load-more')">
       {{ loadingMore ? 'Memuat...' : 'Muat lebih banyak' }}

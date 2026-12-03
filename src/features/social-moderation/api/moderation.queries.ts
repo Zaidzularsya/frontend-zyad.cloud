@@ -30,7 +30,7 @@ export function useModerationSummaryQuery(enabled: MaybeRefOrGetter<boolean> = t
     queryKey: moderationKeys.summary(),
     queryFn: () => moderationApi.summary(),
     enabled: computed(() => toValue(enabled)),
-    refetchInterval: (query) => (query.state.status === 'error' ? false : 60_000),
+    refetchInterval: 60_000,
     retry: false,
   })
 }
