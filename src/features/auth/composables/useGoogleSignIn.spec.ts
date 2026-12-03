@@ -43,12 +43,15 @@ function setHostname(hostname: string) {
   })
 }
 
-function mountComposable(redirectPath?: () => string | undefined) {
+function mountComposable(
+  redirectPath?: () => string | undefined,
+  intent?: () => 'social' | 'operator' | undefined,
+) {
   let exposed!: ReturnType<typeof useGoogleSignIn>
   const Host = defineComponent({
     setup() {
       const buttonRef = ref<HTMLElement | null>(null)
-      exposed = useGoogleSignIn({ buttonRef, redirectPath })
+      exposed = useGoogleSignIn({ buttonRef, redirectPath, intent })
       return () => h('div', { ref: buttonRef })
     },
   })
@@ -96,6 +99,58 @@ describe('useGoogleSignIn', () => {
     expect(config.login_uri).toBe('https://zyad.cloud/api/v1/auth/google/callback')
     expect(config.callback).toBeUndefined()
     expect(sessionStorage.getItem('zyad.google-auth.redirect')).toBe('/app/leads')
+    wrapper.unmount()
+  })
+
+  it('host platform: intent social menambah ?intent=social pada login_uri', async () => {
+    setHostname('zyad.cloud')
+    const { wrapper } = mountComposable(undefined, () => 'social')
+    await settle()
+
+    expect(initConfig().login_uri).toBe(
+      'https://zyad.cloud/api/v1/auth/google/callback?intent=social',
+    )
+    wrapper.unmount()
+  })
+
+  it('host platform: tanpa intent atau intent operator tidak menambah query', async () => {
+    setHostname('zyad.cloud')
+    const { wrapper } = mountComposable(undefined, () => 'operator')
+    await settle()
+
+    expect(initConfig().login_uri).toBe('https://zyad.cloud/api/v1/auth/google/callback')
+    wrapper.unmount()
+  })
+
+  it('host tenant: popup mengirim intent dan attribution dari cookie zy_ref', async () => {
+    setHostname('ethernet.zyad.cloud')
+    loginWithGoogle.mockResolvedValue(undefined)
+    const cookie = btoa(
+      JSON.stringify({
+        code: 'BUDI42',
+        channel: 'wa',
+        post_id: 'p1',
+        first_seen_at: '2026-12-03T07:05:09Z',
+      }),
+    ).replace(/=+$/, '')
+    document.cookie = `zy_ref=${cookie}; path=/`
+    const { wrapper } = mountComposable(undefined, () => 'social')
+    await settle()
+
+    initConfig().callback?.({ credential: 'tok' })
+    await settle()
+
+    expect(loginWithGoogle).toHaveBeenCalledWith({
+      idToken: 'tok',
+      intent: 'social',
+      attribution: {
+        code: 'BUDI42',
+        channel: 'wa',
+        post_id: 'p1',
+        first_seen_at: '2026-12-03T07:05:09Z',
+      },
+    })
+    document.cookie = 'zy_ref=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'
     wrapper.unmount()
   })
 
