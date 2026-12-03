@@ -504,6 +504,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Storage Quota', permissions: ['platform.organization.manage'] },
       },
       {
+        path: 'social-moderation',
+        name: 'platform-social-moderation',
+        component: () => import('@/features/social-moderation/pages/SocialModerationPage.vue'),
+        meta: { title: 'Moderasi Sosial', permissions: ['platform.social.moderate'] },
+      },
+      {
         path: 'finance',
         name: 'platform-finance-dashboard',
         component: () => import('@/features/finance/pages/FinanceDashboardPage.vue'),

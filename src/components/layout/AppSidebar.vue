@@ -6,6 +6,7 @@ import { ChevronDown, FileText, Landmark, ShieldQuestion, UserCircle2, X } from 
 import { platformMenuGroups, customerMenuGroups, customerAccountMenuItems } from '@/config/menu'
 import type { MenuChildItem, MenuItem } from '@/config/menu'
 import type { LandingMenuTone } from '@/features/landing/builder/config/landing-menu'
+import { useModerationSummaryQuery } from '@/features/social-moderation/api/moderation.queries'
 import { useHiddenFeatures } from '@/features/entitlements/composables/useHiddenFeatures'
 import { filterMenuByEntitlement } from '@/features/entitlements/utils/menu-filter'
 import { hasPermission } from '@/lib/permission'
@@ -23,6 +24,15 @@ const openMenus = ref(new Set<string>(['Landing Page']))
 const isFeatureHidden = useHiddenFeatures()
 
 const isPlatformMode = computed(() => route.path.startsWith('/platform'))
+
+// Badge for the "Moderasi Sosial" menu; only fetched for users allowed to moderate.
+const moderationSummary = useModerationSummaryQuery(
+  () => isPlatformMode.value && auth.can('platform.social.moderate'),
+)
+function badgeCount(item: MenuItem): number {
+  if (item.badge === 'social-open-reports') return moderationSummary.data.value?.open_reports ?? 0
+  return 0
+}
 
 function hasChildren(
   item: MenuItem | MenuChildItem,
@@ -228,7 +238,14 @@ function closeMobileSidebar() {
               @click="closeMobileSidebar"
             >
               <component :is="item.icon" class="size-5 shrink-0" />
-              <span class="min-w-0 truncate">{{ item.label }}</span>
+              <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+              <span
+                v-if="badgeCount(item) > 0"
+                class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white"
+                :aria-label="`${badgeCount(item)} laporan terbuka`"
+              >
+                {{ badgeCount(item) }}
+              </span>
             </RouterLink>
 
             <div
