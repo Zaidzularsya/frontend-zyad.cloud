@@ -8,6 +8,7 @@ import {
   FileMinus,
   FileSignature,
   FileText,
+  Flag,
   Gauge,
   Globe,
   HardDrive,
@@ -48,6 +49,8 @@ export interface MenuItem {
   // Entitlement feature key (or keys, any one is enough); the item is hidden when the feature
   // is hidden for the tenant.
   feature?: string | string[]
+  // Which live counter the sidebar shows as a badge next to the label.
+  badge?: 'social-open-reports'
 }
 
 export interface MenuChildItem {
@@ -90,6 +93,14 @@ export const platformMenuGroups: MenuGroup[] = [
         icon: HardDrive,
         description: 'Atur batas kapasitas storage per tenant.',
         permission: 'platform.organization.manage',
+      },
+      {
+        label: 'Moderasi Sosial',
+        route: 'platform-social-moderation',
+        icon: Flag,
+        description: 'Tinjau laporan konten sosial dan kelola karantina foto.',
+        permission: 'platform.social.moderate',
+        badge: 'social-open-reports',
       },
       {
         label: 'Saldo & Setoran',

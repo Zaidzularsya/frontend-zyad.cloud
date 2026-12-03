@@ -147,6 +147,8 @@ export type Permission =
   | 'settlement.manage'
   | 'settlement.read'
   | 'platform.organization.manage'
+  | 'platform.social.moderate'
+  | 'platform.social.purge'
   | 'storage.object.read'
   | 'storage.object.manage'
   | 'platform.finance.coa.read'
