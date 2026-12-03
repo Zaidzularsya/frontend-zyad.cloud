@@ -6,6 +6,7 @@ import { ChevronDown, FileText, ShieldQuestion, UserCircle2, X } from 'lucide-vu
 import { platformMenuGroups, customerMenuGroups } from '@/config/menu'
 import type { MenuChildItem, MenuItem } from '@/config/menu'
 import type { LandingMenuTone } from '@/features/landing/builder/config/landing-menu'
+import { useModerationSummaryQuery } from '@/features/social-moderation/api/moderation.queries'
 import { useHiddenFeatures } from '@/features/entitlements/composables/useHiddenFeatures'
 import { filterMenuByEntitlement } from '@/features/entitlements/utils/menu-filter'
 import OrganizationMenu from '@/components/layout/OrganizationMenu.vue'
@@ -29,6 +30,15 @@ const showFooter = computed(
     isPlatformMode.value ||
     hasPermission(auth.user?.permissions ?? [], 'organization.billing.read'),
 )
+
+// Badge for the "Moderasi Sosial" menu; only fetched for users allowed to moderate.
+const moderationSummary = useModerationSummaryQuery(
+  () => isPlatformMode.value && auth.can('platform.social.moderate'),
+)
+function badgeCount(item: MenuItem): number {
+  if (item.badge === 'social-open-reports') return moderationSummary.data.value?.open_reports ?? 0
+  return 0
+}
 
 function hasChildren(
   item: MenuItem | MenuChildItem,
@@ -228,7 +238,14 @@ function closeMobileSidebar() {
               @click="closeMobileSidebar"
             >
               <component :is="item.icon" class="size-5 shrink-0" />
-              <span class="min-w-0 truncate">{{ item.label }}</span>
+              <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+              <span
+                v-if="badgeCount(item) > 0"
+                class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white"
+                :aria-label="`${badgeCount(item)} laporan terbuka`"
+              >
+                {{ badgeCount(item) }}
+              </span>
             </RouterLink>
 
             <div
