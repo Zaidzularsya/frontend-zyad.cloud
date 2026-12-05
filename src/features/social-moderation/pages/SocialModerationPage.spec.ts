@@ -63,6 +63,7 @@ vi.mock('@/features/social-moderation/api/moderation.api', () => ({
   moderationApi: { mediaBlob: vi.fn().mockResolvedValue(new Blob(['x'])) },
 }))
 
+import { moderationApi } from '@/features/social-moderation/api/moderation.api'
 import SocialModerationPage from './SocialModerationPage.vue'
 
 const queueItem = (over: Partial<ModerationQueueItem> = {}): ModerationQueueItem => ({
@@ -89,7 +90,7 @@ const detail = (over: Partial<ModerationTarget> = {}): ModerationTarget => ({
   post_id: null,
   moderation_state: 'hidden_pending_review',
   deleted_by_author: false,
-  photos: [{ id: 'm1', width: 100, height: 100, quarantine_state: 'none' }],
+  photos: [{ id: 'm1', kind: 'photo', width: 100, height: 100, quarantine_state: 'none' }],
   reports: [
     {
       id: 'r1',
@@ -288,5 +289,23 @@ describe('SocialModerationPage', () => {
     expect(URL.createObjectURL).toHaveBeenCalled()
     wrapper.unmount()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:fake')
+  })
+
+  it('shows a video poster and plays the MP4 on demand', async () => {
+    const blob = vi.mocked(moderationApi.mediaBlob)
+    blob.mockClear()
+    target.value = detail({
+      photos: [{ id: 'v1', kind: 'video', width: 720, height: 1280, quarantine_state: 'none' }],
+    })
+    route.query = { target: 'post:p1' }
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(blob).toHaveBeenCalledWith('v1', 'thumb')
+    expect(wrapper.find('img[alt="Poster video dalam laporan"]').exists()).toBe(true)
+    expect(wrapper.find('video').exists()).toBe(false)
+    await wrapper.find('[data-test="play-video-v1"]').trigger('click')
+    await flushPromises()
+    expect(blob).toHaveBeenCalledWith('v1', 'large')
+    expect(wrapper.find('video').attributes('src')).toBe('blob:fake')
   })
 })

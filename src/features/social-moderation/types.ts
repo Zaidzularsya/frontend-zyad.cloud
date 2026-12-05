@@ -33,6 +33,8 @@ export interface ModerationSummary {
 
 export interface ModerationPhoto {
   id: string
+  // photo or video; a video's large variant is the MP4, thumb the poster.
+  kind: 'photo' | 'video'
   width: number
   height: number
   quarantine_state: string

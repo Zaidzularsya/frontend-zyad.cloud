@@ -77,14 +77,37 @@ function removeKind(): ModerationActionKind {
 
 // Photos have no public URL, so they are fetched with the authenticated client and shown
 // through object URLs. Every URL is revoked when the selection changes or the panel unmounts.
+// A video shows its poster (thumb variant) first; the MP4 (large variant, up to ~100 MB)
+// is only downloaded when the moderator presses play.
 const photoUrls = ref<Record<string, string>>({})
 const photoErrors = ref<Record<string, boolean>>({})
+const videoUrls = ref<Record<string, string>>({})
+const videoLoading = ref<Record<string, boolean>>({})
 let loadToken = 0
 
 function revokePhotos() {
   for (const url of Object.values(photoUrls.value)) URL.revokeObjectURL(url)
+  for (const url of Object.values(videoUrls.value)) URL.revokeObjectURL(url)
   photoUrls.value = {}
   photoErrors.value = {}
+  videoUrls.value = {}
+  videoLoading.value = {}
+}
+
+async function playVideo(id: string) {
+  if (videoUrls.value[id] || videoLoading.value[id]) return
+  const token = loadToken
+  videoLoading.value = { ...videoLoading.value, [id]: true }
+  try {
+    const blob = await moderationApi.mediaBlob(id, 'large')
+    if (token !== loadToken) return
+    videoUrls.value = { ...videoUrls.value, [id]: URL.createObjectURL(blob) }
+  } catch {
+    if (token !== loadToken) return
+    photoErrors.value = { ...photoErrors.value, [id]: true }
+  } finally {
+    if (token === loadToken) videoLoading.value = { ...videoLoading.value, [id]: false }
+  }
 }
 
 watch(
@@ -94,7 +117,10 @@ watch(
     const token = ++loadToken
     for (const photo of target.value?.photos ?? []) {
       try {
-        const blob = await moderationApi.mediaBlob(photo.id, 'large')
+        const blob = await moderationApi.mediaBlob(
+          photo.id,
+          photo.kind === 'video' ? 'thumb' : 'large',
+        )
         if (token !== loadToken) return
         photoUrls.value = { ...photoUrls.value, [photo.id]: URL.createObjectURL(blob) }
       } catch {
@@ -152,8 +178,39 @@ onBeforeUnmount(() => {
           :key="photo.id"
           class="overflow-hidden rounded-lg border dark:border-gray-800"
         >
+          <template v-if="photo.kind === 'video' && !photoErrors[photo.id]">
+            <video
+              v-if="videoUrls[photo.id]"
+              :src="videoUrls[photo.id]"
+              :poster="photoUrls[photo.id]"
+              :width="photo.width"
+              :height="photo.height"
+              controls
+              autoplay
+              class="h-auto w-full bg-black"
+            />
+            <div v-else-if="photoUrls[photo.id]" class="relative">
+              <img
+                :src="photoUrls[photo.id]"
+                :width="photo.width"
+                :height="photo.height"
+                alt="Poster video dalam laporan"
+                class="h-auto w-full"
+              />
+              <button
+                type="button"
+                :data-test="`play-video-${photo.id}`"
+                :disabled="videoLoading[photo.id]"
+                class="absolute inset-x-2 bottom-2 rounded-lg bg-black/70 px-3 py-2 text-xs font-medium text-white"
+                @click="playVideo(photo.id)"
+              >
+                {{ videoLoading[photo.id] ? 'Memuat video...' : 'Putar video' }}
+              </button>
+            </div>
+            <p v-else class="p-3 text-xs text-gray-500">Memuat video...</p>
+          </template>
           <img
-            v-if="photoUrls[photo.id]"
+            v-else-if="photoUrls[photo.id]"
             :src="photoUrls[photo.id]"
             :width="photo.width"
             :height="photo.height"
@@ -161,7 +218,7 @@ onBeforeUnmount(() => {
             class="h-auto w-full"
           />
           <p v-else-if="photoErrors[photo.id]" class="p-3 text-xs text-red-600">
-            Foto tidak bisa dimuat.
+            {{ photo.kind === 'video' ? 'Video' : 'Foto' }} tidak bisa dimuat.
           </p>
           <p v-else class="p-3 text-xs text-gray-500">Memuat foto...</p>
         </figure>
