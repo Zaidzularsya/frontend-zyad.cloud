@@ -23,6 +23,34 @@ export const moderationKeys = {
   storage: () => [...moderationKeys.all, 'storage'] as const,
   quarantine: () => [...moderationKeys.all, 'quarantine'] as const,
   quota: (userId: string) => [...moderationKeys.all, 'quota', userId] as const,
+  settings: () => [...moderationKeys.all, 'settings'] as const,
+  revisions: (postId: string) => [...moderationKeys.all, 'revisions', postId] as const,
+}
+
+export function useSocialSettingsQuery() {
+  return useQuery({
+    queryKey: moderationKeys.settings(),
+    queryFn: () => moderationApi.settings(),
+  })
+}
+
+export function useSetSocialSettingsMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (postEditWindowMinutes: number) => moderationApi.setSettings(postEditWindowMinutes),
+    onSuccess: (data) => {
+      queryClient.setQueryData(moderationKeys.settings(), data)
+    },
+  })
+}
+
+export function usePostRevisionsQuery(postId: MaybeRefOrGetter<string | null>) {
+  return useQuery({
+    queryKey: computed(() => moderationKeys.revisions(toValue(postId) ?? '')),
+    queryFn: () => moderationApi.revisions(toValue(postId)!),
+    enabled: computed(() => Boolean(toValue(postId))),
+    retry: false,
+  })
 }
 
 export function useModerationSummaryQuery(enabled: MaybeRefOrGetter<boolean> = true) {

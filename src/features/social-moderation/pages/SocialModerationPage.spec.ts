@@ -50,6 +50,13 @@ vi.mock('@/features/social-moderation/api/moderation.queries', () => ({
   usePurgeQuarantinedPostMutation: () => ({ mutateAsync: purge, isPending: ref(false) }),
   useUserQuotaQuery: () => ({ data: ref(null), isLoading: ref(false) }),
   useSetUserQuotaMutation: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
+  useSocialSettingsQuery: () => ({
+    data: ref({ post_edit_window_minutes: 0, updated_by: null, updated_at: null }),
+    isLoading: ref(false),
+    isError: ref(false),
+  }),
+  useSetSocialSettingsMutation: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
+  usePostRevisionsQuery: () => ({ data: ref([]), isLoading: ref(false), isError: ref(false) }),
 }))
 
 vi.mock('@/features/social-moderation/api/moderation.api', () => ({
@@ -173,6 +180,14 @@ describe('SocialModerationPage', () => {
       id: 'p1',
       reason: 'Spam judi online',
     })
+  })
+
+  it('shows the post edit window setting on the settings tab', async () => {
+    const wrapper = mountPage()
+    await wrapper.get('[data-test="tab-settings"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Batas waktu edit postingan')
+    expect(wrapper.get('[data-test="edit-window-status"]').text()).toContain('Tanpa batas')
   })
 
   it('hides permanent delete without the purge permission', async () => {
