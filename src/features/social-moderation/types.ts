@@ -129,3 +129,19 @@ export interface QueueFilters {
   target_type: ModerationTargetType | ''
   reason: string
 }
+
+export interface SocialPlatformSettings {
+  /** How long after publishing an author may edit a post; 0 = no limit. */
+  post_edit_window_minutes: number
+  updated_by: string | null
+  updated_at: string | null
+}
+
+/** A post as it was before one of the author's edits (oldest first). */
+export interface SocialPostRevision {
+  revision: number
+  body: string
+  media_ids: string[]
+  edited_by: string | null
+  created_at: string
+}

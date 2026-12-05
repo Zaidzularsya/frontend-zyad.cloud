@@ -6,6 +6,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import { useToast } from '@/components/ui/toast'
 import MediaStorageBar from '@/features/social-moderation/components/MediaStorageBar.vue'
 import ModerationActionDialog from '@/features/social-moderation/components/ModerationActionDialog.vue'
+import PostEditSettingsCard from '@/features/social-moderation/components/PostEditSettingsCard.vue'
 import QuarantineTab from '@/features/social-moderation/components/QuarantineTab.vue'
 import ReportTargetDetail from '@/features/social-moderation/components/ReportTargetDetail.vue'
 import ReportTargetList from '@/features/social-moderation/components/ReportTargetList.vue'
@@ -30,7 +31,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const toast = useToast()
 
-const tab = ref<'reports' | 'quarantine'>('reports')
+const tab = ref<'reports' | 'quarantine' | 'settings'>('reports')
 const filters = reactive<QueueFilters>({ status: 'open', target_type: '', reason: '' })
 const canPurge = computed(() => auth.can('platform.social.purge'))
 
@@ -219,6 +220,21 @@ const quotaUserId = ref<string | null>(null)
       >
         Karantina
       </button>
+      <button
+        type="button"
+        role="tab"
+        data-test="tab-settings"
+        :aria-selected="tab === 'settings'"
+        class="-mb-px border-b-2 px-4 py-2 text-sm font-medium"
+        :class="
+          tab === 'settings'
+            ? 'border-indigo-500 text-indigo-600'
+            : 'border-transparent text-gray-500'
+        "
+        @click="tab = 'settings'"
+      >
+        Pengaturan
+      </button>
     </div>
 
     <div v-if="tab === 'reports'" class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -249,7 +265,9 @@ const quotaUserId = ref<string | null>(null)
       </p>
     </div>
 
-    <QuarantineTab v-else :can-purge="canPurge" @purge="openPurge" />
+    <QuarantineTab v-else-if="tab === 'quarantine'" :can-purge="canPurge" @purge="openPurge" />
+
+    <PostEditSettingsCard v-else />
 
     <ModerationActionDialog
       v-if="dialog"

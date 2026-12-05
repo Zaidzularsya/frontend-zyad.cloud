@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
+import PostRevisions from '@/features/social-moderation/components/PostRevisions.vue'
 import { moderationApi } from '@/features/social-moderation/api/moderation.api'
 import { useModerationTargetQuery } from '@/features/social-moderation/api/moderation.queries'
 import type { ModerationActionKind, ModerationTargetType } from '@/features/social-moderation/types'
@@ -242,6 +243,8 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </div>
+
+      <PostRevisions v-if="type === 'post'" :post-id="target.target_id" />
 
       <div v-if="target.history.length">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Riwayat moderasi</h3>

@@ -36,6 +36,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   COMMENT_NOT_FOUND: 'Komentar tidak ditemukan.',
   USER_NOT_FOUND: 'Pengguna tidak ditemukan.',
   MEDIA_NOT_FOUND: 'File foto tidak ditemukan di penyimpanan.',
+  SETTING_INVALID: 'Batas waktu edit harus 0 (tanpa batas) sampai 525600 menit.',
 }
 
 export function moderationErrorMessage(error: unknown, fallback: string): string {

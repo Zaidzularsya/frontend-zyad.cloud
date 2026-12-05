@@ -9,6 +9,8 @@ import type {
   ModerationTargetType,
   PurgeResult,
   QuarantinePage,
+  SocialPlatformSettings,
+  SocialPostRevision,
   SocialStorageUsage,
   SocialUserQuota,
 } from '@/features/social-moderation/types'
@@ -97,6 +99,16 @@ export const moderationApi = {
         params: { cursor: params.cursor || undefined, limit: params.limit },
       }),
     ),
+
+  settings: () => unwrap<SocialPlatformSettings>(http.get(`${BASE}/settings`)),
+
+  setSettings: (postEditWindowMinutes: number) =>
+    unwrap<SocialPlatformSettings>(
+      http.put(`${BASE}/settings`, { post_edit_window_minutes: postEditWindowMinutes }),
+    ),
+
+  revisions: (postId: string) =>
+    unwrap<SocialPostRevision[]>(http.get(`${BASE}/posts/${postId}/revisions`)),
 
   // DELETE carries a JSON body ({reason}); axios only sends it through `data`.
   purgePost: (postId: string, reason: string) =>
