@@ -133,4 +133,60 @@ describe('FileList', () => {
     const w = await mountList()
     expect(w.find('[data-testid="scroll-area"]').attributes('tabindex')).toBe('0')
   })
+
+  describe('infinite scroll', () => {
+    let instances: { cb: IntersectionObserverCallback; disconnect: ReturnType<typeof vi.fn> }[]
+    beforeEach(() => {
+      instances = []
+      class FakeIO {
+        disconnect = vi.fn()
+        observe = vi.fn()
+        constructor(cb: IntersectionObserverCallback) {
+          instances.push({ cb, disconnect: this.disconnect })
+        }
+      }
+      vi.stubGlobal('IntersectionObserver', FakeIO)
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+    const pageN = (n: number, total: number) => ({
+      data: [file({ id: `p${n}`, filename: `f${n}.pdf` })],
+      meta: { page: n, per_page: 1, total, total_pages: total },
+    })
+    const fire = (isIntersecting: boolean) =>
+      instances
+        .at(-1)!
+        .cb([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)
+
+    it('keeps loading while the sentinel stays visible and disconnects on unmount', async () => {
+      listPage.mockImplementation(async (p: { page: number }) => pageN(p.page, 3))
+      const w = await mountList()
+      fire(true)
+      await flushPromises()
+      await flushPromises()
+      expect(listPage.mock.calls.map((c) => c[0].page)).toEqual([1, 2, 3])
+      w.unmount()
+      expect(instances.at(-1)!.disconnect).toHaveBeenCalled()
+    })
+
+    it('shows Gagal memuat lagi with Coba lagi when the next page fails', async () => {
+      listPage.mockImplementation(async (p: { page: number }) => {
+        if (p.page === 2) throw new Error('x')
+        return pageN(p.page, 2)
+      })
+      const w = await mountList()
+      fire(true)
+      await flushPromises()
+      expect(w.text()).toContain('Gagal memuat lagi')
+      expect(w.findAll('[data-testid="file-row"]')).toHaveLength(1)
+      listPage.mockImplementation(async (p: { page: number }) => pageN(p.page, 2))
+      await w
+        .findAll('button')
+        .find((b) => b.text() === 'Coba lagi')!
+        .trigger('click')
+      await flushPromises()
+      expect(w.findAll('[data-testid="file-row"]')).toHaveLength(2)
+    })
+  })
 })

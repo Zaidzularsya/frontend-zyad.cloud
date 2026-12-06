@@ -97,6 +97,13 @@ describe('FileDetailPanel', () => {
     expect(w.find('img').attributes('src')).toBe('https://new')
   })
 
+  it('rejects a non-http preview url', async () => {
+    download.mockResolvedValue({ download_url: 'javascript:alert(1)' })
+    const w = await mountPanel(file({ filename: 'foto.png', category: 'image' }))
+    expect(w.find('img').exists()).toBe(false)
+    expect(w.text()).toContain('Pratinjau tidak tersedia')
+  })
+
   it('emits close and change-access', async () => {
     const w = await mountPanel()
     await w.find('[data-testid="detail-close"]').trigger('click')

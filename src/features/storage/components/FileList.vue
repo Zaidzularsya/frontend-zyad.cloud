@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { formatDate } from '@/lib/utils'
 import type { StorageListParams, StorageObject } from '../api/storage.api'
 import { useFilesInfiniteQuery } from '../api/storage.queries'
@@ -71,24 +71,46 @@ function toggleCategory(key: FileCategory) {
 const scrollArea = ref<HTMLElement | null>(null)
 const sentinel = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | undefined
+let sentinelVisible = false
+
+function loadMoreIfVisible() {
+  if (
+    sentinelVisible &&
+    query.hasNextPage.value &&
+    !query.isFetchingNextPage.value &&
+    !query.isError.value
+  ) {
+    void query.fetchNextPage()
+  }
+}
+
 watch(sentinel, (el) => {
   observer?.disconnect()
   observer = undefined
+  sentinelVisible = false
   if (!el || typeof IntersectionObserver === 'undefined') return
   observer = new IntersectionObserver(
     (entries) => {
-      if (
-        entries.some((e) => e.isIntersecting) &&
-        query.hasNextPage.value &&
-        !query.isFetchingNextPage.value
-      ) {
-        void query.fetchNextPage()
-      }
+      const last = entries.at(-1)
+      if (last) sentinelVisible = last.isIntersecting
+      loadMoreIfVisible()
     },
     { root: scrollArea.value },
   )
   observer.observe(el)
 })
+
+// IntersectionObserver hanya memanggil saat status berubah; bila sentinel tetap terlihat
+// setelah halaman baru masuk, periksa ulang sendiri agar pemuatan tidak berhenti.
+watch(files, () => {
+  void nextTick(loadMoreIfVisible)
+})
+
+const showLoadMoreError = computed(() => query.isError.value && files.value.length > 0)
+function retryLoadMore() {
+  if (query.hasNextPage.value) void query.fetchNextPage()
+  else void query.refetch()
+}
 onBeforeUnmount(() => {
   observer?.disconnect()
   clearTimeout(debounce)
@@ -258,6 +280,20 @@ const chipOff =
           </li>
         </ul>
 
+        <div
+          v-if="showLoadMoreError"
+          class="flex items-center justify-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300"
+          role="alert"
+        >
+          <span>Gagal memuat lagi</span>
+          <button
+            type="button"
+            class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+            @click="retryLoadMore"
+          >
+            Coba lagi
+          </button>
+        </div>
         <div ref="sentinel" class="h-px" aria-hidden="true" />
         <p
           v-if="query.isFetchingNextPage.value"

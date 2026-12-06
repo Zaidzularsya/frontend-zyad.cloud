@@ -41,6 +41,11 @@ watch(
     try {
       const res = await storageApi.download(id, 'inline')
       if (token !== requestToken) return
+      // Hanya http(s) yang boleh masuk ke src/href; skema lain (javascript:, data:) ditolak.
+      if (!/^https?:/i.test(res.download_url)) {
+        previewState.value = 'failed'
+        return
+      }
       previewUrl.value = res.download_url
       previewState.value = 'ready'
     } catch {
