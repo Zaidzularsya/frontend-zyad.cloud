@@ -139,7 +139,7 @@ const STATUS_LABEL: Record<UploadStatus, string> = {
           <p class="text-xs text-gray-600 dark:text-gray-400">
             {{ formatBytes(item.file.size) }}
             <template v-if="item.status === 'failed' && item.error">
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" class="mx-1">·</span>
               <span class="text-red-700 dark:text-red-300">{{ item.error }}</span>
             </template>
           </p>

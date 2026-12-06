@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { describeFile, MAX_UPLOAD_BYTES, validateUpload } from '@/features/storage/utils/fileTypes'
+import {
+  CATEGORY_META,
+  describeFile,
+  MAX_UPLOAD_BYTES,
+  validateUpload,
+} from '@/features/storage/utils/fileTypes'
 
 function fakeFile(name: string, size: number): File {
   const file = new File(['x'], name)
@@ -51,5 +56,13 @@ describe('validateUpload', () => {
   })
   it('menerima file tepat 10 MB', () => {
     expect(validateUpload(fakeFile('a.PDF', MAX_UPLOAD_BYTES))).toBeNull()
+  })
+})
+
+describe('CATEGORY_META colours', () => {
+  it('uses unique colours and no pink/magenta or indigo/purple for video', () => {
+    const colors = Object.values(CATEGORY_META).map((c) => c.color)
+    expect(new Set(colors).size).toBe(colors.length)
+    expect(['#db2777', '#be185d', '#4f46e5', '#7c3aed']).not.toContain(CATEGORY_META.video.color)
   })
 })
