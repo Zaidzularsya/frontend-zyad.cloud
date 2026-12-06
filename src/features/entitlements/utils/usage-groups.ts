@@ -1,3 +1,5 @@
+import { Globe, Package, Receipt, Users, UsersRound, type LucideIcon } from 'lucide-vue-next'
+
 import { formatBytes } from '@/features/storage/utils/formatBytes'
 
 import type { EntitlementSummaryItem } from '../types'
@@ -9,6 +11,8 @@ export interface UsageRow {
   limit?: number
   unit?: string
   atLimit: boolean
+  /** true hanya bila baris benar-benar tanpa batas (limit kosong). */
+  unlimited: boolean
   /** 0-100; undefined bila item tidak punya meter (tanpa used). */
   percent?: number
   /** Teks siap tampil, mis. "32 / 50" atau "batas 5 bagian". */
@@ -17,6 +21,7 @@ export interface UsageRow {
 
 export interface UsageGroup {
   title: string
+  icon: LucideIcon
   rows: UsageRow[]
 }
 
@@ -56,6 +61,13 @@ const LABELS: Record<string, string> = {
   'users.max_users': 'User',
 }
 
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  [GROUP_CRM]: Users,
+  [GROUP_BILLING]: Receipt,
+  [GROUP_FILES]: Globe,
+  [GROUP_TEAM]: UsersRound,
+}
+
 const FILE_MODULES = ['landing', 'domain', 'media', 'storage']
 
 function groupTitle(item: EntitlementSummaryItem): string {
@@ -89,6 +101,7 @@ function toRow(item: EntitlementSummaryItem): UsageRow {
     limit,
     unit: item.unit,
     atLimit: item.at_limit,
+    unlimited: limit === undefined,
     percent: item.at_limit && hasMeter ? 100 : percent,
     format: formatRow(item),
   }
@@ -113,6 +126,7 @@ export function groupUsage(items: EntitlementSummaryItem[]): UsageGroup[] {
   return [...buckets.entries()]
     .map(([title, list]) => ({
       title,
+      icon: GROUP_ICONS[title] ?? Package,
       rows: list
         .map((item, index) => ({ item, index }))
         .sort(
@@ -121,4 +135,9 @@ export function groupUsage(items: EntitlementSummaryItem[]): UsageGroup[] {
         .map(({ item }) => toRow(item)),
     }))
     .filter((g) => g.rows.length > 0)
+}
+
+/** Baris yang perlu perhatian: >= 80% atau penuh. */
+export function nearLimitRows(groups: UsageGroup[]): UsageRow[] {
+  return groups.flatMap((g) => g.rows).filter((r) => r.atLimit || (r.percent ?? 0) >= 80)
 }

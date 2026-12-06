@@ -1,7 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type Ref } from 'vue'
 
-import { settlementApi, type PageParams } from '@/features/settlement/api/settlement.api'
+import {
+  settlementApi,
+  type AssignPayoutAccountPayload,
+  type PageParams,
+  type PayoutAccountPayload,
+} from '@/features/settlement/api/settlement.api'
 import type { EntryPayload } from '@/features/settlement/utils/settlement'
 
 export const settlementKeys = {
@@ -10,6 +15,12 @@ export const settlementKeys = {
   entries: (orgId: string, params: object) =>
     [...settlementKeys.all, 'entries', orgId, params] as const,
   ownBalance: () => [...settlementKeys.all, 'own-balance'] as const,
+  payoutAccounts: () => [...settlementKeys.all, 'payout-accounts'] as const,
+  banks: () => [...settlementKeys.all, 'banks'] as const,
+  platformBanks: () => [...settlementKeys.all, 'platform-banks'] as const,
+  pendingAccounts: (params: object) => [...settlementKeys.all, 'pending-accounts', params] as const,
+  orgPayoutAccounts: (orgId: string) =>
+    [...settlementKeys.all, 'org-payout-accounts', orgId] as const,
   ownEntries: (params: object) => [...settlementKeys.all, 'own-entries', params] as const,
 }
 
@@ -49,5 +60,87 @@ export function useOwnEntriesQuery(params: Ref<PageParams>) {
     queryKey: computed(() => settlementKeys.ownEntries(params.value)),
     queryFn: () => settlementApi.own.entries(params.value),
     placeholderData: keepPreviousData,
+  })
+}
+
+export function usePayoutAccountsQuery() {
+  return useQuery({
+    queryKey: settlementKeys.payoutAccounts(),
+    queryFn: settlementApi.getPayoutAccounts,
+  })
+}
+
+export function useBanksQuery() {
+  return useQuery({
+    queryKey: settlementKeys.banks(),
+    queryFn: settlementApi.listBanks,
+    staleTime: 60 * 60 * 1000,
+  })
+}
+
+export function usePlatformBanksQuery() {
+  return useQuery({
+    queryKey: settlementKeys.platformBanks(),
+    queryFn: settlementApi.listPlatformBanks,
+    staleTime: 60 * 60 * 1000,
+  })
+}
+
+export function usePendingPayoutAccountsQuery(params: Ref<{ page: number; per_page: number }>) {
+  return useQuery({
+    queryKey: computed(() => settlementKeys.pendingAccounts(params.value)),
+    queryFn: () => settlementApi.listPendingPayoutAccounts(params.value),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useOrgPayoutAccountsQuery(orgId: Ref<string | null>) {
+  return useQuery({
+    queryKey: computed(() => settlementKeys.orgPayoutAccounts(orgId.value ?? '')),
+    queryFn: () => settlementApi.getOrgPayoutAccounts(orgId.value as string),
+    enabled: computed(() => !!orgId.value),
+  })
+}
+
+export function useSubmitPayoutAccountMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: PayoutAccountPayload) => settlementApi.submitPayoutAccount(payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: settlementKeys.all }),
+  })
+}
+
+export function useCancelPayoutAccountMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => settlementApi.cancelPayoutAccount(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: settlementKeys.all }),
+  })
+}
+
+export function useVerifyPayoutAccountMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note?: string }) =>
+      settlementApi.verifyPayoutAccount(id, note),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: settlementKeys.all }),
+  })
+}
+
+export function useRejectPayoutAccountMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note: string }) =>
+      settlementApi.rejectPayoutAccount(id, note),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: settlementKeys.all }),
+  })
+}
+
+export function useAssignPayoutAccountMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ orgId, payload }: { orgId: string; payload: AssignPayoutAccountPayload }) =>
+      settlementApi.assignPayoutAccount(orgId, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: settlementKeys.all }),
   })
 }

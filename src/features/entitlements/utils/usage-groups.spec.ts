@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { EntitlementSummaryItem } from '../types'
-import { groupUsage } from './usage-groups'
+import { groupUsage, nearLimitRows } from './usage-groups'
 
 const q = (
   feature_key: string,
@@ -85,5 +85,23 @@ describe('groupUsage', () => {
       q('storage.max_bytes', 'storage', { used: 1, limit: 2 }),
     ])
     expect(groups.flatMap((g) => g.rows.map((r) => r.key))).toEqual(['storage.max_bytes'])
+  })
+})
+
+describe('nearLimitRows', () => {
+  it('selects rows at >= 80% or atLimit and rejects 79%', () => {
+    const groups = groupUsage([
+      q('crm.max_leads', 'crm', { limit: 100, used: 79 }),
+      q('crm.max_contacts', 'crm', { limit: 100, used: 80 }),
+      q('crm.max_deals', 'crm', { limit: 100, used: 10, at_limit: true }),
+    ])
+    expect(nearLimitRows(groups).map((r) => r.key)).toEqual(['crm.max_contacts', 'crm.max_deals'])
+  })
+})
+
+describe('group icons', () => {
+  it('assigns an icon to every group', () => {
+    const groups = groupUsage([q('crm.max_leads', 'crm'), q('users.max_users', 'users')])
+    expect(groups.every((g) => !!g.icon)).toBe(true)
   })
 })
