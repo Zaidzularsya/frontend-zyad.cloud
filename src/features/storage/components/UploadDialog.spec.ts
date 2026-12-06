@@ -140,10 +140,62 @@ describe('UploadDialog', () => {
     const retry = Array.from(document.body.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Coba lagi'),
     ) as HTMLButtonElement
+    expect(document.body.querySelector('[role="alert"]')!.textContent).toContain(
+      '1 file belum diunggah.',
+    )
     retry.click()
     await flushPromises()
-    expect(upload).toHaveBeenCalledTimes(2)
+    expect(upload).toHaveBeenCalledTimes(3) // file pemicu 409 diulang, lalu b.pdf
     expect(document.body.querySelector('[role="alert"]')).toBeNull()
+    w.unmount()
+  })
+
+  it('hides the waiting sentence when nothing is waiting', async () => {
+    upload.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'STORAGE_QUOTA_EXCEEDED' } },
+    })
+    const w = mountDialog()
+    await pick([file('a.pdf')])
+    const alert = document.body.querySelector('[role="alert"]')!
+    expect(alert.textContent).toContain('Kuota storage penuh.')
+    expect(alert.textContent).not.toContain('belum diunggah')
+    w.unmount()
+  })
+
+  it('uses "Upgrade plan" for the upgrade link', async () => {
+    upload.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'STORAGE_QUOTA_EXCEEDED' } },
+    })
+    const w = mountDialog()
+    await pick([file('a.pdf')])
+    expect(document.body.querySelector('[data-test="upgrade"]')!.textContent).toContain(
+      'Upgrade plan',
+    )
+    w.unmount()
+  })
+
+  it('focuses "Pilih file" on open and restores focus to the opener on close', async () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const w = mountDialog({ open: false })
+    await w.setProps({ open: true })
+    await flushPromises()
+    const pickBtn = Array.from(document.body.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Pilih file',
+    )
+    expect(document.activeElement).toBe(pickBtn)
+    await w.setProps({ open: false })
+    await flushPromises()
+    expect(document.activeElement).toBe(opener)
+    w.unmount()
+  })
+
+  it('titles the dialog "Upload file"', () => {
+    const w = mountDialog()
+    expect(document.body.querySelector('[role="dialog"]')!.getAttribute('aria-label')).toBe(
+      'Upload file',
+    )
     w.unmount()
   })
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { CheckCircle2, Clock, Loader2, UploadCloud, XCircle } from 'lucide-vue-next'
 
@@ -25,6 +25,27 @@ const { items, add, quotaBlocked, waitingCount, running, clearFinished, retry } 
 
 const isDragging = ref(false)
 const inputRef = ref<HTMLInputElement | null>(null)
+const pickButton = ref<HTMLButtonElement | null>(null)
+
+// Fokus masuk ke "Pilih file" saat dibuka dan kembali ke pemicu semula saat ditutup.
+let previouslyFocused: HTMLElement | null = null
+watch(
+  () => props.open,
+  async (open, wasOpen) => {
+    if (open) {
+      const active = document.activeElement
+      previouslyFocused = active instanceof HTMLElement && active !== document.body ? active : null
+      await nextTick()
+      pickButton.value?.focus()
+    } else if (wasOpen) {
+      const target = previouslyFocused
+      previouslyFocused = null
+      await nextTick()
+      if (target && target.isConnected) target.focus()
+    }
+  },
+  { immediate: true },
+)
 
 // initialFiles hanya diproses saat dialog terbuka, dan tiap array hanya sekali.
 let lastAdded: File[] | undefined
@@ -61,7 +82,7 @@ const STATUS_LABEL: Record<UploadStatus, string> = {
 </script>
 
 <template>
-  <BaseModal :open="open" title="Unggah file" width-class="max-w-xl" @close="emit('close')">
+  <BaseModal :open="open" title="Upload file" width-class="max-w-xl" @close="emit('close')">
     <div
       data-test="dropzone"
       class="rounded-xl border-2 border-dashed p-6 text-center transition-colors motion-reduce:transition-none"
@@ -81,6 +102,7 @@ const STATUS_LABEL: Record<UploadStatus, string> = {
       <p class="text-sm text-gray-700 dark:text-gray-300">
         Tarik file ke sini, atau
         <button
+          ref="pickButton"
           type="button"
           class="rounded font-semibold text-sky-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 dark:text-sky-300"
           @click="inputRef?.click()"
@@ -108,12 +130,13 @@ const STATUS_LABEL: Record<UploadStatus, string> = {
       role="alert"
       class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
     >
-      Kuota storage penuh. {{ waitingCount }} file belum diunggah.
+      Kuota storage penuh.
+      <template v-if="waitingCount > 0">{{ waitingCount }} file belum diunggah.</template>
       <RouterLink
         :to="upgradeTarget()"
         class="ml-1 rounded font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
       >
-        Upgrade paket
+        Upgrade plan
       </RouterLink>
       <button
         type="button"

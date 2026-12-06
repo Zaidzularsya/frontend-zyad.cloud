@@ -38,11 +38,6 @@ export interface StorageSummary {
   landing_media: { count: number; size_bytes: number }
 }
 
-export interface StorageUsage {
-  used_bytes: number
-  limit_bytes?: number | null
-}
-
 export interface StorageDownloadResult {
   object_key: string
   download_url: string
@@ -56,8 +51,6 @@ async function unwrap<T>(promise: Promise<{ data: ApiEnvelope<T> }>): Promise<T>
 }
 
 export const storageApi = {
-  list: () => unwrap<StorageObject[]>(http.get('/admin/storage/objects')),
-
   upload: (file: File, options: { class?: StorageObjectClass; label?: string } = {}) => {
     const form = new FormData()
     form.append('file', file)
@@ -91,6 +84,4 @@ export const storageApi = {
         params: disposition ? { disposition } : undefined,
       }),
     ),
-
-  getUsage: () => unwrap<StorageUsage>(http.get('/admin/storage/objects/usage')),
 }

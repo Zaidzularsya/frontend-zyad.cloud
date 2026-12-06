@@ -292,7 +292,55 @@ describe('StorageManagementPage detail flow', () => {
     await rowButtons(w)[0]!.trigger('click')
     await buttonByText(w.element, 'Ubah akses ke publik')!.click()
     await flushPromises()
-    expect(toastError).toHaveBeenCalledWith(expect.stringContaining('diubah di tempat lain'))
+    expect(toastError).toHaveBeenCalledWith(
+      'File baru saja diubah di tempat lain. Daftar sudah diperbarui.',
+    )
+  })
+
+  it('refreshes storage queries on a concurrent change error', async () => {
+    changeAccess.mockRejectedValue({
+      response: { status: 409, data: { code: 'ASSET_CONCURRENT_CHANGE' } },
+    })
+    const { w, client } = await mountPage()
+    const spy = vi.spyOn(client, 'invalidateQueries')
+    await rowButtons(w)[0]!.trigger('click')
+    await buttonByText(w.element, 'Ubah akses ke publik')!.click()
+    await flushPromises()
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['storage'] })
+  })
+
+  it('explains that access is unchanged when storage cleanup fails', async () => {
+    changeAccess.mockRejectedValue({
+      response: { status: 500, data: { code: 'STORAGE_CLEANUP_FAILED', message: 'raw' } },
+    })
+    const { w } = await mountPage()
+    await rowButtons(w)[0]!.trigger('click')
+    await buttonByText(w.element, 'Ubah akses ke publik')!.click()
+    await flushPromises()
+    expect(toastError).toHaveBeenCalledWith(
+      'Akses file tidak diubah karena penyimpanan gagal diperbarui. Coba lagi.',
+    )
+  })
+
+  it('reflects the new access immediately even if the list is still stale', async () => {
+    // Daftar tetap mengembalikan versi lama (updated_at lebih lama) setelah PATCH.
+    changeAccess.mockResolvedValue(
+      file({
+        class: 'public',
+        public_url: 'https://m.test/f1',
+        updated_at: '2026-12-02T00:00:00Z',
+      }),
+    )
+    const { w } = await mountPage()
+    await rowButtons(w)[0]!.trigger('click')
+    await buttonByText(w.element, 'Ubah akses ke publik')!.click()
+    await flushPromises()
+    expect(buttonByText(w.element, 'Ubah akses ke publik')).toBeUndefined()
+    expect(buttonByText(w.element, 'Ubah akses ke privat')).toBeDefined()
+    expect(buttonByText(w.element, 'Salin link')).toBeDefined()
+    await buttonByText(w.element, 'Ubah akses ke privat')!.click()
+    await flushPromises()
+    expect(changeAccess).toHaveBeenLastCalledWith('f1', 'private')
   })
 
   it('toasts the new access after a successful change', async () => {
@@ -305,16 +353,29 @@ describe('StorageManagementPage detail flow', () => {
     expect(toastSuccess).toHaveBeenCalledWith('Akses diubah ke publik')
   })
 
-  it('lists the three newest loaded files in the Terbaru row and opens detail', async () => {
-    listPage.mockResolvedValue(
-      page([
-        file({ id: 'a', filename: 'a.pdf', created_at: '2026-12-01T00:00:00Z' }),
-        file({ id: 'b', filename: 'b.pdf', created_at: '2026-12-04T00:00:00Z' }),
-        file({ id: 'c', filename: 'c.pdf', created_at: '2026-12-03T00:00:00Z' }),
-        file({ id: 'd', filename: 'd.pdf', created_at: '2026-12-02T00:00:00Z' }),
-      ]),
+  it('lists the three newest files of the workspace in the Terbaru row and opens detail', async () => {
+    const all = [
+      file({ id: 'a', filename: 'a.pdf', created_at: '2026-12-01T00:00:00Z' }),
+      file({ id: 'b', filename: 'b.pdf', created_at: '2026-12-04T00:00:00Z' }),
+      file({ id: 'c', filename: 'c.pdf', created_at: '2026-12-03T00:00:00Z' }),
+      file({ id: 'd', filename: 'd.pdf', created_at: '2026-12-02T00:00:00Z' }),
+    ]
+    listPage.mockImplementation(async (params: Record<string, unknown>) =>
+      page(
+        params.sort === 'created_at' && params.order === 'desc'
+          ? [...all]
+              .sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at))
+              .slice(0, Number(params.per_page))
+          : all,
+      ),
     )
     const { w } = await mountPage()
+    expect(listPage).toHaveBeenCalledWith({
+      page: 1,
+      per_page: 3,
+      sort: 'created_at',
+      order: 'desc',
+    })
     const items = w.findAll('[data-testid="recent-item"]')
     expect(items.map((i) => i.text())).toEqual([
       expect.stringContaining('b.pdf'),
@@ -323,6 +384,51 @@ describe('StorageManagementPage detail flow', () => {
     ])
     await items[0]!.trigger('click')
     expect(detailPane(w).text()).toContain('b.pdf')
+  })
+
+  it('keeps Terbaru independent of the list search and sort', async () => {
+    const newest = file({ id: 'n', filename: 'newest.pdf', created_at: '2026-12-05T00:00:00Z' })
+    const old = file({ id: 'o', filename: 'old.pdf', created_at: '2026-12-01T00:00:00Z' })
+    listPage.mockImplementation(async (params: Record<string, unknown>) => {
+      if (params.per_page === 3) return page([newest])
+      return page(params.q === 'old' ? [old] : [newest, old])
+    })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { w } = await mountPage()
+      await w.get('input[type="search"]').setValue('old')
+      await vi.advanceTimersByTimeAsync(400)
+      await flushPromises()
+      expect(rowButtons(w).map((r) => r.text())).toEqual([expect.stringContaining('old.pdf')])
+      const items = w.findAll('[data-testid="recent-item"]')
+      expect(items).toHaveLength(1)
+      expect(items[0]!.text()).toContain('newest.pdf')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the previous list visible while a new search is loading', async () => {
+    let resolveSearch!: (v: unknown) => void
+    listPage.mockImplementation((params: Record<string, unknown>) => {
+      if (params.q === 'zz') return new Promise((r) => (resolveSearch = r))
+      return Promise.resolve(page([file(), file({ id: 'f2', filename: 'b.png' })]))
+    })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { w } = await mountPage()
+      expect(rowButtons(w)).toHaveLength(2)
+      await w.get('input[type="search"]').setValue('zz')
+      await vi.advanceTimersByTimeAsync(400)
+      await flushPromises()
+      expect(rowButtons(w)).toHaveLength(2)
+      expect(w.find('[aria-busy="true"]').exists()).toBe(false)
+      resolveSearch(page([]))
+      await flushPromises()
+      expect(rowButtons(w)).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('hides the Terbaru row when there are no files', async () => {
@@ -339,6 +445,33 @@ describe('StorageManagementPage detail flow', () => {
     })
     await flushPromises()
     expect(document.body.textContent).toContain('drop.pdf')
+  })
+
+  it('prevents the browser default for file drags and drops while the dialog is open', async () => {
+    upload.mockReset()
+    const { w } = await mountPage()
+    await buttonByText(w.element, 'Upload file')!.click()
+    await flushPromises()
+    expect(
+      document.body.querySelectorAll('[role="dialog"][aria-label="Upload file"]'),
+    ).toHaveLength(1)
+    const fire = (type: string) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(ev, 'dataTransfer', {
+        value: { types: ['Files'], files: [new File([new Uint8Array(10)], 'out.pdf')] },
+      })
+      document.body.dispatchEvent(ev)
+      return ev
+    }
+    expect(fire('dragenter').defaultPrevented).toBe(true)
+    expect(fire('dragover').defaultPrevented).toBe(true)
+    expect(fire('drop').defaultPrevented).toBe(true)
+    await flushPromises()
+    expect(
+      document.body.querySelectorAll('[role="dialog"][aria-label="Upload file"]'),
+    ).toHaveLength(1)
+    expect(upload).not.toHaveBeenCalled()
+    expect(document.body.textContent).not.toContain('out.pdf')
   })
 
   it('opens detail in a modal below lg without rendering the pane', async () => {
