@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { FolderOpen } from 'lucide-vue-next'
 import { formatDate } from '@/lib/utils'
 import type { StorageListParams, StorageObject } from '../api/storage.api'
 import { useFilesInfiniteQuery } from '../api/storage.queries'
@@ -54,6 +55,10 @@ watch(files, (value) => emit('files-loaded', value), { immediate: true })
 
 const isFiltered = computed(() => q.value !== '' || category.value !== '')
 const showSkeleton = computed(() => query.isPending.value && !query.isError.value)
+const isEmptyUnfiltered = computed(
+  () =>
+    !query.isPending.value && !query.isError.value && files.value.length === 0 && !isFiltered.value,
+)
 const showError = computed(() => query.isError.value && files.value.length === 0)
 
 function resetFilters() {
@@ -173,6 +178,7 @@ const chipOff =
     </div>
 
     <div
+      v-if="!isEmptyUnfiltered"
       class="hidden grid-cols-[minmax(0,1fr)_140px_90px_150px] gap-3 border-b border-gray-200 px-4 py-2 text-xs font-medium text-gray-600 sm:grid dark:border-gray-800 dark:text-gray-400"
     >
       <span>Nama</span>
@@ -233,7 +239,11 @@ const chipOff =
           v-else-if="files.length === 0"
           class="flex flex-col items-center gap-3 px-6 py-16 text-center"
         >
-          <p class="text-sm text-gray-700 dark:text-gray-300">Belum ada file</p>
+          <FolderOpen class="size-10 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+          <p class="text-sm font-medium text-gray-900 dark:text-gray-100">Belum ada file</p>
+          <p class="max-w-xs text-sm text-gray-600 dark:text-gray-400">
+            Unggahan Anda dan lampiran dari modul lain akan muncul di sini.
+          </p>
           <button
             v-if="canUpload"
             type="button"

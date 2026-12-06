@@ -189,4 +189,17 @@ describe('FileList', () => {
       expect(w.findAll('[data-testid="file-row"]')).toHaveLength(2)
     })
   })
+
+  it('hides the column header and explains the empty state when nothing is uploaded', async () => {
+    listPage.mockResolvedValue(page([]))
+    const w = await mountList()
+    expect(w.text()).not.toContain('Pemilik')
+    expect(w.text()).toContain('Belum ada file')
+    expect(w.text()).toContain('Unggahan Anda dan lampiran dari modul lain')
+  })
+
+  it('keeps the column header when there are files', async () => {
+    const w = await mountList()
+    expect(w.text()).toContain('Pemilik')
+  })
 })

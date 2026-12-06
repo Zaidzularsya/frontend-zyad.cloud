@@ -75,7 +75,7 @@ export function validateUpload(file: File): string | null {
 export const CATEGORY_META: Record<FileCategory, { label: string; color: string }> = {
   document: { label: 'Dokumen', color: '#0369a1' },
   image: { label: 'Gambar', color: '#0d9488' },
-  video: { label: 'Video', color: '#db2777' },
+  video: { label: 'Video', color: '#4d7c0f' },
   audio: { label: 'Audio', color: '#d97706' },
   archive: { label: 'Arsip', color: '#667085' },
 }

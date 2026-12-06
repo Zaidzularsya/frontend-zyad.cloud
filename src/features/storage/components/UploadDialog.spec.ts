@@ -146,4 +146,12 @@ describe('UploadDialog', () => {
     expect(document.body.querySelector('[role="alert"]')).toBeNull()
     w.unmount()
   })
+
+  it('separates the dot from the failure reason with spacing', async () => {
+    const w = mountDialog()
+    await pick([file('x.svg')])
+    const dot = document.body.querySelector('[data-test="upload-row"] [aria-hidden="true"].mx-1')
+    expect(dot?.textContent).toBe('·')
+    w.unmount()
+  })
 })

@@ -83,79 +83,98 @@ const btnSecondary = `${btn} border border-gray-300 text-gray-800 hover:bg-gray-
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-5">
-    <div class="flex items-start justify-between gap-3">
-      <h2 class="min-w-0 break-words text-base font-semibold text-gray-900 dark:text-gray-100">
-        {{ file.filename }}
-      </h2>
-      <button
-        v-if="!hideClose"
-        type="button"
-        data-testid="detail-close"
-        aria-label="Tutup detail"
-        class="shrink-0 rounded-lg p-1.5 text-gray-600 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:text-gray-300 dark:hover:bg-gray-800"
-        @click="emit('close')"
+  <div class="flex h-full min-h-0 flex-col">
+    <div class="relative min-h-0 flex-1">
+      <div
+        data-testid="detail-body"
+        tabindex="0"
+        aria-label="Detail file"
+        class="scroll-hidden flex h-full flex-col gap-4 overflow-y-auto p-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600"
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M6 6l12 12M18 6L6 18"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
+        <div class="flex items-start justify-between gap-3">
+          <h2
+            class="min-w-0 line-clamp-2 break-all text-base font-semibold text-gray-900 dark:text-gray-100"
+            :title="file.filename"
+          >
+            {{ file.filename }}
+          </h2>
+          <button
+            v-if="!hideClose"
+            type="button"
+            data-testid="detail-close"
+            aria-label="Tutup detail"
+            class="shrink-0 rounded-lg p-1.5 text-gray-600 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:text-gray-300 dark:hover:bg-gray-800"
+            @click="emit('close')"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M6 6l12 12M18 6L6 18"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+
+        <div
+          class="flex min-h-32 items-center justify-center overflow-hidden rounded-xl bg-gray-50 p-3 dark:bg-gray-800/60"
+          data-testid="preview"
+        >
+          <span
+            v-if="previewState === 'loading'"
+            class="h-32 w-full animate-pulse rounded-lg bg-gray-200 motion-reduce:animate-none dark:bg-gray-700"
           />
-        </svg>
-      </button>
+          <p v-else-if="previewState === 'failed'" class="text-sm text-gray-700 dark:text-gray-300">
+            Pratinjau tidak tersedia
+          </p>
+          <img
+            v-else-if="previewState === 'ready' && previewKind === 'image'"
+            :src="previewUrl!"
+            :alt="`Pratinjau ${file.filename}`"
+            class="max-h-48 max-w-full rounded-lg object-contain"
+          />
+          <video
+            v-else-if="previewState === 'ready' && previewKind === 'video'"
+            :src="previewUrl!"
+            controls
+            class="max-h-48 w-full rounded-lg"
+          />
+          <audio
+            v-else-if="previewState === 'ready' && previewKind === 'audio'"
+            :src="previewUrl!"
+            controls
+            class="w-full"
+          />
+          <a
+            v-else-if="previewState === 'ready' && previewKind === 'pdf'"
+            :href="previewUrl!"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-sm font-medium text-sky-800 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:text-sky-300"
+          >
+            Buka di tab baru
+          </a>
+          <FileTypeIcon v-else :icon-key="info.iconKey" :size="52" show-label />
+        </div>
+
+        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+          <template v-for="m in meta" :key="m.label">
+            <dt class="text-gray-600 dark:text-gray-400">{{ m.label }}</dt>
+            <dd class="break-words text-gray-900 dark:text-gray-100">{{ m.value }}</dd>
+          </template>
+        </dl>
+      </div>
+      <div
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-white to-transparent dark:from-gray-900"
+        aria-hidden="true"
+      />
     </div>
 
     <div
-      class="flex min-h-40 items-center justify-center overflow-hidden rounded-xl bg-gray-50 p-3 dark:bg-gray-800/60"
-      data-testid="preview"
+      data-testid="detail-actions"
+      class="flex shrink-0 flex-col gap-2 border-t border-gray-200 p-4 dark:border-gray-800"
     >
-      <span
-        v-if="previewState === 'loading'"
-        class="h-32 w-full animate-pulse rounded-lg bg-gray-200 motion-reduce:animate-none dark:bg-gray-700"
-      />
-      <p v-else-if="previewState === 'failed'" class="text-sm text-gray-700 dark:text-gray-300">
-        Pratinjau tidak tersedia
-      </p>
-      <img
-        v-else-if="previewState === 'ready' && previewKind === 'image'"
-        :src="previewUrl!"
-        :alt="`Pratinjau ${file.filename}`"
-        class="max-h-64 max-w-full rounded-lg object-contain"
-      />
-      <video
-        v-else-if="previewState === 'ready' && previewKind === 'video'"
-        :src="previewUrl!"
-        controls
-        class="max-h-64 w-full rounded-lg"
-      />
-      <audio
-        v-else-if="previewState === 'ready' && previewKind === 'audio'"
-        :src="previewUrl!"
-        controls
-        class="w-full"
-      />
-      <a
-        v-else-if="previewState === 'ready' && previewKind === 'pdf'"
-        :href="previewUrl!"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="text-sm font-medium text-sky-800 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:text-sky-300"
-      >
-        Buka di tab baru
-      </a>
-      <FileTypeIcon v-else :icon-key="info.iconKey" :size="52" show-label />
-    </div>
-
-    <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-      <template v-for="m in meta" :key="m.label">
-        <dt class="text-gray-600 dark:text-gray-400">{{ m.label }}</dt>
-        <dd class="break-words text-gray-900 dark:text-gray-100">{{ m.value }}</dd>
-      </template>
-    </dl>
-
-    <div class="mt-auto flex flex-col gap-2">
       <button
         type="button"
         :disabled="busy"
@@ -194,3 +213,12 @@ const btnSecondary = `${btn} border border-gray-300 text-gray-800 hover:bg-gray-
     </div>
   </div>
 </template>
+
+<style scoped>
+.scroll-hidden {
+  scrollbar-width: none;
+}
+.scroll-hidden::-webkit-scrollbar {
+  display: none;
+}
+</style>

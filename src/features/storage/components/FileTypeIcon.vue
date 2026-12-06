@@ -20,7 +20,7 @@ const PALETTE: Record<FileIconKey, string> = {
   image:
     '[--ft-color:#0f766e] [--ft-tint:#ccfbf1] dark:[--ft-color:#5eead4] dark:[--ft-tint:#042f2e]',
   video:
-    '[--ft-color:#be185d] [--ft-tint:#fce7f3] dark:[--ft-color:#f9a8d4] dark:[--ft-tint:#500724]',
+    '[--ft-color:#4d7c0f] [--ft-tint:#ecfccb] dark:[--ft-color:#bef264] dark:[--ft-tint:#1a2e05]',
   audio:
     '[--ft-color:#b45309] [--ft-tint:#fef3c7] dark:[--ft-color:#fcd34d] dark:[--ft-tint:#451a03]',
   zip: '[--ft-color:#475467] [--ft-tint:#eaecf0] dark:[--ft-color:#cbd5e1] dark:[--ft-tint:#1e293b]',
@@ -75,19 +75,29 @@ const label = computed(() => LABELS[props.iconKey])
         stroke-linecap="round"
         stroke-linejoin="round"
       >
-        <text
-          v-if="iconKey === 'pdf'"
-          x="11.5"
-          y="17.2"
-          text-anchor="middle"
-          font-size="6.4"
-          font-weight="700"
-          font-family="Inter, system-ui, sans-serif"
-          fill="var(--ft-color)"
-          stroke="none"
-        >
-          PDF
-        </text>
+        <template v-if="iconKey === 'pdf'">
+          <rect
+            x="4.7"
+            y="13"
+            width="14.6"
+            height="6.6"
+            rx="1.2"
+            fill="var(--ft-color)"
+            stroke="none"
+          />
+          <text
+            x="12"
+            y="18.2"
+            text-anchor="middle"
+            font-size="5.6"
+            font-weight="800"
+            font-family="Inter, system-ui, sans-serif"
+            fill="var(--ft-tint)"
+            stroke="none"
+          >
+            PDF
+          </text>
+        </template>
         <template v-else-if="iconKey === 'doc'">
           <path d="M8 12h7M8 15h7M8 18h4.5" />
         </template>
@@ -119,7 +129,7 @@ const label = computed(() => LABELS[props.iconKey])
           <path d="M12 14.4v.8" />
         </template>
         <template v-else>
-          <path d="M8.5 13.5h6M8.5 17h3.5" />
+          <circle cx="12" cy="15.4" r="1.7" fill="var(--ft-color)" stroke="none" />
         </template>
       </g>
     </svg>

@@ -83,7 +83,7 @@ const rows = computed(() => {
 
     <template v-else>
       <div class="flex flex-col items-center">
-        <div class="relative w-full max-w-60">
+        <div class="relative w-full max-w-52">
           <svg
             data-testid="gauge"
             role="img"
@@ -137,34 +137,38 @@ const rows = computed(() => {
 
       <FileCompositionBar :summary="summary" />
 
-      <ul
-        class="storage-scroll min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800"
-        tabindex="0"
-        aria-label="Rekap per kategori"
-      >
-        <li v-for="row in rows" :key="row.key" class="flex items-center gap-3 py-2">
-          <FileTypeIcon :icon-key="row.icon" :size="24" />
-          <span class="min-w-0 flex-1 truncate text-sm text-gray-900 dark:text-white">
-            {{ row.label }}
-          </span>
-          <span class="text-xs text-gray-600 dark:text-gray-300">{{ row.count }} file</span>
-          <span class="w-16 text-right text-xs font-medium text-gray-900 dark:text-white">
-            {{ formatBytes(row.size) }}
-          </span>
-        </li>
-      </ul>
+      <div class="relative min-h-0 flex-1">
+        <ul
+          class="storage-scroll h-full divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800"
+          tabindex="0"
+          aria-label="Rekap per kategori"
+        >
+          <li v-for="row in rows" :key="row.key" class="flex items-center gap-3 py-2">
+            <FileTypeIcon :icon-key="row.icon" :size="24" />
+            <span class="min-w-0 flex-1 truncate text-sm text-gray-900 dark:text-white">
+              {{ row.label }}
+            </span>
+            <span class="text-xs text-gray-600 dark:text-gray-300">{{ row.count }} file</span>
+            <span class="w-16 text-right text-xs font-medium text-gray-900 dark:text-white">
+              {{ formatBytes(row.size) }}
+            </span>
+          </li>
+        </ul>
+        <div
+          class="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-white to-transparent dark:from-gray-900"
+          aria-hidden="true"
+        />
+      </div>
 
       <div
         v-if="canUpgrade"
-        class="rounded-xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-900 dark:bg-sky-950"
+        class="flex items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 dark:border-sky-900 dark:bg-sky-950"
       >
         <p class="text-sm font-semibold text-gray-900 dark:text-white">Butuh ruang lebih?</p>
-        <p class="mt-1 text-xs text-gray-700 dark:text-gray-300">
-          Naikkan paket untuk menambah kuota storage.
-        </p>
         <RouterLink
           :to="upgradeTarget()"
-          class="mt-3 inline-flex rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
+          data-testid="upgrade"
+          class="shrink-0 rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
         >
           Upgrade paket
         </RouterLink>

@@ -41,4 +41,17 @@ describe('FileTypeIcon', () => {
     const labelled = mount(FileTypeIcon, { props: { iconKey: 'pdf', showLabel: true } })
     expect(labelled.find('span > span').text()).toBe('PDF')
   })
+
+  it('gives generic a glyph without text lines and doc keeps them', () => {
+    const generic = mount(FileTypeIcon, { props: { iconKey: 'generic' } }).find('[data-glyph]')
+    const doc = mount(FileTypeIcon, { props: { iconKey: 'doc' } }).find('[data-glyph]')
+    expect(generic.find('path').exists()).toBe(false)
+    expect(doc.find('path').exists()).toBe(true)
+  })
+
+  it('draws the PDF label on a badge band', () => {
+    const glyph = mount(FileTypeIcon, { props: { iconKey: 'pdf' } }).find('[data-glyph]')
+    expect(glyph.find('rect').exists()).toBe(true)
+    expect(glyph.text()).toBe('PDF')
+  })
 })

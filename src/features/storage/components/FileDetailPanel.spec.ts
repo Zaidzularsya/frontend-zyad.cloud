@@ -130,4 +130,14 @@ describe('FileDetailPanel', () => {
     expect(w.find('img').exists()).toBe(false)
     expect(w.text()).toContain('Pratinjau tidak tersedia')
   })
+
+  it('keeps actions in a footer outside the scrolling body and exposes the full name', async () => {
+    const name = `${'sangat-panjang-'.repeat(12)}.pdf`
+    const w = await mountPanel(file({ filename: name }))
+    const body = w.get('[data-testid="detail-body"]')
+    const actions = w.get('[data-testid="detail-actions"]')
+    expect(body.element.contains(actions.element)).toBe(false)
+    expect(actions.text()).toContain('Hapus file')
+    expect(w.get('h2').attributes('title')).toBe(name)
+  })
 })

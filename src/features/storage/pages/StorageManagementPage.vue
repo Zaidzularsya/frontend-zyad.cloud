@@ -352,12 +352,12 @@ const detailModalOpen = computed(() => !isDesktop.value && !!selectedFile.value)
       <h2 id="recent-title" class="mb-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
         Terbaru
       </h2>
-      <ul class="grid gap-3 sm:grid-cols-3">
-        <li v-for="f in recentFiles" :key="f.id">
+      <ul class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
+        <li v-for="f in recentFiles" :key="f.id" class="min-w-0">
           <button
             type="button"
             data-testid="recent-item"
-            class="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 text-left hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-gray-800 dark:bg-gray-900 dark:hover:bg-gray-800/60"
+            class="flex w-full min-w-0 items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 text-left hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-gray-800 dark:bg-gray-900 dark:hover:bg-gray-800/60"
             @click="onSelectRecent(f, $event)"
           >
             <FileTypeIcon :icon-key="describeFile(f.filename, f.mime_type).iconKey" :size="32" />

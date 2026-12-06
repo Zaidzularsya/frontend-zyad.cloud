@@ -77,9 +77,9 @@ interface Recorder {
   uploads: string[]
 }
 
-async function stubApi(page: Page): Promise<Recorder> {
+async function stubApi(page: Page, extra: StubFile[] = []): Promise<Recorder> {
   const rec: Recorder = { listQueries: [], uploads: [] }
-  const files = [...BASE_FILES]
+  const files = [...extra, ...BASE_FILES]
 
   await page.route('**/api/v1/**', (route) => json(route, []))
   await page.route('**/api/v1/auth/me', (route) =>
@@ -228,4 +228,22 @@ test('a.svg is rejected with a message and nothing is uploaded', async ({ page }
   await expect(row).toContainText('Gagal')
   await expect(row).toContainText('Ekstensi .svg tidak didukung.')
   expect(rec.uploads).toEqual([])
+})
+
+test('390 px viewport has no horizontal overflow with a long filename in Terbaru', async ({
+  page,
+}) => {
+  const longName = `${'laporan-keuangan-tahunan-'.repeat(8)}final.pdf`
+  await stubApi(page, [
+    makeFile({ id: 'f-long', filename: longName, created_at: '2026-12-06T03:00:00Z' }),
+  ])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/app/storage')
+
+  await expect(page.getByTestId('recent-item').first()).toBeVisible()
+  const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }))
+  expect(scrollWidth).toBeLessThanOrEqual(innerWidth)
 })
