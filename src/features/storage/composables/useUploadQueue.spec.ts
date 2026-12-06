@@ -6,7 +6,7 @@ import { useUploadQueue } from './useUploadQueue'
 const file = (name: string, size = 10) => new File([new Uint8Array(size)], name)
 
 const quotaError = () => ({
-  response: { status: 409, data: { code: 'QUOTA_EXCEEDED', message: 'penuh' } },
+  response: { status: 409, data: { code: 'STORAGE_QUOTA_EXCEEDED', message: 'penuh' } },
 })
 
 function deferred() {
@@ -134,5 +134,30 @@ describe('useUploadQueue', () => {
     expect(ids).toEqual([...ids].sort((x, y) => x - y))
     q.clearFinished()
     expect(q.items.value.map((i) => i.file.name)).toEqual(['c.pdf'])
+  })
+
+  it('still treats the legacy QUOTA_EXCEEDED code as quota block', async () => {
+    const upload = vi
+      .fn()
+      .mockRejectedValueOnce({ response: { status: 409, data: { code: 'QUOTA_EXCEEDED' } } })
+    const q = useUploadQueue({ upload, onFinished: vi.fn() })
+    q.add([file('a.pdf'), file('b.pdf')])
+    await flushPromises()
+    expect(q.quotaBlocked.value).toBe(true)
+    expect(upload).toHaveBeenCalledTimes(1)
+  })
+
+  it('retry clears the block and resumes queued files', async () => {
+    const upload = vi.fn().mockRejectedValueOnce(quotaError()).mockResolvedValue(undefined)
+    const onFinished = vi.fn()
+    const q = useUploadQueue({ upload, onFinished })
+    q.add([file('a.pdf'), file('b.pdf')])
+    await flushPromises()
+    expect(q.items.value.map((i) => i.status)).toEqual(['failed', 'queued'])
+    q.retry()
+    await flushPromises()
+    expect(q.quotaBlocked.value).toBe(false)
+    expect(q.items.value[1]!.status).toBe('done')
+    expect(onFinished).toHaveBeenCalledTimes(2)
   })
 })

@@ -18,7 +18,7 @@ const emit = defineEmits<{ close: [] }>()
 // Antrean dimiliki dialog. Closure-nya tidak bergantung pada lifecycle komponen, jadi
 // menutup/unmount dialog tidak menghentikan upload dan onFinished tetap terpanggil.
 const invalidateStorage = useInvalidateStorage()
-const { items, add, quotaBlocked, waitingCount, running, clearFinished } = useUploadQueue({
+const { items, add, quotaBlocked, waitingCount, running, clearFinished, retry } = useUploadQueue({
   upload: (file) => storageApi.upload(file),
   onFinished: invalidateStorage,
 })
@@ -26,10 +26,15 @@ const { items, add, quotaBlocked, waitingCount, running, clearFinished } = useUp
 const isDragging = ref(false)
 const inputRef = ref<HTMLInputElement | null>(null)
 
+// initialFiles hanya diproses saat dialog terbuka, dan tiap array hanya sekali.
+let lastAdded: File[] | undefined
 watch(
-  () => props.initialFiles,
-  (files) => {
-    if (files && files.length > 0) add(files)
+  [() => props.open, () => props.initialFiles] as const,
+  ([open, files]) => {
+    if (open && files && files.length > 0 && files !== lastAdded) {
+      lastAdded = files
+      add(files)
+    }
   },
   { immediate: true },
 )
@@ -56,7 +61,7 @@ const STATUS_LABEL: Record<UploadStatus, string> = {
 </script>
 
 <template>
-  <BaseModal :open="open" title="Upload file" width-class="max-w-xl" @close="emit('close')">
+  <BaseModal :open="open" title="Unggah file" width-class="max-w-xl" @close="emit('close')">
     <div
       data-test="dropzone"
       class="rounded-xl border-2 border-dashed p-6 text-center transition-colors motion-reduce:transition-none"
@@ -110,6 +115,13 @@ const STATUS_LABEL: Record<UploadStatus, string> = {
       >
         Upgrade paket
       </RouterLink>
+      <button
+        type="button"
+        class="ml-3 rounded font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
+        @click="retry"
+      >
+        Coba lagi
+      </button>
     </div>
 
     <ul v-if="items.length > 0" class="mt-4 max-h-72 space-y-2 overflow-y-auto" aria-live="polite">

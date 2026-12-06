@@ -59,9 +59,9 @@ describe('UploadDialog', () => {
   })
 
   it('shows quota message and upgrade link when blocked', async () => {
-    upload
-      .mockResolvedValueOnce({})
-      .mockRejectedValueOnce({ response: { status: 409, data: { code: 'QUOTA_EXCEEDED' } } })
+    upload.mockResolvedValueOnce({}).mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'STORAGE_QUOTA_EXCEEDED' } },
+    })
     const w = mountDialog()
     await pick([file('a.pdf'), file('b.pdf'), file('c.pdf'), file('d.pdf')])
     expect(document.body.textContent).toContain('Kuota storage penuh. 2 file belum diunggah.')
@@ -109,5 +109,41 @@ describe('UploadDialog', () => {
     resolve()
     await flushPromises()
     expect(invalidate).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not queue initialFiles while closed, then queues once opened', async () => {
+    const files = [file('drop.pdf')]
+    const w = mountDialog({ open: false, initialFiles: files })
+    await flushPromises()
+    expect(upload).not.toHaveBeenCalled()
+    await w.setProps({ open: true })
+    await flushPromises()
+    expect(upload).toHaveBeenCalledTimes(1)
+    await w.setProps({ open: false })
+    await w.setProps({ open: true })
+    await flushPromises()
+    expect(upload).toHaveBeenCalledTimes(1)
+    await w.setProps({ initialFiles: [file('lain.pdf')] })
+    await flushPromises()
+    expect(upload).toHaveBeenCalledTimes(2)
+    w.unmount()
+  })
+
+  it('Coba lagi resumes queued files after a quota block', async () => {
+    upload
+      .mockRejectedValueOnce({
+        response: { status: 409, data: { code: 'STORAGE_QUOTA_EXCEEDED' } },
+      })
+      .mockResolvedValue({})
+    const w = mountDialog()
+    await pick([file('a.pdf'), file('b.pdf')])
+    const retry = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Coba lagi'),
+    ) as HTMLButtonElement
+    retry.click()
+    await flushPromises()
+    expect(upload).toHaveBeenCalledTimes(2)
+    expect(document.body.querySelector('[role="alert"]')).toBeNull()
+    w.unmount()
   })
 })

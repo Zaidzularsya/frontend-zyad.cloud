@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 
-import { isQuotaExceededError } from '@/features/entitlements/utils/quota-error'
 import { validateUpload } from '../utils/fileTypes'
+import { isStorageQuotaError } from '../utils/storageQuota'
 
 export type UploadStatus = 'queued' | 'uploading' | 'done' | 'failed'
 
@@ -48,7 +48,7 @@ export function useUploadQueue(opts: {
           next.status = 'done'
         } catch (error) {
           next.status = 'failed'
-          if (isQuotaExceededError(error)) {
+          if (isStorageQuotaError(error)) {
             next.error = 'Kuota storage penuh.'
             quotaBlocked.value = true
           } else {
@@ -85,9 +85,15 @@ export function useUploadQueue(opts: {
     void drain()
   }
 
+  // Coba lagi setelah kuota diperbarui: lepas blokir dan lanjutkan file yang masih menunggu.
+  function retry() {
+    quotaBlocked.value = false
+    void drain()
+  }
+
   function clearFinished() {
     items.value = items.value.filter((i) => i.status === 'queued' || i.status === 'uploading')
   }
 
-  return { items, add, running, quotaBlocked, waitingCount, clearFinished }
+  return { items, add, running, quotaBlocked, waitingCount, clearFinished, retry }
 }
