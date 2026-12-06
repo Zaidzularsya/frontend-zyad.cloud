@@ -114,4 +114,18 @@ describe('FileDetailPanel', () => {
       .trigger('click')
     expect(w.emitted('change-access')![0]).toEqual(['public'])
   })
+
+  it('hides its own close button when hideClose is set', async () => {
+    const w = await mountPanel(file(), { hideClose: true })
+    expect(w.find('[data-testid="detail-close"]').exists()).toBe(false)
+  })
+
+  it('does not use an http preview url on an https page', async () => {
+    vi.stubGlobal('location', { ...window.location, protocol: 'https:' })
+    download.mockResolvedValue({ download_url: 'http://minio.test/a' })
+    const w = await mountPanel(file({ filename: 'foto.png', mime_type: 'image/png' }))
+    vi.unstubAllGlobals()
+    expect(w.find('img').exists()).toBe(false)
+    expect(w.text()).toContain('Pratinjau tidak tersedia')
+  })
 })

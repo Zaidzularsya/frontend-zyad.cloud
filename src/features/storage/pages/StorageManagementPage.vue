@@ -9,12 +9,14 @@ import { useToast } from '@/components/ui/toast'
 import QuotaLimitBanner from '@/features/entitlements/components/QuotaLimitBanner.vue'
 import { useEntitlement } from '@/features/entitlements/composables/useEntitlement'
 import { errorCode } from '@/features/catalog/utils/errors'
+import { isSafeDownloadUrl } from '../utils/downloadUrl'
 import { useAuthStore } from '@/stores/auth.store'
 import { formatDate } from '@/lib/utils'
 import { storageApi, type StorageObject, type StorageObjectClass } from '../api/storage.api'
 import {
   useChangeAccessMutation,
   useDeleteFileMutation,
+  useInvalidateStorage,
   useStorageSummaryQuery,
 } from '../api/storage.queries'
 import FileDetailPanel from '../components/FileDetailPanel.vue'
@@ -90,7 +92,13 @@ function captureOpener() {
 }
 
 function focusDetailClose() {
-  document.querySelector<HTMLElement>('[data-testid="detail-close"]')?.focus()
+  // Desktop: tombol X milik panel. Di bawah lg: tombol tutup BaseModal (panel menyembunyikan X-nya).
+  const target =
+    document.querySelector<HTMLElement>('[data-testid="detail-close"]') ??
+    document.querySelector<HTMLElement>(
+      '[role="dialog"][aria-label="Detail file"] button[aria-label="Tutup"]',
+    )
+  target?.focus()
 }
 
 function restoreFocus() {
@@ -138,7 +146,7 @@ async function closeDetail(options: { restore?: boolean } = {}) {
 }
 
 function onModalClose() {
-  if (confirmOpen.value) return // Esc milik dialog konfirmasi
+  if (confirmOpen.value || uploadOpen.value) return // Esc milik dialog di atasnya
   void closeDetail()
 }
 
@@ -164,6 +172,18 @@ const ERROR_MESSAGES: Record<string, string> = {
   STORAGE_CLEANUP_FAILED: 'Penyimpanan gagal membersihkan berkas. Coba lagi beberapa saat.',
 }
 
+const invalidateStorage = useInvalidateStorage()
+const isNotFound = (error: unknown) =>
+  (error as { response?: { status?: number } } | null)?.response?.status === 404
+
+// File sudah dihapus dari tempat lain: tutup panel, segarkan data, beri tahu pengguna.
+async function handleStale() {
+  confirmOpen.value = false
+  invalidateStorage()
+  toast.error('File sudah tidak ada.')
+  await closeDetail()
+}
+
 function apiMessage(error: unknown, fallback: string) {
   const code = errorCode(error)
   if (code && ERROR_MESSAGES[code]) return ERROR_MESSAGES[code]
@@ -178,10 +198,11 @@ async function onDownload() {
   downloading.value = true
   try {
     const result = await storageApi.download(file.id, 'attachment')
-    if (!/^https?:/i.test(result.download_url)) throw new Error('invalid download url')
+    if (!isSafeDownloadUrl(result.download_url)) throw new Error('invalid download url')
     window.open(result.download_url, '_blank', 'noopener,noreferrer')
   } catch (error) {
-    toast.error(apiMessage(error, 'Gagal membuat link unduhan.'))
+    if (isNotFound(error)) await handleStale()
+    else toast.error(apiMessage(error, 'Gagal membuat link unduhan.'))
   } finally {
     downloading.value = false
   }
@@ -207,7 +228,8 @@ async function onChangeAccess(cls: StorageObjectClass) {
     if (selectedId.value === file.id) snapshot.value = updated
     toast.success(`Akses diubah ke ${cls === 'public' ? 'publik' : 'privat'}`)
   } catch (error) {
-    toast.error(apiMessage(error, 'Gagal mengubah akses file.'))
+    if (isNotFound(error)) await handleStale()
+    else toast.error(apiMessage(error, 'Gagal mengubah akses file.'))
   }
 }
 
@@ -230,6 +252,10 @@ async function onConfirmDelete() {
     toast.success(`${file.filename} dihapus`)
     await closeDetail()
   } catch (error) {
+    if (isNotFound(error)) {
+      await handleStale()
+      return
+    }
     confirmOpen.value = false
     toast.error(apiMessage(error, 'Gagal menghapus file.'))
   }
@@ -409,6 +435,7 @@ const detailModalOpen = computed(() => !isDesktop.value && !!selectedFile.value)
         :file="selectedFile"
         :can-manage="canManage"
         :busy="busy"
+        hide-close
         @close="closeDetail()"
         @download="onDownload"
         @delete="confirmOpen = true"

@@ -354,7 +354,63 @@ describe('StorageManagementPage detail flow', () => {
       await flushPromises()
       const dialog = document.body.querySelector('[role="dialog"]')!
       expect(dialog.textContent).toContain('laporan.pdf')
-      expect(document.body.querySelectorAll('[data-testid="detail-close"]')).toHaveLength(1)
+      expect(document.body.querySelectorAll('[data-testid="detail-close"]')).toHaveLength(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('closes the panel, refreshes and toasts when the file is already gone (404)', async () => {
+    changeAccess.mockRejectedValue({ response: { status: 404, data: { code: 'NOT_FOUND' } } })
+    const { w, client } = await mountPage()
+    const spy = vi.spyOn(client, 'invalidateQueries')
+    await rowButtons(w)[0]!.trigger('click')
+    await buttonByText(w.element, 'Ubah akses ke publik')!.click()
+    await flushPromises()
+    expect(toastError).toHaveBeenCalledWith('File sudah tidak ada.')
+    expect(isInert(detailPane(w))).toBe(true)
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['storage'] })
+  })
+
+  it('handles 404 on download and on delete the same way', async () => {
+    download.mockRejectedValue({ response: { status: 404 } })
+    const { w } = await mountPage()
+    await rowButtons(w)[0]!.trigger('click')
+    await buttonByText(w.element, 'Unduh')!.click()
+    await flushPromises()
+    expect(toastError).toHaveBeenCalledWith('File sudah tidak ada.')
+    expect(isInert(detailPane(w))).toBe(true)
+
+    toastError.mockReset()
+    del.mockRejectedValue({ response: { status: 404 } })
+    await rowButtons(w)[1]!.trigger('click')
+    await buttonByText(w.element, 'Hapus file')!.click()
+    await flushPromises()
+    await buttonByText(document.body.querySelector('[role="dialog"]')!, 'Hapus file')!.click()
+    await flushPromises()
+    expect(toastError).toHaveBeenCalledWith('File sudah tidak ada.')
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('below lg: one close control, focused, and Esc with upload dialog open keeps the detail', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    try {
+      const { w } = await mountPage()
+      await rowButtons(w)[0]!.trigger('click')
+      await flushPromises()
+      const dialog = document.body.querySelector('[role="dialog"]')!
+      expect(dialog.querySelectorAll('button[aria-label^="Tutup"]')).toHaveLength(1)
+      expect(document.activeElement).toBe(dialog.querySelector('button[aria-label="Tutup"]'))
+
+      await buttonByText(w.element, 'Upload file')!.click()
+      await flushPromises()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      await flushPromises()
+      expect(document.body.textContent).toContain('laporan.pdf')
     } finally {
       vi.unstubAllGlobals()
     }

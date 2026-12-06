@@ -3,10 +3,16 @@ import { computed, ref, watch } from 'vue'
 import { formatDate } from '@/lib/utils'
 import { storageApi, type StorageObject } from '../api/storage.api'
 import { describeFile, ORIGIN_LABEL } from '../utils/fileTypes'
+import { isSafeDownloadUrl } from '../utils/downloadUrl'
 import { formatBytes } from '../utils/formatBytes'
 import FileTypeIcon from './FileTypeIcon.vue'
 
-const props = defineProps<{ file: StorageObject; canManage: boolean; busy: boolean }>()
+const props = defineProps<{
+  file: StorageObject
+  canManage: boolean
+  busy: boolean
+  hideClose?: boolean
+}>()
 const emit = defineEmits<{
   close: []
   download: []
@@ -41,8 +47,8 @@ watch(
     try {
       const res = await storageApi.download(id, 'inline')
       if (token !== requestToken) return
-      // Hanya http(s) yang boleh masuk ke src/href; skema lain (javascript:, data:) ditolak.
-      if (!/^https?:/i.test(res.download_url)) {
+      // Hanya URL aman (https) yang boleh masuk ke src/href.
+      if (!isSafeDownloadUrl(res.download_url)) {
         previewState.value = 'failed'
         return
       }
@@ -83,6 +89,7 @@ const btnSecondary = `${btn} border border-gray-300 text-gray-800 hover:bg-gray-
         {{ file.filename }}
       </h2>
       <button
+        v-if="!hideClose"
         type="button"
         data-testid="detail-close"
         aria-label="Tutup detail"
