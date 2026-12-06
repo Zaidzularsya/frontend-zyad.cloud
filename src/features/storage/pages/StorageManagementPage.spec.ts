@@ -1,17 +1,29 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { createPinia, setActivePinia } from 'pinia'
 
+const entitlementsSummary = vi.hoisted(() => vi.fn())
+const listPage = vi.hoisted(() => vi.fn())
 const summary = vi.hoisted(() => vi.fn())
-const getUsage = vi.hoisted(() => vi.fn())
-const list = vi.hoisted(() => vi.fn())
 const upload = vi.hoisted(() => vi.fn())
 const del = vi.hoisted(() => vi.fn())
-vi.mock('@/features/entitlements/api/entitlements.api', () => ({ entitlementsApi: { summary } }))
+const download = vi.hoisted(() => vi.fn())
+const changeAccess = vi.hoisted(() => vi.fn())
+const toastSuccess = vi.hoisted(() => vi.fn())
+const toastError = vi.hoisted(() => vi.fn())
+vi.mock('@/features/entitlements/api/entitlements.api', () => ({
+  entitlementsApi: { summary: entitlementsSummary },
+}))
 vi.mock('@/features/storage/api/storage.api', () => ({
-  storageApi: { list, getUsage, upload, delete: del },
+  storageApi: { listPage, summary, upload, delete: del, download, changeAccess },
+}))
+vi.mock('@/components/ui/toast', () => ({
+  useToast: () => ({ success: toastSuccess, error: toastError }),
 }))
 
+import { useAuthStore } from '@/stores/auth.store'
+import type { StorageObject } from '../api/storage.api'
 import StorageManagementPage from './StorageManagementPage.vue'
 
 const MB = 1024 * 1024
@@ -21,103 +33,121 @@ const storageItem = (over: Record<string, unknown> = {}) => ({
   name: 'Storage',
   state: 'quota',
   limit: 500 * MB,
-  used: 999 * MB, // sengaja berbeda: used harus dari endpoint usage halaman ini
+  used: 999 * MB, // sengaja berbeda: used harus dari endpoint summary storage
   remaining: 0,
   reset_strategy: 'never',
   at_limit: false,
   ...over,
 })
+const storageSummary = (used: number) => ({
+  used_bytes: used,
+  limit_bytes: null,
+  categories: [],
+  landing_media: { count: 0, size_bytes: 0 },
+})
+const file = (over: Partial<StorageObject> = {}): StorageObject => ({
+  id: 'f1',
+  organization_id: 'o1',
+  storage_key: 'k',
+  filename: 'laporan.pdf',
+  mime_type: 'application/pdf',
+  size_bytes: 2048,
+  class: 'private',
+  created_by: 'u1',
+  created_at: '2026-12-01T03:00:00Z',
+  updated_at: '2026-12-01T03:00:00Z',
+  owner_name: 'Budi',
+  category: 'document',
+  origin: 'manual',
+  ...over,
+})
+const page = (data: StorageObject[]) => ({
+  data,
+  meta: { page: 1, per_page: 30, total: data.length, total_pages: 1 },
+})
 
-async function mountPage() {
+const mounted: VueWrapper[] = []
+
+async function mountPage(permissions: string[] = ['storage.object.read', 'storage.object.manage']) {
+  setActivePinia(createPinia())
+  useAuthStore().user = { id: 'u', name: 'U', email: 'u@x.id', permissions } as never
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const w = mount(StorageManagementPage, {
+    attachTo: document.body,
     global: {
       plugins: [[VueQueryPlugin, { queryClient: client }]],
-      stubs: {
-        PageHeader: true,
-        StorageUploader: true,
-        RouterLink: { template: '<a><slot /></a>' },
-      },
+      stubs: { RouterLink: { template: '<a><slot /></a>' } },
     },
   })
+  mounted.push(w)
   await flushPromises()
   return { w, client }
 }
 
+const rowButtons = (w: VueWrapper) => w.findAll('[data-testid="file-row"]')
+const detailPane = (w: VueWrapper) => w.get('[data-testid="pane-detail"]')
+const summaryPane = (w: VueWrapper) => w.get('[data-testid="pane-summary"]')
+const isInert = (el: { attributes: (n: string) => string | undefined }) =>
+  el.attributes('inert') !== undefined
+const buttonByText = (root: ParentNode, text: string) =>
+  Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes(text))
+
 describe('StorageManagementPage usage indicator', () => {
   beforeEach(() => {
-    list.mockReset().mockResolvedValue([])
+    document.body.innerHTML = ''
+    listPage.mockReset().mockResolvedValue(page([]))
     upload.mockReset()
     del.mockReset()
+    download.mockReset()
+    changeAccess.mockReset()
+    toastSuccess.mockReset()
+    toastError.mockReset()
+    summary.mockReset().mockResolvedValue(storageSummary(1 * MB))
+    entitlementsSummary.mockReset().mockResolvedValue([storageItem()])
+  })
+  afterEach(() => {
+    // Listener drag-and-drop ada di window; halaman sisa dari tes lain harus dilepas.
+    mounted.splice(0).forEach((w) => w.unmount())
+    document.body.innerHTML = ''
   })
 
-  it('shows used from the page usage endpoint and limit from the summary', async () => {
-    getUsage.mockResolvedValue({ used_bytes: 120 * MB, limit_bytes: null })
-    summary.mockResolvedValue([storageItem()])
+  it('shows used from the storage summary and limit from the entitlement', async () => {
+    summary.mockResolvedValue(storageSummary(120 * MB))
     const { w } = await mountPage()
-    expect(w.text().replace(/\s+/g, ' ')).toContain('120.0 MB / 500.0 MB')
-    expect(w.find('[role="progressbar"]').attributes('aria-valuenow')).toBe('24')
-    expect(w.text()).not.toContain('penuh')
+    const text = w.text().replace(/\s+/g, ' ')
+    expect(text).toContain('120.0 MB')
+    expect(text).toContain('dari 500.0 MB')
+    expect(w.get('[data-testid="gauge"]').attributes('aria-label')).toBe(
+      '120.0 MB dari 500.0 MB terpakai',
+    )
+    expect(text).not.toContain('kuota penuh')
   })
 
-  it('marks the indicator as full when the summary says at_limit', async () => {
-    getUsage.mockResolvedValue({ used_bytes: 500 * MB, limit_bytes: null })
-    summary.mockResolvedValue([storageItem({ at_limit: true })])
+  it('marks the gauge as full when the entitlement says at_limit', async () => {
+    summary.mockResolvedValue(storageSummary(500 * MB))
+    entitlementsSummary.mockResolvedValue([storageItem({ at_limit: true })])
     const { w } = await mountPage()
-    expect(w.text()).toContain('penuh')
+    expect(w.text()).toContain('kuota penuh')
   })
 
-  it('shows no limit or bar when storage is unlimited or absent', async () => {
-    getUsage.mockResolvedValue({ used_bytes: 120 * MB, limit_bytes: null })
-    summary.mockResolvedValue([])
+  it('shows no limit when storage is unlimited or absent', async () => {
+    summary.mockResolvedValue(storageSummary(120 * MB))
+    entitlementsSummary.mockResolvedValue([])
     const { w } = await mountPage()
     expect(w.text()).toContain('tanpa batas')
-    expect(w.find('[role="progressbar"]').exists()).toBe(false)
+    expect(w.get('[data-testid="gauge"]').attributes('aria-label')).toContain('tanpa batas')
   })
 
-  it('shows "penuh" when used >= limit even if the summary is stale', async () => {
-    getUsage.mockResolvedValue({ used_bytes: 500 * MB, limit_bytes: null })
-    summary.mockResolvedValue([storageItem({ at_limit: false })])
+  it('shows "penuh" when used >= limit even if the entitlement is stale', async () => {
+    summary.mockResolvedValue(storageSummary(500 * MB))
+    entitlementsSummary.mockResolvedValue([storageItem({ at_limit: false })])
     const { w } = await mountPage()
-    expect(w.text()).toContain('penuh')
-  })
-
-  it('invalidates entitlements after a successful upload', async () => {
-    getUsage.mockResolvedValue({ used_bytes: 1 * MB, limit_bytes: null })
-    summary.mockResolvedValue([storageItem()])
-    upload.mockResolvedValue({})
-    const { w, client } = await mountPage()
-    const spy = vi.spyOn(client, 'invalidateQueries')
-    w.findComponent({ name: 'StorageUploader' }).vm.$emit('upload', new File(['a'], 'a.txt'), {
-      class: 'private',
-    })
-    await flushPromises()
-    expect(spy).toHaveBeenCalledWith({ queryKey: ['entitlements'] })
-  })
-
-  it('invalidates entitlements after a successful delete', async () => {
-    getUsage.mockResolvedValue({ used_bytes: 1 * MB, limit_bytes: null })
-    summary.mockResolvedValue([storageItem()])
-    list.mockResolvedValue([
-      {
-        id: 'o1',
-        filename: 'a.txt',
-        size_bytes: 10,
-        class: 'private',
-        created_at: '2026-10-01T00:00:00Z',
-      },
-    ])
-    del.mockResolvedValue({})
-    const { w, client } = await mountPage()
-    const spy = vi.spyOn(client, 'invalidateQueries')
-    await w.find('button[title="Hapus"]').trigger('click')
-    await flushPromises()
-    expect(spy).toHaveBeenCalledWith({ queryKey: ['entitlements'] })
+    expect(w.text()).toContain('kuota penuh')
   })
 
   it('shows the full-quota banner in bytes with an upgrade link', async () => {
-    getUsage.mockResolvedValue({ used_bytes: 500 * MB, limit_bytes: null })
-    summary.mockResolvedValue([storageItem({ at_limit: true, used: null })])
+    summary.mockResolvedValue(storageSummary(500 * MB))
+    entitlementsSummary.mockResolvedValue([storageItem({ at_limit: true, used: null })])
     const { w } = await mountPage()
     const banner = w.get('[role="status"]')
     expect(banner.text()).toContain('500.0 MB dari 500.0 MB')
@@ -125,18 +155,208 @@ describe('StorageManagementPage usage indicator', () => {
   })
 
   it('shows no banner when there is room', async () => {
-    getUsage.mockResolvedValue({ used_bytes: 120 * MB, limit_bytes: null })
-    summary.mockResolvedValue([storageItem()])
+    summary.mockResolvedValue(storageSummary(120 * MB))
     const { w } = await mountPage()
     expect(w.find('[role="status"]').exists()).toBe(false)
   })
 
-  it('turns the bar red only when full, not at 90%', async () => {
-    getUsage.mockResolvedValue({ used_bytes: 460 * MB, limit_bytes: null })
-    summary.mockResolvedValue([storageItem()])
+  it('turns the gauge red only when full, not at 92%', async () => {
+    summary.mockResolvedValue(storageSummary(460 * MB))
     const { w } = await mountPage()
-    const fill = w.get('[role="progressbar"] > div')
-    expect(fill.classes()).toContain('bg-brand-500')
-    expect(fill.classes()).not.toContain('bg-red-500')
+    const fill = w.get('[data-testid="gauge-fill"]')
+    expect(fill.classes()).toContain('stroke-sky-600')
+    expect(fill.classes()).not.toContain('stroke-red-600')
+  })
+
+  it('invalidates entitlements after a successful upload', async () => {
+    upload.mockResolvedValue({})
+    const { w, client } = await mountPage()
+    const spy = vi.spyOn(client, 'invalidateQueries')
+    await buttonByText(w.element, 'Upload file')!.click()
+    await flushPromises()
+    const input = document.body.querySelector('input[type="file"]') as HTMLInputElement
+    Object.defineProperty(input, 'files', {
+      value: [new File([new Uint8Array(10)], 'a.pdf')],
+      configurable: true,
+    })
+    input.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['entitlements'] })
+  })
+
+  it('invalidates entitlements after a successful delete', async () => {
+    listPage.mockResolvedValue(page([file()]))
+    del.mockResolvedValue(null)
+    const { w, client } = await mountPage()
+    const spy = vi.spyOn(client, 'invalidateQueries')
+    await rowButtons(w)[0]!.trigger('click')
+    await buttonByText(w.element, 'Hapus file')!.click()
+    await flushPromises()
+    await buttonByText(document.body.querySelector('[role="dialog"]')!, 'Hapus file')!.click()
+    await flushPromises()
+    expect(del).toHaveBeenCalledWith('f1')
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['entitlements'] })
+  })
+})
+
+describe('StorageManagementPage detail flow', () => {
+  afterEach(() => {
+    mounted.splice(0).forEach((w) => w.unmount())
+  })
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    listPage.mockReset().mockResolvedValue(page([file(), file({ id: 'f2', filename: 'b.png' })]))
+    summary.mockReset().mockResolvedValue(storageSummary(1 * MB))
+    entitlementsSummary.mockReset().mockResolvedValue([storageItem()])
+    download.mockReset().mockResolvedValue({ download_url: 'https://x.test/f' })
+    del.mockReset().mockResolvedValue(null)
+    changeAccess.mockReset()
+    toastSuccess.mockReset()
+    toastError.mockReset()
+  })
+
+  it('swaps panes when a row is clicked and Esc returns to the summary', async () => {
+    const { w } = await mountPage()
+    expect(isInert(detailPane(w))).toBe(true)
+    expect(isInert(summaryPane(w))).toBe(false)
+
+    await rowButtons(w)[0]!.trigger('click')
+    expect(isInert(detailPane(w))).toBe(false)
+    expect(detailPane(w).attributes('aria-hidden')).toBe('false')
+    expect(isInert(summaryPane(w))).toBe(true)
+    expect(detailPane(w).text()).toContain('laporan.pdf')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(isInert(detailPane(w))).toBe(true)
+    expect(isInert(summaryPane(w))).toBe(false)
+  })
+
+  it('closes on the same row click and restores focus to the row', async () => {
+    const { w } = await mountPage()
+    const row = rowButtons(w)[0]!
+    ;(row.element as HTMLElement).focus()
+    await row.trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(w.get('[data-testid="detail-close"]').element)
+    await row.trigger('click')
+    await flushPromises()
+    expect(isInert(detailPane(w))).toBe(true)
+    expect(document.activeElement).toBe(row.element)
+  })
+
+  it('closes the panel after the open file is deleted', async () => {
+    const { w } = await mountPage()
+    await rowButtons(w)[0]!.trigger('click')
+    listPage.mockResolvedValue(page([file({ id: 'f2', filename: 'b.png' })]))
+    await buttonByText(w.element, 'Hapus file')!.click()
+    await flushPromises()
+    await buttonByText(document.body.querySelector('[role="dialog"]')!, 'Hapus file')!.click()
+    await flushPromises()
+    expect(isInert(detailPane(w))).toBe(true)
+    expect(toastSuccess).toHaveBeenCalled()
+  })
+
+  it('warns that non-manual files also disappear from their origin', async () => {
+    listPage.mockResolvedValue(page([file({ id: 'f3', filename: 'inv.pdf', origin: 'invoice' })]))
+    const { w } = await mountPage()
+    await rowButtons(w)[0]!.trigger('click')
+    await buttonByText(w.element, 'Hapus file')!.click()
+    await flushPromises()
+    const dialog = document.body.querySelector('[role="dialog"]')!
+    expect(dialog.textContent).toContain('juga akan hilang dari Invoice')
+  })
+
+  it('does not show the generic warning for manual uploads', async () => {
+    const { w } = await mountPage()
+    await rowButtons(w)[0]!.trigger('click')
+    await buttonByText(w.element, 'Hapus file')!.click()
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"]')!.textContent).not.toContain(
+      'juga akan hilang',
+    )
+  })
+
+  it('hides the Upload button without storage.object.manage', async () => {
+    const { w } = await mountPage(['storage.object.read'])
+    expect(buttonByText(w.element, 'Upload file')).toBeUndefined()
+  })
+
+  it('maps a concurrent change error to a specific toast', async () => {
+    changeAccess.mockRejectedValue({
+      response: { status: 409, data: { code: 'ASSET_CONCURRENT_CHANGE', message: 'raw' } },
+    })
+    const { w } = await mountPage()
+    await rowButtons(w)[0]!.trigger('click')
+    await buttonByText(w.element, 'Ubah akses ke publik')!.click()
+    await flushPromises()
+    expect(toastError).toHaveBeenCalledWith(expect.stringContaining('diubah di tempat lain'))
+  })
+
+  it('toasts the new access after a successful change', async () => {
+    changeAccess.mockResolvedValue(file({ class: 'public' }))
+    const { w } = await mountPage()
+    await rowButtons(w)[0]!.trigger('click')
+    await buttonByText(w.element, 'Ubah akses ke publik')!.click()
+    await flushPromises()
+    expect(changeAccess).toHaveBeenCalledWith('f1', 'public')
+    expect(toastSuccess).toHaveBeenCalledWith('Akses diubah ke publik')
+  })
+
+  it('lists the three newest loaded files in the Terbaru row and opens detail', async () => {
+    listPage.mockResolvedValue(
+      page([
+        file({ id: 'a', filename: 'a.pdf', created_at: '2026-12-01T00:00:00Z' }),
+        file({ id: 'b', filename: 'b.pdf', created_at: '2026-12-04T00:00:00Z' }),
+        file({ id: 'c', filename: 'c.pdf', created_at: '2026-12-03T00:00:00Z' }),
+        file({ id: 'd', filename: 'd.pdf', created_at: '2026-12-02T00:00:00Z' }),
+      ]),
+    )
+    const { w } = await mountPage()
+    const items = w.findAll('[data-testid="recent-item"]')
+    expect(items.map((i) => i.text())).toEqual([
+      expect.stringContaining('b.pdf'),
+      expect.stringContaining('c.pdf'),
+      expect.stringContaining('d.pdf'),
+    ])
+    await items[0]!.trigger('click')
+    expect(detailPane(w).text()).toContain('b.pdf')
+  })
+
+  it('hides the Terbaru row when there are no files', async () => {
+    listPage.mockResolvedValue(page([]))
+    const { w } = await mountPage()
+    expect(w.find('[data-testid="recent-row"]').exists()).toBe(false)
+  })
+
+  it('opens the upload dialog with dropped files', async () => {
+    const { w } = await mountPage()
+    const dropped = new File([new Uint8Array(10)], 'drop.pdf')
+    await w.get('[data-testid="page-root"]').trigger('drop', {
+      dataTransfer: { files: [dropped], types: ['Files'] },
+    })
+    await flushPromises()
+    expect(document.body.textContent).toContain('drop.pdf')
+  })
+
+  it('opens detail in a modal below lg without rendering the pane', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    try {
+      const { w } = await mountPage()
+      expect(w.find('[data-testid="pane-detail"]').exists()).toBe(false)
+      await rowButtons(w)[0]!.trigger('click')
+      await flushPromises()
+      const dialog = document.body.querySelector('[role="dialog"]')!
+      expect(dialog.textContent).toContain('laporan.pdf')
+      expect(document.body.querySelectorAll('[data-testid="detail-close"]')).toHaveLength(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
