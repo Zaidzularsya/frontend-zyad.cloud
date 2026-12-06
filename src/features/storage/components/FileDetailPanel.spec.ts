@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+
+const download = vi.hoisted(() => vi.fn())
+vi.mock('@/features/storage/api/storage.api', () => ({ storageApi: { download } }))
+
+import type { StorageObject } from '../api/storage.api'
+import FileDetailPanel from './FileDetailPanel.vue'
+
+const file = (over: Partial<StorageObject> = {}): StorageObject => ({
+  id: 'f1',
+  organization_id: 'o1',
+  storage_key: 'k',
+  filename: 'laporan.pdf',
+  mime_type: 'application/pdf',
+  size_bytes: 2048,
+  class: 'private',
+  created_by: 'u1',
+  created_at: '2026-12-01T03:00:00Z',
+  updated_at: '2026-12-01T03:00:00Z',
+  owner_name: 'Budi',
+  category: 'document',
+  origin: 'manual',
+  ...over,
+})
+
+async function mountPanel(f = file(), props: Record<string, unknown> = {}) {
+  const w = mount(FileDetailPanel, { props: { file: f, canManage: true, busy: false, ...props } })
+  await flushPromises()
+  return w
+}
+const hasButton = (w: ReturnType<typeof mount>, text: string) =>
+  w.findAll('button').some((b) => b.text().includes(text))
+
+describe('FileDetailPanel', () => {
+  beforeEach(() => {
+    download.mockReset().mockResolvedValue({ download_url: 'https://x/y' })
+  })
+
+  it('shows Ubah akses only for manual files when canManage', async () => {
+    expect(hasButton(await mountPanel(), 'Ubah akses')).toBe(true)
+    expect(hasButton(await mountPanel(file(), { canManage: false }), 'Ubah akses')).toBe(false)
+  })
+
+  it('has no Ubah akses for invoice files and labels the origin', async () => {
+    const w = await mountPanel(file({ origin: 'invoice' }))
+    expect(hasButton(w, 'Ubah akses')).toBe(false)
+    expect(w.text()).toContain('Invoice')
+  })
+
+  it('hides Hapus when not canManage', async () => {
+    expect(hasButton(await mountPanel(), 'Hapus')).toBe(true)
+    expect(hasButton(await mountPanel(file(), { canManage: false }), 'Hapus')).toBe(false)
+  })
+
+  it('shows Salin link only for public files with a public_url', async () => {
+    expect(hasButton(await mountPanel(), 'Salin link')).toBe(false)
+    expect(hasButton(await mountPanel(file({ class: 'public' })), 'Salin link')).toBe(false)
+    const w = await mountPanel(file({ class: 'public', public_url: 'https://p/x' }))
+    expect(hasButton(w, 'Salin link')).toBe(true)
+    await w
+      .findAll('button')
+      .find((b) => b.text().includes('Salin link'))!
+      .trigger('click')
+    expect(w.emitted('copy-link')).toHaveLength(1)
+  })
+
+  it('keeps Unduh working when the preview fails', async () => {
+    download.mockRejectedValue(new Error('x'))
+    const w = await mountPanel(file({ filename: 'foto.png', category: 'image' }))
+    expect(w.text()).toContain('Pratinjau tidak tersedia')
+    await w
+      .findAll('button')
+      .find((b) => b.text().includes('Unduh'))!
+      .trigger('click')
+    expect(w.emitted('download')).toHaveLength(1)
+  })
+
+  it('renders an img preview for images and fetches inline', async () => {
+    const w = await mountPanel(file({ filename: 'foto.png', category: 'image' }))
+    expect(download).toHaveBeenCalledWith('f1', 'inline')
+    expect(w.find('img').attributes('src')).toBe('https://x/y')
+  })
+
+  it('ignores a stale preview response after the file changes', async () => {
+    let resolveFirst!: (v: unknown) => void
+    download
+      .mockReturnValueOnce(new Promise((r) => (resolveFirst = r)))
+      .mockResolvedValueOnce({ download_url: 'https://new' })
+    const w = mount(FileDetailPanel, {
+      props: { file: file({ filename: 'a.png', category: 'image' }), canManage: true, busy: false },
+    })
+    await w.setProps({ file: file({ id: 'f2', filename: 'b.png', category: 'image' }) })
+    await flushPromises()
+    resolveFirst({ download_url: 'https://old' })
+    await flushPromises()
+    expect(w.find('img').attributes('src')).toBe('https://new')
+  })
+
+  it('emits close and change-access', async () => {
+    const w = await mountPanel()
+    await w.find('[data-testid="detail-close"]').trigger('click')
+    expect(w.emitted('close')).toHaveLength(1)
+    await w
+      .findAll('button')
+      .find((b) => b.text().includes('Ubah akses'))!
+      .trigger('click')
+    expect(w.emitted('change-access')![0]).toEqual(['public'])
+  })
+})
