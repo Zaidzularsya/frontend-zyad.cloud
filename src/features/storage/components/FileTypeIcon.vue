@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { FileIconKey } from '../utils/fileTypes'
+import { ICON_COLORS, type FileIconKey } from '../utils/fileTypes'
 
 const props = withDefaults(
   defineProps<{ iconKey: FileIconKey; size?: number; showLabel?: boolean }>(),
@@ -10,23 +10,10 @@ const props = withDefaults(
   },
 )
 
-// Warna per tipe membawa makna (kategori). Pasangan terang/gelap diatur lewat CSS variable;
-// string kelas ditulis utuh supaya terdeteksi Tailwind.
-const PALETTE: Record<FileIconKey, string> = {
-  pdf: '[--ft-color:#b91c1c] [--ft-tint:#fee2e2] dark:[--ft-color:#fca5a5] dark:[--ft-tint:#450a0a]',
-  doc: '[--ft-color:#0369a1] [--ft-tint:#e0f2fe] dark:[--ft-color:#7dd3fc] dark:[--ft-tint:#082f49]',
-  xls: '[--ft-color:#047857] [--ft-tint:#d1fae5] dark:[--ft-color:#6ee7b7] dark:[--ft-tint:#022c22]',
-  ppt: '[--ft-color:#c2410c] [--ft-tint:#ffedd5] dark:[--ft-color:#fdba74] dark:[--ft-tint:#431407]',
-  image:
-    '[--ft-color:#0f766e] [--ft-tint:#ccfbf1] dark:[--ft-color:#5eead4] dark:[--ft-tint:#042f2e]',
-  video:
-    '[--ft-color:#4d7c0f] [--ft-tint:#ecfccb] dark:[--ft-color:#bef264] dark:[--ft-tint:#1a2e05]',
-  audio:
-    '[--ft-color:#b45309] [--ft-tint:#fef3c7] dark:[--ft-color:#fcd34d] dark:[--ft-tint:#451a03]',
-  zip: '[--ft-color:#475467] [--ft-tint:#eaecf0] dark:[--ft-color:#cbd5e1] dark:[--ft-tint:#1e293b]',
-  generic:
-    '[--ft-color:#475467] [--ft-tint:#f2f4f7] dark:[--ft-color:#cbd5e1] dark:[--ft-tint:#1e293b]',
-}
+// Warna per tipe membawa makna (kategori) dan diambil dari ICON_COLORS (satu sumber dengan bar
+// komposisi). Pasangan terang/gelap lewat CSS variable; kelas ditulis utuh agar terdeteksi Tailwind.
+const PALETTE_CLASS =
+  '[--ft-color:var(--ft-c-l)] [--ft-tint:var(--ft-t-l)] dark:[--ft-color:var(--ft-c-d)] dark:[--ft-tint:var(--ft-t-d)]'
 
 const LABELS: Record<FileIconKey, string> = {
   pdf: 'PDF',
@@ -40,12 +27,24 @@ const LABELS: Record<FileIconKey, string> = {
   generic: 'FILE',
 }
 
-const paletteClass = computed(() => PALETTE[props.iconKey])
+const paletteStyle = computed(() => {
+  const { color, tint } = ICON_COLORS[props.iconKey]
+  return {
+    '--ft-c-l': color.light,
+    '--ft-c-d': color.dark,
+    '--ft-t-l': tint.light,
+    '--ft-t-d': tint.dark,
+  }
+})
 const label = computed(() => LABELS[props.iconKey])
 </script>
 
 <template>
-  <span class="inline-flex shrink-0 flex-col items-center gap-1" :class="paletteClass">
+  <span
+    class="inline-flex shrink-0 flex-col items-center gap-1"
+    :class="PALETTE_CLASS"
+    :style="paletteStyle"
+  >
     <svg
       :width="size"
       :height="size"

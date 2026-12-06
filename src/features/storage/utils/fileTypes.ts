@@ -72,15 +72,61 @@ export function validateUpload(file: File): string | null {
   return null
 }
 
-export const CATEGORY_META: Record<FileCategory, { label: string; color: string }> = {
-  document: { label: 'Dokumen', color: '#0369a1' },
-  image: { label: 'Gambar', color: '#0d9488' },
-  video: { label: 'Video', color: '#4d7c0f' },
-  audio: { label: 'Audio', color: '#d97706' },
-  archive: { label: 'Arsip', color: '#667085' },
+export interface ColorPair {
+  light: string
+  dark: string
 }
 
-export const LANDING_MEDIA_COLOR = '#7dd3fc'
+// Satu-satunya sumber warna tipe file: ikon, segmen bar komposisi, dan legenda memakainya.
+// Pasangan gelap dipilih >= 3:1 terhadap gray-800 (#1f2937).
+export const ICON_COLORS: Record<FileIconKey, { color: ColorPair; tint: ColorPair }> = {
+  pdf: {
+    color: { light: '#b91c1c', dark: '#fca5a5' },
+    tint: { light: '#fee2e2', dark: '#450a0a' },
+  },
+  doc: {
+    color: { light: '#0369a1', dark: '#7dd3fc' },
+    tint: { light: '#e0f2fe', dark: '#082f49' },
+  },
+  xls: {
+    color: { light: '#15803d', dark: '#86efac' },
+    tint: { light: '#dcfce7', dark: '#052e16' },
+  },
+  ppt: {
+    color: { light: '#c2410c', dark: '#fdba74' },
+    tint: { light: '#ffedd5', dark: '#431407' },
+  },
+  image: {
+    color: { light: '#0f766e', dark: '#5eead4' },
+    tint: { light: '#ccfbf1', dark: '#042f2e' },
+  },
+  video: {
+    color: { light: '#4d7c0f', dark: '#bef264' },
+    tint: { light: '#ecfccb', dark: '#1a2e05' },
+  },
+  audio: {
+    color: { light: '#b45309', dark: '#fcd34d' },
+    tint: { light: '#fef3c7', dark: '#451a03' },
+  },
+  zip: {
+    color: { light: '#475467', dark: '#cbd5e1' },
+    tint: { light: '#eaecf0', dark: '#1e293b' },
+  },
+  generic: {
+    color: { light: '#475467', dark: '#cbd5e1' },
+    tint: { light: '#f2f4f7', dark: '#1e293b' },
+  },
+}
+
+export const CATEGORY_META: Record<FileCategory, { label: string; color: ColorPair }> = {
+  document: { label: 'Dokumen', color: ICON_COLORS.doc.color },
+  image: { label: 'Gambar', color: ICON_COLORS.image.color },
+  video: { label: 'Video', color: ICON_COLORS.video.color },
+  audio: { label: 'Audio', color: ICON_COLORS.audio.color },
+  archive: { label: 'Arsip', color: ICON_COLORS.zip.color },
+}
+
+export const LANDING_MEDIA_COLOR: ColorPair = { light: '#1d4ed8', dark: '#93c5fd' }
 
 export const ORIGIN_LABEL: Record<FileOrigin, string> = {
   manual: 'Unggahan manual',
