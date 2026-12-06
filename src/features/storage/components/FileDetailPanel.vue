@@ -12,6 +12,8 @@ const props = defineProps<{
   canManage: boolean
   busy: boolean
   hideClose?: boolean
+  /** Berubah tiap panel dibuka; memuat ulang URL pratinjau (presigned) walau file sama. */
+  openKey?: number
 }>()
 const emit = defineEmits<{
   close: []
@@ -35,8 +37,8 @@ const previewState = ref<'loading' | 'ready' | 'failed' | 'none'>('none')
 // Respons lama dibuang bila file sudah berganti saat permintaan masih berjalan.
 let requestToken = 0
 watch(
-  () => props.file.id,
-  async (id) => {
+  () => [props.file.id, props.openKey] as const,
+  async ([id]) => {
     const token = ++requestToken
     previewUrl.value = null
     if (previewKind.value === 'icon') {
@@ -88,8 +90,9 @@ const btnSecondary = `${btn} border border-gray-300 text-gray-800 hover:bg-gray-
       <div
         data-testid="detail-body"
         tabindex="0"
+        role="region"
         aria-label="Detail file"
-        class="scroll-hidden flex h-full flex-col gap-4 overflow-y-auto p-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600"
+        class="scroll-hidden flex h-full flex-col gap-4 overflow-y-auto p-5 pb-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600"
       >
         <div class="flex items-start justify-between gap-3">
           <h2
@@ -118,7 +121,8 @@ const btnSecondary = `${btn} border border-gray-300 text-gray-800 hover:bg-gray-
         </div>
 
         <div
-          class="flex min-h-32 items-center justify-center overflow-hidden rounded-xl bg-gray-50 p-3 dark:bg-gray-800/60"
+          class="flex items-center justify-center overflow-hidden rounded-xl bg-gray-50 p-3 dark:bg-gray-800/60"
+          :class="previewKind === 'pdf' && previewState === 'ready' ? 'min-h-16' : 'min-h-32'"
           data-testid="preview"
         >
           <span

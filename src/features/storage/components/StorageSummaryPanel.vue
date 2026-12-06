@@ -37,11 +37,15 @@ const percent = computed(() => {
   return Math.min(100, Math.max(0, (used.value / limit.value) * 100))
 })
 
-const gaugeLabel = computed(() =>
-  limit.value === null
-    ? `${formatBytes(used.value)} terpakai, tanpa batas`
-    : `${formatBytes(used.value)} dari ${formatBytes(limit.value)} terpakai`,
-)
+const gaugeLabel = computed(() => {
+  if (limit.value === null) {
+    return props.isFull
+      ? `Kuota penuh, ${formatBytes(used.value)} terpakai`
+      : `${formatBytes(used.value)} terpakai, tanpa batas`
+  }
+  const text = `${formatBytes(used.value)} dari ${formatBytes(limit.value)} terpakai`
+  return props.isFull ? `Kuota penuh, ${text}` : text
+})
 
 const rows = computed(() => {
   if (!props.summary) return []
@@ -72,12 +76,16 @@ const rows = computed(() => {
       class="flex min-h-0 flex-1 flex-col gap-4"
       aria-busy="true"
     >
-      <div class="mx-auto h-24 w-48 animate-pulse rounded-t-full bg-gray-100 dark:bg-gray-800" />
-      <div class="h-2.5 animate-pulse rounded-full bg-gray-100 dark:bg-gray-800" />
+      <div
+        class="mx-auto h-24 w-48 animate-pulse motion-reduce:animate-none rounded-t-full bg-gray-100 dark:bg-gray-800"
+      />
+      <div
+        class="h-2.5 animate-pulse motion-reduce:animate-none rounded-full bg-gray-100 dark:bg-gray-800"
+      />
       <div
         v-for="n in 5"
         :key="n"
-        class="h-9 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800"
+        class="h-9 animate-pulse motion-reduce:animate-none rounded-lg bg-gray-100 dark:bg-gray-800"
       />
     </div>
 
@@ -139,7 +147,7 @@ const rows = computed(() => {
 
       <div class="relative min-h-0 flex-1">
         <ul
-          class="storage-scroll h-full divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800"
+          class="storage-scroll h-full divide-y divide-gray-100 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600 dark:divide-gray-800"
           tabindex="0"
           aria-label="Rekap per kategori"
         >
@@ -170,7 +178,7 @@ const rows = computed(() => {
           data-testid="upgrade"
           class="shrink-0 rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
         >
-          Upgrade paket
+          Upgrade plan
         </RouterLink>
       </div>
     </template>

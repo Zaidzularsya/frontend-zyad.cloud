@@ -17,6 +17,7 @@ import {
   useChangeAccessMutation,
   useDeleteFileMutation,
   useInvalidateStorage,
+  useRecentFilesQuery,
   useStorageSummaryQuery,
 } from '../api/storage.queries'
 import FileDetailPanel from '../components/FileDetailPanel.vue'
@@ -62,10 +63,17 @@ const selectedId = ref<string | null>(null)
 // Snapshot menjaga panel tetap terbuka; hanya hapus dari halaman ini yang menutupnya.
 const snapshot = ref<StorageObject | null>(null)
 const shownFile = ref<StorageObject | null>(null) // tetap terisi selama animasi tutup
+const openCount = ref(0) // naik tiap detail dibuka agar pratinjau memuat URL baru
 
 const selectedFile = computed<StorageObject | null>(() => {
   if (!selectedId.value) return null
-  return loadedFiles.value.find((f) => f.id === selectedId.value) ?? snapshot.value
+  const loaded = loadedFiles.value.find((f) => f.id === selectedId.value)
+  const snap = snapshot.value
+  if (!loaded) return snap
+  // Snapshot (hasil PATCH) bisa lebih baru dari daftar yang belum selesai di-refetch.
+  if (snap && snap.id === loaded.id && Date.parse(snap.updated_at) > Date.parse(loaded.updated_at))
+    return snap
+  return loaded
 })
 watch(selectedFile, (f) => {
   if (f) shownFile.value = f
@@ -77,11 +85,9 @@ function onFilesLoaded(files: StorageObject[]) {
   if (match) snapshot.value = match
 }
 
-const recentFiles = computed(() =>
-  [...loadedFiles.value]
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-    .slice(0, 3),
-)
+// "Terbaru" = 3 file terbaru workspace, query sendiri (bukan turunan daftar yang bisa terfilter).
+const recentQuery = useRecentFilesQuery()
+const recentFiles = computed(() => recentQuery.data.value ?? [])
 
 // --- fokus ---
 let opener: HTMLElement | null = null
@@ -112,6 +118,7 @@ async function openDetail(file: StorageObject) {
   snapshot.value = file
   shownFile.value = file
   selectedId.value = file.id
+  openCount.value++
   await nextTick()
   // Safari tidak memfokuskan tombol saat diklik; baris terpilih ditemukan lewat aria-current.
   if (!opener)
@@ -167,9 +174,8 @@ const busy = computed(
 const ERROR_MESSAGES: Record<string, string> = {
   STORAGE_QUOTA_EXCEEDED: 'Kuota storage penuh. Upgrade plan untuk menambah ruang.',
   ASSET_ACCESS_CHANGE_NOT_ALLOWED: 'Akses hanya bisa diubah untuk file unggahan manual.',
-  ASSET_CONCURRENT_CHANGE:
-    'File ini baru saja diubah di tempat lain. Muat ulang daftar lalu coba lagi.',
-  STORAGE_CLEANUP_FAILED: 'Penyimpanan gagal membersihkan berkas. Coba lagi beberapa saat.',
+  ASSET_CONCURRENT_CHANGE: 'File baru saja diubah di tempat lain. Daftar sudah diperbarui.',
+  STORAGE_CLEANUP_FAILED: 'Akses file tidak diubah karena penyimpanan gagal diperbarui. Coba lagi.',
 }
 
 const invalidateStorage = useInvalidateStorage()
@@ -229,7 +235,11 @@ async function onChangeAccess(cls: StorageObjectClass) {
     toast.success(`Akses diubah ke ${cls === 'public' ? 'publik' : 'privat'}`)
   } catch (error) {
     if (isNotFound(error)) await handleStale()
-    else toast.error(apiMessage(error, 'Gagal mengubah akses file.'))
+    else {
+      // Konflik: data lokal basi; segarkan daftar sebelum pengguna mencoba lagi.
+      if (errorCode(error) === 'ASSET_CONCURRENT_CHANGE') void invalidateStorage()
+      toast.error(apiMessage(error, 'Gagal mengubah akses file.'))
+    }
   }
 }
 
@@ -274,15 +284,15 @@ function openUpload() {
 }
 
 function onDragEnter(e: DragEvent) {
-  if (uploadOpen.value || !hasFiles(e)) return
+  if (!hasFiles(e)) return
   e.preventDefault()
-  if (!canManage.value) return
+  if (uploadOpen.value || !canManage.value) return
   dragDepth++
   dragging.value = true
 }
 function onDragOver(e: DragEvent) {
-  if (uploadOpen.value || !hasFiles(e)) return
-  e.preventDefault() // tanpa ini browser membuka file yang dijatuhkan
+  if (!hasFiles(e)) return
+  e.preventDefault() // tanpa ini browser membuka file yang dijatuhkan, juga saat dialog terbuka
 }
 function onDragLeave() {
   if (dragDepth === 0) return
@@ -290,7 +300,13 @@ function onDragLeave() {
   if (dragDepth === 0) dragging.value = false
 }
 function onDrop(e: DragEvent) {
-  if (uploadOpen.value || e.defaultPrevented || !hasFiles(e)) return
+  if (!hasFiles(e)) return
+  // Drop di dropzone sudah ditangani dialog (defaultPrevented); di luar dropzone cukup dicegah
+  // agar browser tidak berpindah ke file. Antrean/dialog kedua tidak dibuat saat dialog terbuka.
+  if (uploadOpen.value || e.defaultPrevented) {
+    e.preventDefault()
+    return
+  }
   e.preventDefault()
   dragDepth = 0
   dragging.value = false
@@ -419,6 +435,7 @@ const detailModalOpen = computed(() => !isDesktop.value && !!selectedFile.value)
             :file="shownFile"
             :can-manage="canManage"
             :busy="busy"
+            :open-key="openCount"
             @close="closeDetail()"
             @download="onDownload"
             @delete="confirmOpen = true"

@@ -46,6 +46,34 @@ describe('StorageSummaryPanel', () => {
     expect(label).toContain('tanpa batas')
   })
 
+  it('prefixes the gauge label with Kuota penuh when full and never says tanpa batas', () => {
+    expect(mountPanel({ isFull: true }).get('[data-testid="gauge"]').attributes('aria-label')).toBe(
+      'Kuota penuh, 104.0 MB dari 500.0 MB terpakai',
+    )
+    const noLimit = mountPanel({
+      isFull: true,
+      limitBytes: undefined,
+      summary: { ...summary, limit_bytes: null },
+    })
+      .get('[data-testid="gauge"]')
+      .attributes('aria-label')
+    expect(noLimit).toBe('Kuota penuh, 104.0 MB terpakai')
+    expect(noLimit).not.toContain('tanpa batas')
+  })
+
+  it('respects reduced motion on the skeleton and focuses the scroll list visibly', () => {
+    const skeleton = mountPanel({ loading: true }).get('[data-testid="summary-skeleton"]')
+    for (const el of skeleton.findAll('.animate-pulse')) {
+      expect(el.classes()).toContain('motion-reduce:animate-none')
+    }
+    const list = mountPanel().get('ul[tabindex="0"]')
+    expect(list.classes().join(' ')).toContain('focus-visible:outline-2')
+  })
+
+  it('uses "Upgrade plan" for the upgrade link', () => {
+    expect(mountPanel().get('[data-testid="upgrade"]').text()).toBe('Upgrade plan')
+  })
+
   it('turns the gauge fill red only when full', () => {
     expect(mountPanel().find('[data-testid="gauge-fill"]').classes().join(' ')).not.toContain('red')
     expect(

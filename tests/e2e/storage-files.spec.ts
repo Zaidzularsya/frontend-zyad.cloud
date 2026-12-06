@@ -142,8 +142,15 @@ async function stubApi(page: Page, extra: StubFile[] = []): Promise<Recorder> {
     const params = new URL(req.url()).searchParams
     rec.listQueries.push(params)
     const q = (params.get('q') ?? '').toLowerCase()
-    const data = files.filter((f) => f.filename.toLowerCase().includes(q))
-    return json(route, data, { page: 1, per_page: 30, total: data.length, total_pages: 1 })
+    const perPage = Number(params.get('per_page') ?? 30)
+    const matched = files.filter((f) => f.filename.toLowerCase().includes(q))
+    const data = matched.slice(0, perPage)
+    return json(route, data, {
+      page: 1,
+      per_page: perPage,
+      total: matched.length,
+      total_pages: Math.max(1, Math.ceil(matched.length / perPage)),
+    })
   })
   return rec
 }
@@ -196,7 +203,7 @@ test('uploading a.pdf and b.mp3 succeeds and refetches the list', async ({ page 
   const listCalls = rec.listQueries.length
 
   await page.getByRole('button', { name: 'Upload file' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Unggah file' })
+  const dialog = page.getByRole('dialog', { name: 'Upload file' })
   await dialog.locator('input[type="file"]').setInputFiles([
     { name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 a') },
     { name: 'b.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('ID3 b') },
@@ -219,7 +226,7 @@ test('a.svg is rejected with a message and nothing is uploaded', async ({ page }
   await page.goto('/app/storage')
 
   await page.getByRole('button', { name: 'Upload file' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Unggah file' })
+  const dialog = page.getByRole('dialog', { name: 'Upload file' })
   await dialog
     .locator('input[type="file"]')
     .setInputFiles([{ name: 'a.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') }])

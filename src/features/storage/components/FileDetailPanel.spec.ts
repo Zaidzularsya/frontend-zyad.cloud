@@ -140,4 +140,28 @@ describe('FileDetailPanel', () => {
     expect(actions.text()).toContain('Hapus file')
     expect(w.get('h2').attributes('title')).toBe(name)
   })
+
+  it('refetches the preview URL when the same file is opened again', async () => {
+    download
+      .mockResolvedValueOnce({ download_url: 'https://x/first' })
+      .mockResolvedValueOnce({ download_url: 'https://x/second' })
+    const w = await mountPanel(file({ filename: 'foto.png', category: 'image' }), { openKey: 1 })
+    expect(w.find('img').attributes('src')).toBe('https://x/first')
+    await w.setProps({ openKey: 2 })
+    await flushPromises()
+    expect(download).toHaveBeenCalledTimes(2)
+    expect(w.find('img').attributes('src')).toBe('https://x/second')
+  })
+
+  it('labels the scroll body as a region and leaves room below the last row', async () => {
+    const w = await mountPanel()
+    const body = w.get('[data-testid="detail-body"]')
+    expect(body.attributes('role')).toBe('region')
+    expect(body.classes()).toContain('pb-10')
+  })
+
+  it('keeps the PDF link-only preview compact', async () => {
+    const w = await mountPanel()
+    expect(w.get('[data-testid="preview"]').classes()).toContain('min-h-16')
+  })
 })
