@@ -28,6 +28,7 @@ export function useUploadQueue(opts: {
 }) {
   const items = ref<UploadItem[]>([])
   const quotaBlocked = ref(false)
+  let quotaItem: UploadItem | null = null // file yang memicu 409 kuota; diulang saat retry()
   let nextId = 1
   let draining = false
   let dirty = false // ada done/failed baru sejak onFinished terakhir
@@ -51,6 +52,7 @@ export function useUploadQueue(opts: {
           if (isStorageQuotaError(error)) {
             next.error = 'Kuota storage penuh.'
             quotaBlocked.value = true
+            quotaItem = next
           } else {
             next.error = apiMessage(error)
           }
@@ -85,9 +87,14 @@ export function useUploadQueue(opts: {
     void drain()
   }
 
-  // Coba lagi setelah kuota diperbarui: lepas blokir dan lanjutkan file yang masih menunggu.
+  // Coba lagi setelah kuota diperbarui: lepas blokir, antre ulang file pemicu 409, lanjutkan antrean.
   function retry() {
     quotaBlocked.value = false
+    if (quotaItem && items.value.includes(quotaItem)) {
+      quotaItem.status = 'queued'
+      delete quotaItem.error
+    }
+    quotaItem = null
     void drain()
   }
 
