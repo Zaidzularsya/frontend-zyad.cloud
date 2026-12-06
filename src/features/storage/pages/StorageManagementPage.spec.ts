@@ -410,7 +410,9 @@ describe('StorageManagementPage detail flow', () => {
       await flushPromises()
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       await flushPromises()
-      expect(document.body.textContent).toContain('laporan.pdf')
+      expect(
+        document.body.querySelector('[role="dialog"][aria-label="Detail file"]'),
+      ).not.toBeNull()
     } finally {
       vi.unstubAllGlobals()
     }

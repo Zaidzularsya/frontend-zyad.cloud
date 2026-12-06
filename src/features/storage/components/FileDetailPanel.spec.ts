@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const download = vi.hoisted(() => vi.fn())
@@ -35,6 +35,9 @@ const hasButton = (w: ReturnType<typeof mount>, text: string) =>
 describe('FileDetailPanel', () => {
   beforeEach(() => {
     download.mockReset().mockResolvedValue({ download_url: 'https://x/y' })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('shows Ubah akses only for manual files when canManage', async () => {
@@ -124,7 +127,6 @@ describe('FileDetailPanel', () => {
     vi.stubGlobal('location', { ...window.location, protocol: 'https:' })
     download.mockResolvedValue({ download_url: 'http://minio.test/a' })
     const w = await mountPanel(file({ filename: 'foto.png', mime_type: 'image/png' }))
-    vi.unstubAllGlobals()
     expect(w.find('img').exists()).toBe(false)
     expect(w.text()).toContain('Pratinjau tidak tersedia')
   })
