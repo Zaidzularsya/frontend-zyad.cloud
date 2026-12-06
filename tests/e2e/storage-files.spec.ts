@@ -164,16 +164,6 @@ test('page loads with the file list and storage summary', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Ringkasan storage' })).toContainText('8.0 KB')
 })
 
-// Known defect found by this spec: openDetail() focuses the X button one tick after selection,
-// while the detail pane is still visibility:hidden (260ms transition), so focus stays on the row.
-// jsdom unit tests cannot see this. Remove .fail once the page focuses after the transition.
-test.fail('opening a row moves focus into the detail pane', async ({ page }) => {
-  await stubApi(page)
-  await page.goto('/app/storage')
-  await rows(page).filter({ hasText: 'laporan.pdf' }).click()
-  await expect(page.getByTestId('detail-close')).toBeFocused({ timeout: 1500 })
-})
-
 test('row opens the detail, Esc closes it and focus returns to the row', async ({ page }) => {
   await stubApi(page)
   await page.goto('/app/storage')
@@ -181,6 +171,7 @@ test('row opens the detail, Esc closes it and focus returns to the row', async (
   const row = rows(page).filter({ hasText: 'laporan.pdf' })
   await row.click()
   await expect(row).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByTestId('detail-close')).toBeFocused()
 
   await page.keyboard.press('Escape')
   await expect(row).not.toHaveAttribute('aria-current', 'true')

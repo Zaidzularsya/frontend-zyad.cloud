@@ -473,11 +473,17 @@ const detailModalOpen = computed(() => !isDesktop.value && !!selectedFile.value)
   transition:
     transform 260ms ease,
     opacity 260ms ease,
-    visibility 260ms;
+    visibility 0s;
 }
+/* Visibility flips immediately on open (so focus() works on the next tick) and only after the
+   fade-out finishes on close. */
 .pane-hidden {
   opacity: 0;
   visibility: hidden;
+  transition:
+    transform 260ms ease,
+    opacity 260ms ease,
+    visibility 0s linear 260ms;
 }
 .pane-out-left {
   transform: translateX(-16px);
