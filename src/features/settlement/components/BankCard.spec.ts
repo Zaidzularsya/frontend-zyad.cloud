@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import BankCard from './BankCard.vue'
 import BankLogo from './BankLogo.vue'
 
@@ -89,5 +89,36 @@ describe('BankLogo', () => {
     const w = mount(BankLogo, { props: { code: 'XYZ', bankName: 'Bank X' } })
     expect(w.find('img').exists()).toBe(false)
     expect(w.text()).toBe('XYZ')
+  })
+})
+
+describe('BankCard reveal and copy', () => {
+  const full = { ...props, accountNumber: '1390024819834' }
+
+  it('hides the actions unless revealable', () => {
+    const w = mount(BankCard, { props: full })
+    expect(w.find('[data-testid="toggle-number"]').exists()).toBe(false)
+    expect(w.find('[data-testid="copy-number"]').exists()).toBe(false)
+  })
+
+  it('toggles between the masked and the grouped full number', async () => {
+    const w = mount(BankCard, { props: { ...full, revealable: true } })
+    const number = () => w.get('[data-testid="account-number"]').text()
+    const toggle = w.get('[data-testid="toggle-number"]')
+    expect(number()).toBe('•••• 9834')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    await toggle.trigger('click')
+    expect(number()).toBe('1390 0248 1983 4')
+    expect(toggle.attributes('aria-label')).toBe('Sembunyikan nomor rekening')
+    await toggle.trigger('click')
+    expect(number()).toBe('•••• 9834')
+  })
+
+  it('copies the full number', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const w = mount(BankCard, { props: { ...full, revealable: true } })
+    await w.get('[data-testid="copy-number"]').trigger('click')
+    expect(writeText).toHaveBeenCalledWith('1390024819834')
   })
 })

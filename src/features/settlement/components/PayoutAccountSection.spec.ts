@@ -120,7 +120,8 @@ describe('PayoutAccountSection', () => {
         }) as never,
       ],
     })
-    expect(w.text()).not.toContain('Lama')
+    // Catatan tetap ada di riwayat; yang tidak boleh muncul adalah banner penolakan.
+    expect(w.find('[role="alert"]').exists()).toBe(false)
     w.unmount()
   })
 
@@ -142,6 +143,28 @@ describe('PayoutAccountSection', () => {
     expect(details.attributes('open')).toBeUndefined()
     expect(details.text()).toContain('Riwayat pengajuan rekening')
     expect(details.text()).toContain('Dibatalkan')
+    w.unmount()
+  })
+
+  it('shows the history count, masks numbers and shows the review note', () => {
+    const w = mountSection({
+      ...none,
+      history: [
+        acct({
+          id: 'h1',
+          status: 'rejected',
+          review_note: 'Nama tidak sesuai',
+          reviewed_at: '2026-11-02T03:00:00Z',
+        }) as never,
+        acct({ id: 'h2', status: 'superseded' }) as never,
+      ],
+    })
+    expect(w.get('[data-testid="history-count"]').text()).toBe('2')
+    const details = w.get('details')
+    expect(details.text()).toContain('•••• 7890')
+    expect(details.text()).not.toContain('1234567890')
+    expect(w.findAll('[data-testid="history-note"]')).toHaveLength(1)
+    expect(w.get('[data-testid="history-note"]').text()).toContain('Nama tidak sesuai')
     w.unmount()
   })
 
@@ -190,7 +213,7 @@ describe('PayoutAccountSection', () => {
       pending: acct({ id: 'p1', status: 'pending' }) as never,
       history: [acct({ id: 'r', status: 'rejected', review_note: 'Ditolak karena X' }) as never],
     })
-    expect(w.text()).not.toContain('Ditolak karena X')
+    expect(w.find('[role="alert"]').exists()).toBe(false)
     w.unmount()
   })
 })

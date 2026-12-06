@@ -4,6 +4,7 @@ import { computed, type Ref } from 'vue'
 import {
   settlementApi,
   type AssignPayoutAccountPayload,
+  type EntryFilterParams,
   type PageParams,
   type PayoutAccountPayload,
 } from '@/features/settlement/api/settlement.api'
@@ -55,7 +56,7 @@ export function useOwnBalanceQuery() {
   return useQuery({ queryKey: settlementKeys.ownBalance(), queryFn: settlementApi.own.balance })
 }
 
-export function useOwnEntriesQuery(params: Ref<PageParams>) {
+export function useOwnEntriesQuery(params: Ref<PageParams & EntryFilterParams>) {
   return useQuery({
     queryKey: computed(() => settlementKeys.ownEntries(params.value)),
     queryFn: () => settlementApi.own.entries(params.value),

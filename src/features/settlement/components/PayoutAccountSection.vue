@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Plus } from 'lucide-vue-next'
+import { ChevronRight, Plus } from 'lucide-vue-next'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -13,6 +13,7 @@ import {
 } from '@/features/settlement/api/settlement.queries'
 import BankCard from '@/features/settlement/components/BankCard.vue'
 import BankLogo from '@/features/settlement/components/BankLogo.vue'
+import { formatMaskedNumber } from '@/features/settlement/config/banks'
 import PayoutAccountFormModal, {
   type PayoutAccountFormPayload,
 } from '@/features/settlement/components/PayoutAccountFormModal.vue'
@@ -99,6 +100,7 @@ async function cancel(id: string) {
         :account-number="verified.account_number"
         :holder-name="verified.account_holder_name"
         state="verified"
+        revealable
       >
         <template #badge><StatusBadge tone="success" label="Terverifikasi" /></template>
       </BankCard>
@@ -114,6 +116,7 @@ async function cancel(id: string) {
         :account-number="pending.account_number"
         :holder-name="pending.account_holder_name"
         state="pending"
+        revealable
       >
         <template #badge><StatusBadge tone="warning" label="Menunggu verifikasi" /></template>
       </BankCard>
@@ -173,29 +176,52 @@ async function cancel(id: string) {
       </p>
     </div>
 
-    <details v-if="history.length > 0" class="rounded-xl border bg-white dark:bg-gray-900">
-      <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
-        Riwayat pengajuan rekening
+    <details v-if="history.length > 0" class="group rounded-xl border bg-white dark:bg-gray-900">
+      <summary
+        class="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm font-medium outline-none focus-visible:ring-4 focus-visible:ring-brand-100 dark:focus-visible:ring-brand-900 [&::-webkit-details-marker]:hidden"
+      >
+        <span class="flex items-center gap-2">
+          <ChevronRight
+            class="h-4 w-4 text-gray-500 transition-transform group-open:rotate-90"
+            aria-hidden="true"
+          />
+          Riwayat pengajuan rekening
+        </span>
+        <span
+          data-testid="history-count"
+          class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+          >{{ history.length }}</span
+        >
       </summary>
       <ul class="divide-y border-t text-sm">
-        <li
-          v-for="h in history"
-          :key="h.id"
-          class="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
-        >
-          <span class="flex min-w-0 items-center gap-2">
-            <BankLogo :code="h.bank_code" :bank-name="h.bank_name" size="sm" />
-            <span class="min-w-0">
-              <span class="block truncate" :title="h.bank_name">{{ h.bank_name }}</span>
-              <span class="block text-xs text-gray-500"
-                >{{ h.account_number }} · {{ formatDate(h.submitted_at) }}</span
-              >
+        <li v-for="h in history" :key="h.id" class="space-y-1 px-4 py-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="flex min-w-0 items-center gap-2">
+              <BankLogo :code="h.bank_code" :bank-name="h.bank_name" size="sm" />
+              <span class="min-w-0">
+                <span class="block truncate" :title="h.bank_name"
+                  >{{ h.bank_name }} {{ formatMaskedNumber(h.account_number) }}</span
+                >
+                <span class="block text-xs text-gray-500 dark:text-gray-400"
+                  >a.n. {{ h.account_holder_name }} · diajukan
+                  {{ formatDate(h.submitted_at) }}</span
+                >
+              </span>
             </span>
-          </span>
-          <StatusBadge
-            :tone="statusMeta[h.status]?.tone ?? 'neutral'"
-            :label="statusMeta[h.status]?.label ?? h.status"
-          />
+            <StatusBadge
+              :tone="statusMeta[h.status]?.tone ?? 'neutral'"
+              :label="statusMeta[h.status]?.label ?? h.status"
+            />
+          </div>
+          <p
+            v-if="h.review_note"
+            data-testid="history-note"
+            class="break-words pl-14 text-xs text-gray-600 dark:text-gray-300"
+          >
+            Catatan tim Zyad<template v-if="h.reviewed_at">
+              ({{ formatDate(h.reviewed_at) }})</template
+            >: {{ h.review_note }}
+          </p>
         </li>
       </ul>
     </details>

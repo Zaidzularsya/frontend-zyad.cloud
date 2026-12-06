@@ -11,6 +11,21 @@ export interface SettlementBalance {
   balance: string
 }
 
+// Aditif dari backend (GET /app/settlement/balance): ringkasan aktivitas org pemanggil.
+export interface OwnBalance extends SettlementBalance {
+  payment_count?: number
+  settlement_count?: number
+  last_settlement?: { amount: string; occurred_at: string } | null
+}
+
+// Filter riwayat transaksi. from/to: tanggal bisnis WIB (YYYY-MM-DD), keduanya inklusif.
+export interface EntryFilterParams {
+  kind?: EntryKind
+  from?: string
+  to?: string
+  search?: string
+}
+
 export interface OrgBalance extends SettlementBalance {
   organization_id: string
   organization_name: string
@@ -138,10 +153,15 @@ export const settlementApi = {
   },
   own: {
     balance: async () => {
-      const response = await http.get<ApiEnvelope<SettlementBalance>>('/app/settlement/balance')
+      const response = await http.get<ApiEnvelope<OwnBalance>>('/app/settlement/balance')
       return response.data.data
     },
-    entries: (params: PageParams) =>
+    entries: (params: PageParams & EntryFilterParams) =>
       paged<SettlementEntry>(http.get('/app/settlement/entries', { params })),
+    // CSV dengan filter yang sama, tanpa paginasi (dibatasi backend).
+    exportEntries: (params: EntryFilterParams) =>
+      http
+        .get<Blob>('/app/settlement/entries/export', { params, responseType: 'blob' })
+        .then((r) => r.data),
   },
 }
