@@ -35,7 +35,7 @@ export function useStorageSummaryQuery() {
   })
 }
 
-function useInvalidateStorage() {
+export function useInvalidateStorage() {
   const queryClient = useQueryClient()
   const invalidateEntitlements = useInvalidateEntitlements()
   return () => {
