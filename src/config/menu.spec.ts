@@ -4,7 +4,7 @@ import { filterMenuByEntitlement } from '@/features/entitlements/utils/menu-filt
 import { hasPermission } from '@/lib/permission'
 import type { Permission } from '@/types/auth'
 
-import { customerAccountMenuItems, customerMenuGroups, type MenuGroup } from './menu'
+import { customerMenuGroups, customerOrganizationMenuItems, type MenuGroup } from './menu'
 
 function labels(groups: MenuGroup[]): string[] {
   return groups.flatMap((g) =>
@@ -20,7 +20,7 @@ describe('customerMenuGroups', () => {
   it('workspace reseller (landing saja): tanpa menu yang ditolak backend, dengan Balance', () => {
     const menu = visibleMenu(['landing.enabled', 'landing.page_activation'])
     expect(menu).toContain('Landing Page')
-    expect(menu).toContain('Balance')
+    expect(menu).not.toContain('Balance')
     expect(menu).toContain('Files')
     // /app/catalog dan /app/mailboxes butuh crm.enabled atau receivable.enabled.
     expect(menu).not.toContain('Produk')
@@ -36,8 +36,14 @@ describe('customerMenuGroups', () => {
     }
   })
 
-  it('Tagihan dan Pemakaian Paket pindah ke submenu Account, bukan group Billing', () => {
-    expect(customerAccountMenuItems.map((i) => i.label)).toEqual(['Tagihan', 'Pemakaian Paket'])
+  it('menu organisasi: Langganan, Tagihan, Saldo dengan izin yang tepat', () => {
+    expect(
+      customerOrganizationMenuItems.map((i) => [i.label, i.route, i.permission ?? null]),
+    ).toEqual([
+      ['Langganan & pemakaian', 'billing', null],
+      ['Tagihan', 'billing-bills', 'organization.billing.read'],
+      ['Saldo & rekening', 'org-balance', 'settlement.read'],
+    ])
     const menu = visibleMenu([])
     expect(menu).not.toContain('Tagihan')
     expect(menu).not.toContain('Pemakaian Paket')

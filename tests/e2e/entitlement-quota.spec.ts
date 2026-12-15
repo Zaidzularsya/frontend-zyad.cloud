@@ -3,7 +3,7 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 /**
  * Entitlement / quota UX against the `preview` build with a stubbed API:
  * quota banner + upgrade button on Leads, sidebar hiding of disabled features
- * (fail-open when the summary request fails), the "Pemakaian Paket" page and
+ * (fail-open when the summary request fails), the merged "Langganan & pemakaian" page and
  * the custom-domain option on the Domains page.
  *
  * Needs Chromium once: `npx playwright install chromium`.
@@ -92,6 +92,18 @@ const OWNER_PERMISSIONS = [
 
 async function stubApi(page: Page, summary: SummaryItem[] | 'error', options: StubOptions = {}) {
   await page.route('**/api/v1/**', (route) => json(route, []))
+  await page.route('**/api/v1/app/self-serve/subscription', (route) =>
+    json(route, {
+      status: 'free',
+      product: null,
+      contract_number: '',
+      next_invoice_date: '',
+      overdue_days: 0,
+      suspend_in_days: null,
+      features: [],
+      invoices: [],
+    }),
+  )
   await page.route('**/api/v1/auth/me', (route) =>
     json(route, {
       id: 'user-1',
@@ -210,7 +222,7 @@ test('usage page shows meters and the full quota label', async ({ page }) => {
   await expect(roomy.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '20')
   await expect(roomy.getByText('penuh', { exact: true })).toHaveCount(0)
 
-  await expect(page.getByRole('link', { name: 'Upgrade plan' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pilih paket' })).toBeVisible()
 })
 
 test('add-domain drawer hides the custom type when landing.custom_domain is hidden', async ({
