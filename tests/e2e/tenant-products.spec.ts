@@ -370,9 +370,14 @@ test.describe('d. super admin settlement', () => {
       settled: '0.00',
       adjusted: '0.00',
       balance: '500000.00',
+      // Setoran hanya bisa dicatat ke rekening terverifikasi.
+      payout_account: { bank_name: 'Bank BCA', account_number_masked: '••••7890' },
     }
     await page.route(/\/api\/v1\/platform\/settlements(\?|$)/, (route) =>
       json(route, [balance], PAGED),
+    )
+    await page.route(/\/api\/v1\/platform\/settlements\/org-9\/payout-accounts(\?|$)/, (route) =>
+      json(route, []),
     )
     await page.route(/\/api\/v1\/platform\/settlements\/org-9\/entries(\?|$)/, (route) => {
       if (route.request().method() !== 'POST') return json(route, [], { ...PAGED, total: 0 })
