@@ -11,6 +11,14 @@ export interface GoogleLoginPayload {
   idToken: string
   remember?: boolean
   deviceName?: string
+  /** Hanya mode popup (host tenant); mode redirect dibaca backend dari query + cookie. */
+  intent?: 'social' | 'operator'
+  attribution?: {
+    code: string
+    channel: string
+    post_id: string
+    first_seen_at: string
+  }
 }
 
 export interface SessionResponse {

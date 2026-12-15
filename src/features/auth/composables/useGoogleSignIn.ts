@@ -2,6 +2,7 @@ import { nextTick, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { env, platformHost } from '@/config/env'
+import { readFirstTouch } from '@/features/auth/utils/first-touch'
 import { resolvePostLoginRedirect } from '@/features/auth/utils/post-login-redirect'
 import { useAuthStore } from '@/stores/auth.store'
 
@@ -14,6 +15,8 @@ interface UseGoogleSignInOptions {
   text?: 'signin_with' | 'signup_with' | 'continue_with'
   /** Path SPA yang harus dituju setelah login Google selesai (dibaca GoogleCallbackPage). */
   redirectPath?: () => string | undefined
+  /** 'social' = daftar warga (Gabung ke Zyad); undefined/'operator' = alur operator lama. */
+  intent?: () => 'social' | 'operator' | undefined
 }
 
 let googleScriptPromise: Promise<void> | null = null
@@ -55,13 +58,15 @@ export function isTenantHost(hostname: string = window.location.hostname): boole
   return hostname !== platformHost
 }
 
-function googleLoginUri() {
+function googleLoginUri(intent?: 'social' | 'operator') {
   // Wajib same-origin dengan halaman ini (bukan host VITE_API_BASE_URL):
   // cookie `g_csrf_token` yang di-set GIS discope ke origin saat ini, dan
   // browser tidak mengirim cookie itu lintas-subdomain ke login_uri. Nginx
   // di setiap domain (termasuk custom domain tenant) sudah proxy `/api/`
   // ke backend yang sama, jadi path relatif ini tetap valid di mana pun.
-  return `${window.location.origin}/api/v1/auth/google/callback`
+  // Intent social dibaca backend dari query; cookie atribusi `zy_ref` dibaca backend sendiri.
+  const base = `${window.location.origin}/api/v1/auth/google/callback`
+  return intent === 'social' ? `${base}?intent=social` : base
 }
 
 /**
@@ -90,7 +95,13 @@ export function useGoogleSignIn(options: UseGoogleSignInOptions) {
     isGoogleSubmitting.value = true
     googleError.value = ''
     try {
-      await auth.loginWithGoogle({ idToken: credential })
+      const intent = options.intent?.()
+      const attribution = intent === 'social' ? readFirstTouch() : null
+      await auth.loginWithGoogle({
+        idToken: credential,
+        ...(intent ? { intent } : {}),
+        ...(attribution ? { attribution } : {}),
+      })
       await router.replace(resolvePostLoginRedirect(auth, options.redirectPath?.()))
     } catch {
       googleError.value = 'Login Google belum berhasil. Pastikan akun Google Anda valid.'
@@ -160,7 +171,7 @@ export function useGoogleSignIn(options: UseGoogleSignInOptions) {
           : {
               client_id: env.VITE_GOOGLE_CLIENT_ID,
               ux_mode: 'redirect',
-              login_uri: googleLoginUri(),
+              login_uri: googleLoginUri(options.intent?.()),
               auto_select: false,
               cancel_on_tap_outside: true,
             },

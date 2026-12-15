@@ -31,4 +31,20 @@ describe('resolvePostLoginRedirect', () => {
   it('honors any redirect for a regular user', () => {
     expect(resolvePostLoginRedirect(authWithRoles(['member']), '/app/billing')).toBe('/app/billing')
   })
+
+  it('honors a same-origin relative path such as /selamat-datang', () => {
+    expect(resolvePostLoginRedirect(authWithRoles(['member']), '/selamat-datang')).toBe(
+      '/selamat-datang',
+    )
+  })
+
+  it.each([
+    '//evil.example',
+    'https://evil.example',
+    '/\\evil.example',
+    'javascript:alert(1)',
+    'foo',
+  ])('rejects unsafe redirect %s and falls back to the default', (bad) => {
+    expect(resolvePostLoginRedirect(authWithRoles(['member']), bad)).toBe('/app/dashboard')
+  })
 })

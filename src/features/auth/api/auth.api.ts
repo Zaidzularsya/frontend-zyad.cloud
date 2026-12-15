@@ -28,6 +28,7 @@ interface RawCurrentUserResponse {
   name: string
   email: string
   username?: string
+  has_password?: boolean
   status: string
   roles: string[]
   permissions: string[]
@@ -216,6 +217,8 @@ export const authApi = {
       id_token: payload.idToken,
       remember_me: payload.remember ?? true,
       device_name: payload.deviceName || 'Web Browser',
+      ...(payload.intent ? { intent: payload.intent } : {}),
+      ...(payload.attribution ? { attribution: payload.attribution } : {}),
     })
 
     return finalizeGoogleSession(raw)
@@ -247,6 +250,8 @@ export const authApi = {
         name: raw.name,
         email: raw.email,
         avatarUrl: raw.profile?.avatar_url,
+        username: raw.username,
+        hasPassword: raw.has_password,
         permissions: mergePermissions(raw.permissions, raw.active_organization_permissions),
         roles: raw.roles,
       },
@@ -262,4 +267,16 @@ export const authApi = {
   },
 
   logout: () => apiClient.post<void>('/auth/logout'),
+
+  validateResetToken: (token: string) =>
+    apiClient.post<{ valid: boolean; expires_at: string }>('/auth/reset-password/validate', {
+      token,
+    }),
+
+  resetPassword: (token: string, password: string, passwordConfirmation: string) =>
+    apiClient.post('/auth/reset-password', {
+      token,
+      password,
+      password_confirmation: passwordConfirmation,
+    }),
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import BrandLogo from '@/features/branding/components/BrandLogo.vue'
@@ -7,10 +7,12 @@ import { useGoogleSignIn } from '@/features/auth/composables/useGoogleSignIn'
 
 const route = useRoute()
 const googleButton = ref<HTMLElement | null>(null)
+const isSocial = computed(() => route.query.intent === 'social')
 
 const { googleEnabled, googleError, isGoogleSubmitting } = useGoogleSignIn({
   buttonRef: googleButton,
   text: 'signup_with',
+  intent: () => (isSocial.value ? 'social' : undefined),
   redirectPath: () => (typeof route.query.redirect === 'string' ? route.query.redirect : undefined),
 })
 </script>
@@ -19,11 +21,19 @@ const { googleEnabled, googleError, isGoogleSubmitting } = useGoogleSignIn({
   <div class="w-full max-w-md">
     <div class="mb-8">
       <BrandLogo class="mb-5 h-10" />
-      <h1 class="text-3xl font-bold">Mulai Gratis</h1>
-      <p class="mt-2 text-sm text-gray-500">
-        Daftar dengan akun Google Anda. Workspace dan paket gratis dibuat otomatis — langsung siap
-        dipakai.
-      </p>
+      <template v-if="isSocial">
+        <h1 class="text-3xl font-bold">Gabung ke Zyad</h1>
+        <p class="mt-2 text-sm text-gray-500">
+          Daftar dengan akun Google Anda. Tidak perlu kata sandi baru.
+        </p>
+      </template>
+      <template v-else>
+        <h1 class="text-3xl font-bold">Mulai Gratis</h1>
+        <p class="mt-2 text-sm text-gray-500">
+          Daftar dengan akun Google Anda. Workspace dan paket gratis dibuat otomatis — langsung siap
+          dipakai.
+        </p>
+      </template>
     </div>
 
     <div v-if="googleEnabled" class="space-y-3">

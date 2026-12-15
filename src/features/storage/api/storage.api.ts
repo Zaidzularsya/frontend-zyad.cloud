@@ -1,5 +1,6 @@
 import { http } from '@/lib/http'
-import type { ApiEnvelope } from '@/types/api'
+import type { FileCategory, FileOrigin } from '@/features/storage/utils/fileTypes'
+import type { ApiEnvelope, PaginatedResponse } from '@/types/api'
 
 export type StorageObjectClass = 'public' | 'private'
 
@@ -15,11 +16,26 @@ export interface StorageObject {
   created_by: string
   created_at: string
   updated_at: string
+  owner_name?: string
+  category: FileCategory
+  origin: FileOrigin
+  public_url?: string
 }
 
-export interface StorageUsage {
+export interface StorageListParams {
+  page?: number
+  per_page?: number
+  q?: string
+  category?: FileCategory
+  sort?: 'created_at' | 'name' | 'size'
+  order?: 'asc' | 'desc'
+}
+
+export interface StorageSummary {
   used_bytes: number
   limit_bytes?: number | null
+  categories: { key: FileCategory; count: number; size_bytes: number }[]
+  landing_media: { count: number; size_bytes: number }
 }
 
 export interface StorageDownloadResult {
@@ -35,8 +51,6 @@ async function unwrap<T>(promise: Promise<{ data: ApiEnvelope<T> }>): Promise<T>
 }
 
 export const storageApi = {
-  list: () => unwrap<StorageObject[]>(http.get('/admin/storage/objects')),
-
   upload: (file: File, options: { class?: StorageObjectClass; label?: string } = {}) => {
     const form = new FormData()
     form.append('file', file)
@@ -51,8 +65,23 @@ export const storageApi = {
 
   delete: (id: string) => unwrap<null>(http.delete(`/admin/storage/objects/${id}`)),
 
-  download: (id: string) =>
-    unwrap<StorageDownloadResult>(http.get(`/admin/storage/objects/${id}/download`)),
+  // unwrap membuang meta, jadi envelope penuh dibaca langsung dari response axios.
+  listPage: async (params: StorageListParams): Promise<PaginatedResponse<StorageObject>> => {
+    const response = await http.get<PaginatedResponse<StorageObject>>('/admin/storage/objects', {
+      params,
+    })
+    return { data: response.data.data, meta: response.data.meta }
+  },
 
-  getUsage: () => unwrap<StorageUsage>(http.get('/admin/storage/objects/usage')),
+  summary: () => unwrap<StorageSummary>(http.get('/admin/storage/objects/summary')),
+
+  changeAccess: (id: string, cls: StorageObjectClass) =>
+    unwrap<StorageObject>(http.patch(`/admin/storage/objects/${id}`, { class: cls })),
+
+  download: (id: string, disposition?: 'attachment' | 'inline') =>
+    unwrap<StorageDownloadResult>(
+      http.get(`/admin/storage/objects/${id}/download`, {
+        params: disposition ? { disposition } : undefined,
+      }),
+    ),
 }
