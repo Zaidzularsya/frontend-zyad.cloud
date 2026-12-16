@@ -7,46 +7,65 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import { platformOrganizationsApi } from '@/features/platform/api/organizations.api'
 import { usersApi } from '@/features/users/api/users.api'
+import { useAuthStore } from '@/stores/auth.store'
+
+const auth = useAuthStore()
+
+// Beranda dipakai semua peran console: kartu dan query hanya untuk data yang boleh dibaca.
+const canReadTenants = computed(() => auth.can('platform.organization.read'))
+const canReadUsers = computed(() => auth.can('user.read'))
+const canSeeRevenue = computed(() => auth.can('invoice.read'))
 
 const organizationsQuery = useQuery({
   queryKey: ['platform', 'organizations', 'count'],
   queryFn: () => platformOrganizationsApi.list({ page: 1, per_page: 1 }),
+  enabled: canReadTenants,
 })
 
 const platformUsersQuery = useQuery({
   queryKey: ['platform', 'users', 'count'],
   queryFn: () => usersApi.list({ page: 1, per_page: 1 }),
+  enabled: canReadUsers,
 })
 
 const totalTenants = computed(() => organizationsQuery.data.value?.meta?.total ?? null)
 const totalPlatformUsers = computed(() => platformUsersQuery.data.value?.meta?.total ?? null)
 
-const metrics = computed(() => [
-  {
-    label: 'Total Tenant',
-    value: totalTenants.value,
-    loading: organizationsQuery.isLoading.value,
-    error: organizationsQuery.isError.value,
-    icon: Building,
-  },
-  {
-    label: 'Total Platform User',
-    value: totalPlatformUsers.value,
-    loading: platformUsersQuery.isLoading.value,
-    error: platformUsersQuery.isError.value,
-    icon: Users,
-  },
-])
+const metrics = computed(() =>
+  [
+    {
+      visible: canReadTenants.value,
+      label: 'Total Tenant',
+      value: totalTenants.value,
+      loading: organizationsQuery.isLoading.value,
+      error: organizationsQuery.isError.value,
+      icon: Building,
+    },
+    {
+      visible: canReadUsers.value,
+      label: 'Total Platform User',
+      value: totalPlatformUsers.value,
+      loading: platformUsersQuery.isLoading.value,
+      error: platformUsersQuery.isError.value,
+      icon: Users,
+    },
+  ].filter((metric) => metric.visible),
+)
+
+const hasAnyCard = computed(() => metrics.value.length > 0 || canSeeRevenue.value)
 </script>
 
 <template>
   <div class="space-y-6">
-    <PageHeader
-      title="Platform Overview"
-      description="Super Admin dashboard untuk mengelola seluruh infrastruktur Zyad Cloud."
-    />
+    <PageHeader title="Platform Overview" description="Ringkasan console sesuai peran Anda." />
 
-    <div class="grid gap-4 md:grid-cols-3">
+    <BaseCard v-if="!hasAnyCard">
+      <p class="text-sm text-gray-600 dark:text-gray-300">
+        Belum ada ringkasan untuk peran Anda di sini. Buka pekerjaan Anda lewat menu di samping.
+      </p>
+    </BaseCard>
+
+    <div v-else class="grid gap-4 md:grid-cols-3">
       <BaseCard v-for="metric in metrics" :key="metric.label">
         <div class="flex items-start justify-between">
           <span
@@ -64,7 +83,7 @@ const metrics = computed(() => [
         <p v-else class="mt-1 text-2xl font-bold">{{ metric.value?.toLocaleString('id-ID') }}</p>
       </BaseCard>
 
-      <BaseCard class="border-dashed">
+      <BaseCard v-if="canSeeRevenue" class="border-dashed">
         <div class="flex items-start justify-between">
           <span
             class="grid size-11 place-items-center rounded-xl bg-gray-100 text-gray-400 dark:bg-gray-800"

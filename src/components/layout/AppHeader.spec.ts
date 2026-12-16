@@ -57,6 +57,7 @@ describe('AppHeader mode platform', () => {
     expect(w.text()).toContain('Cari tenant, pengguna, atau menu')
     expect(w.find('input[type="search"]').exists()).toBe(false)
     expect(w.text()).toContain('Sales')
+    expect(w.text()).not.toContain('Platform Admin Mode')
     routeState.path = '/app/dashboard'
   })
 

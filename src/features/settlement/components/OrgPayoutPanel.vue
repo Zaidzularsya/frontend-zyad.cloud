@@ -17,7 +17,7 @@ import {
 
 // canManage=false: tampilan baca saja (settlement.read); aksi tulis butuh settlement.manage.
 const props = withDefaults(defineProps<{ organizationId: string; canManage?: boolean }>(), {
-  canManage: true,
+  canManage: false,
 })
 const toast = useToast()
 

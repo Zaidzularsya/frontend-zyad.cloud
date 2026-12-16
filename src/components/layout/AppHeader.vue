@@ -9,7 +9,6 @@ import {
   Menu,
   Moon,
   Search,
-  ShieldCheck,
   KeyRound,
   Sun,
   UserCircle2,
@@ -96,13 +95,6 @@ onBeforeUnmount(() => {
     </label>
 
     <div class="ml-auto flex items-center gap-3">
-      <div
-        v-if="isPlatformMode"
-        class="hidden items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300 lg:flex"
-      >
-        <ShieldCheck class="size-3.5" />
-        Platform Admin Mode
-      </div>
       <span
         v-if="roleLabel"
         class="hidden rounded-full bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200 sm:inline"

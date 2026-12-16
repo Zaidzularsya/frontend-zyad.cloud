@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AuthUser } from '@/types/auth'
-import { canUsePlatformConsole, platformRoleLabel } from './access'
+import { canUsePlatformConsole, isPlatformStaffAccount, platformRoleLabel } from './access'
 
 const user = (over: Partial<AuthUser>): AuthUser =>
   ({ id: '1', name: 'A', email: 'a@x.id', permissions: [], roles: [], ...over }) as AuthUser
@@ -32,5 +32,16 @@ describe('platformRoleLabel', () => {
   it('null bila bukan role platform', () => {
     expect(platformRoleLabel(['member'])).toBeNull()
     expect(platformRoleLabel(undefined)).toBeNull()
+  })
+})
+
+describe('isPlatformStaffAccount', () => {
+  it('true untuk super_admin dan role platform_*', () => {
+    expect(isPlatformStaffAccount(['super_admin'])).toBe(true)
+    expect(isPlatformStaffAccount(['member', 'platform_finance'])).toBe(true)
+  })
+  it('false untuk role tenant dan daftar kosong', () => {
+    expect(isPlatformStaffAccount(['owner', 'admin'])).toBe(false)
+    expect(isPlatformStaffAccount(undefined)).toBe(false)
   })
 })

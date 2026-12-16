@@ -15,6 +15,11 @@ export function canUsePlatformConsole(user: AuthUser | null | undefined): boolea
   )
 }
 
+/** Akun staf platform: pemegang `super_admin` atau role `platform_*` (global). */
+export function isPlatformStaffAccount(roleSlugs: readonly string[] | undefined): boolean {
+  return (roleSlugs ?? []).some((slug) => slug === 'super_admin' || slug.startsWith('platform_'))
+}
+
 const PLATFORM_ROLE_LABELS: ReadonlyArray<readonly [string, string]> = [
   ['super_admin', 'Super Admin'],
   ['platform_support', 'Support'],
