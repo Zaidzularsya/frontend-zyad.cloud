@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { createPinia, setActivePinia } from 'pinia'
+
+import { useAuthStore } from '@/stores/auth.store'
 
 const list = vi.hoisted(() => vi.fn())
 const entries = vi.hoisted(() => vi.fn())
@@ -42,11 +45,15 @@ const meta = { page: 1, per_page: 20, total: 1, total_pages: 1 }
 let wrapper: VueWrapper
 const body = () => document.body
 
-async function mountPage() {
+async function mountPage(permissions: string[] = ['settlement.read', 'settlement.manage']) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useAuthStore().user = { id: 'u1', roles: [], permissions } as never
   wrapper = mount(SettlementOverviewPage, {
     attachTo: document.body,
     global: {
       plugins: [
+        pinia,
         [
           VueQueryPlugin,
           { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
@@ -118,6 +125,23 @@ describe('SettlementOverviewPage', () => {
     expect(text).toContain('Rp 1.500.000')
     expect(text).toContain('Rp 500.000')
     expect(text).toContain('Rp 1.000.000')
+  })
+
+  it('settlement.read saja: tanpa form catat dan tanpa antrean verifikasi', async () => {
+    await mountPage(['settlement.read'])
+    expect(wrapper.find('[data-testid="tab-verification"]').exists()).toBe(false)
+    await openDetail()
+    expect(body().querySelector('[data-testid="submit-entry"]')).toBeNull()
+    expect(body().querySelector('[data-testid="kind-adjustment"]')).toBeNull()
+    expect(body().textContent).toContain('Transfer Okt')
+    expect(payoutApi.listPendingPayoutAccounts).not.toHaveBeenCalled()
+  })
+
+  it('settlement.manage: form catat dan tab verifikasi tersedia', async () => {
+    await mountPage()
+    expect(wrapper.find('[data-testid="tab-verification"]').exists()).toBe(true)
+    await openDetail()
+    expect(body().querySelector('[data-testid="submit-entry"]')).not.toBeNull()
   })
 
   it('searches by organization name', async () => {

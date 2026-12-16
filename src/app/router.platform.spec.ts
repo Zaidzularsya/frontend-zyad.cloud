@@ -30,6 +30,15 @@ describe('router /platform', () => {
     }
   })
 
+  it('route kembar /app tidak ikut ditimpa peta platform', () => {
+    const app = router.getRoutes().find((r) => r.name === 'crm-leads')
+    const platform = router.getRoutes().find((r) => r.name === 'platform-crm-leads')
+    expect(app?.meta.permissions).toEqual(['lead.read'])
+    expect(platform?.meta.permissions).toEqual(
+      [platformRoutePermissions['platform-crm-leads']].flat(),
+    )
+  })
+
   it('setiap route pada platformMenuGroups ada di router', () => {
     const names = platformMenuGroups.flatMap((g) => menuRouteNames(g.items))
     expect(names.length).toBeGreaterThan(0)

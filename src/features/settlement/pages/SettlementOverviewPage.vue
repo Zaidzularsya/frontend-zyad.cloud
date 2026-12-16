@@ -10,6 +10,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import DataPagination from '@/components/ui/DataPagination.vue'
 import { useToast } from '@/components/ui/toast'
+import { useAuthStore } from '@/stores/auth.store'
 import { formatRupiah } from '@/features/crm/quotations/utils/quotation-editor'
 import type { OrgBalance } from '@/features/settlement/api/settlement.api'
 import {
@@ -27,6 +28,10 @@ import {
 } from '@/features/settlement/utils/settlement'
 
 const toast = useToast()
+const auth = useAuthStore()
+// settlement.read hanya boleh melihat; mencatat setoran/penyesuaian dan verifikasi rekening
+// butuh settlement.manage (backend menolak dengan 403 bila tidak).
+const canManage = computed(() => auth.can('settlement.manage'))
 
 const tab = ref<'balances' | 'verification'>('balances')
 
@@ -177,6 +182,7 @@ const inputClass =
         Saldo
       </BaseButton>
       <BaseButton
+        v-if="canManage"
         role="tab"
         data-testid="tab-verification"
         :aria-selected="tab === 'verification'"
@@ -187,7 +193,7 @@ const inputClass =
       </BaseButton>
     </div>
 
-    <PayoutVerificationQueue v-if="tab === 'verification'" />
+    <PayoutVerificationQueue v-if="canManage && tab === 'verification'" />
 
     <BaseCard v-else class="!p-0">
       <div class="border-b p-3">
@@ -282,7 +288,11 @@ const inputClass =
 
         <OrgPayoutPanel :organization-id="current.organization_id" />
 
-        <form class="space-y-3 rounded-lg border p-4" @submit.prevent="requestSubmit">
+        <form
+          v-if="canManage"
+          class="space-y-3 rounded-lg border p-4"
+          @submit.prevent="requestSubmit"
+        >
           <div class="flex gap-2" role="group" aria-label="Jenis catatan">
             <BaseButton
               type="button"
