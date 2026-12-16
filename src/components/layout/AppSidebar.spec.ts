@@ -9,8 +9,13 @@ vi.mock('@/features/entitlements/api/entitlements.api', () => ({ entitlementsApi
 vi.mock('@/features/customer/api/self-serve.api', () => ({
   selfServeApi: { subscription: vi.fn().mockResolvedValue({ product: null }), bills: vi.fn() },
 }))
+const routeState = vi.hoisted(() => ({ path: '/app/crm/leads', name: 'crm-leads' }))
+const dummyFlag = vi.hoisted(() => ({ value: false }))
+vi.mock('@/features/platform-console/dummy/flag', () => ({
+  isConsoleDummyEnabled: () => dummyFlag.value,
+}))
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ path: '/app/crm/leads', name: 'crm-leads' }),
+  useRoute: () => routeState,
   RouterLink: { props: ['to'], template: '<a><slot /></a>' },
 }))
 const canBilling = vi.hoisted(() => ({ value: true }))
@@ -84,5 +89,78 @@ describe('AppSidebar entitlement filtering', () => {
     const sales = mountSidebar()
     await flushPromises()
     expect(sales.find('aside > div.border-t').exists()).toBe(false)
+  })
+})
+
+describe('AppSidebar platform collapsible groups', () => {
+  const KEY = 'platform-sidebar-groups'
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    canBilling.value = true
+    dummyFlag.value = false
+    summary.mockResolvedValue([])
+    routeState.path = '/platform/dashboard'
+    routeState.name = 'platform-dashboard'
+  })
+
+  const groupButton = (w: ReturnType<typeof mountSidebar>, title: string) =>
+    w.findAll('button[aria-expanded]').find((b) => b.text().includes(title))!
+
+  it('collapses a group on click and persists it', async () => {
+    const w = mountSidebar()
+    await flushPromises()
+    expect(w.text()).toContain('Leads')
+    const btn = groupButton(w, 'Penjualan')
+    expect(btn.attributes('aria-expanded')).toBe('true')
+    await btn.trigger('click')
+    expect(w.text()).not.toContain('Leads')
+    expect(groupButton(w, 'Penjualan').attributes('aria-expanded')).toBe('false')
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toContain('Penjualan')
+  })
+
+  it('keeps the collapsed state after remount', async () => {
+    localStorage.setItem(KEY, JSON.stringify(['Penjualan']))
+    const w = mountSidebar()
+    await flushPromises()
+    expect(w.text()).not.toContain('Leads')
+  })
+
+  it('opens a collapsed group that contains the active route', async () => {
+    localStorage.setItem(KEY, JSON.stringify(['Penjualan']))
+    routeState.path = '/platform/crm/leads'
+    routeState.name = 'platform-crm-leads'
+    const w = mountSidebar()
+    await flushPromises()
+    expect(w.text()).toContain('Leads')
+  })
+
+  it('opens all groups when storage is corrupt', async () => {
+    localStorage.setItem(KEY, '{rusak')
+    const w = mountSidebar()
+    await flushPromises()
+    expect(w.text()).toContain('Leads')
+    expect(groupButton(w, 'Penjualan').attributes('aria-expanded')).toBe('true')
+  })
+
+  it('does not make the untitled group collapsible', async () => {
+    const w = mountSidebar()
+    await flushPromises()
+    const titles = w.findAll('button[aria-expanded]').map((b) => b.text())
+    expect(titles.some((t) => t === '')).toBe(false)
+  })
+
+  it('hides sample badges when the dummy flag is off', async () => {
+    const w = mountSidebar()
+    await flushPromises()
+    expect(w.find('[aria-label$="(data contoh)"]').exists()).toBe(false)
+  })
+
+  it('shows sample badges with aria-label when the dummy flag is on', async () => {
+    dummyFlag.value = true
+    const w = mountSidebar()
+    await flushPromises()
+    const badges = w.findAll('[aria-label$="perlu tindakan (data contoh)"]')
+    expect(badges.length).toBe(2)
   })
 })

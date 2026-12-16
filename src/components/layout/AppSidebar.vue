@@ -16,6 +16,9 @@ import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
 import { useRoute } from 'vue-router'
+import { useSidebarGroups } from '@/features/platform-console/composables/useSidebarGroups'
+import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
+import { dummySidebarBadges } from '@/features/platform-console/dummy/sidebar-badges'
 
 const app = useAppStore()
 const auth = useAuthStore()
@@ -39,6 +42,34 @@ const moderationSummary = useModerationSummaryQuery(
 function badgeCount(item: MenuItem): number {
   if (item.badge === 'social-open-reports') return moderationSummary.data.value?.open_reports ?? 0
   return 0
+}
+// Badge contoh (bukan data nyata): hanya bila flag dummy aktif.
+function sampleBadgeCount(item: MenuItem): number {
+  if (!isPlatformMode.value || !isConsoleDummyEnabled()) return 0
+  if (item.badge === 'notification-failed' || item.badge === 'payout-pending') {
+    return dummySidebarBadges[item.badge]
+  }
+  return 0
+}
+
+const sidebarGroups = useSidebarGroups()
+function groupHasActiveRoute(items: (MenuItem | MenuChildItem)[]): boolean {
+  return items.some(
+    (item) =>
+      item.route === route.name ||
+      (Array.isArray(item.children) && groupHasActiveRoute(item.children)),
+  )
+}
+// Hanya mode platform yang bisa dilipat; grup berisi route aktif selalu terbuka.
+function isGroupCollapsed(group: { label: string; items: MenuItem[] }): boolean {
+  return (
+    isPlatformMode.value &&
+    sidebarGroups.isCollapsed(group.label) &&
+    !groupHasActiveRoute(group.items)
+  )
+}
+function groupId(label: string) {
+  return `sidebar-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 }
 
 function hasChildren(
@@ -184,13 +215,28 @@ function closeMobileSidebar() {
 
     <nav class="scrollbar-soft flex-1 space-y-6 overflow-y-auto px-4 py-5 pb-6">
       <section v-for="group in visibleGroups" :key="group.label">
+        <button
+          v-if="group.label && isPlatformMode"
+          type="button"
+          class="mb-2 flex w-full items-center justify-between rounded-lg px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gray-500 outline-none hover:text-gray-900 focus-visible:ring-4 focus-visible:ring-indigo-100 dark:text-gray-400 dark:hover:text-white dark:focus-visible:ring-indigo-900"
+          :aria-expanded="!isGroupCollapsed(group)"
+          :aria-controls="groupId(group.label)"
+          @click="sidebarGroups.toggle(group.label)"
+        >
+          <span>{{ group.label }}</span>
+          <ChevronDown
+            class="size-4 shrink-0 transition-transform"
+            :class="isGroupCollapsed(group) ? '-rotate-90' : ''"
+            aria-hidden="true"
+          />
+        </button>
         <p
-          v-if="group.label"
+          v-else-if="group.label"
           class="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400"
         >
           {{ group.label }}
         </p>
-        <div class="space-y-1">
+        <div v-if="!isGroupCollapsed(group)" :id="groupId(group.label)" class="space-y-1">
           <div v-for="item in group.items" :key="item.label">
             <button
               v-if="item.children?.length"
@@ -227,6 +273,13 @@ function closeMobileSidebar() {
                 :aria-label="`${badgeCount(item)} laporan terbuka`"
               >
                 {{ badgeCount(item) }}
+              </span>
+              <span
+                v-if="sampleBadgeCount(item) > 0"
+                class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white"
+                :aria-label="`${sampleBadgeCount(item)} perlu tindakan (data contoh)`"
+              >
+                {{ sampleBadgeCount(item) }}
               </span>
             </RouterLink>
 
