@@ -5,6 +5,7 @@ import {
   ChevronDown,
   LifeBuoy,
   LogOut,
+  Mail,
   Menu,
   Moon,
   Search,
@@ -14,6 +15,9 @@ import {
   UserCircle2,
 } from 'lucide-vue-next'
 
+import CommandPalette from '@/features/platform-console/components/CommandPalette.vue'
+import { platformRoleLabel } from '@/features/platform-console/access'
+import { useCommandPalette } from '@/features/platform-console/composables/useCommandPalette'
 import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
@@ -28,6 +32,12 @@ const isPlatformMode = computed(() => route.path.startsWith('/platform'))
 const profileRouteName = computed(() => (isPlatformMode.value ? 'platform-profile' : 'profile'))
 const accountRouteName = computed(() => (isPlatformMode.value ? 'platform-account' : 'account'))
 const userInitial = computed(() => auth.user?.name?.charAt(0).toUpperCase() ?? '')
+
+const roleLabel = computed(() =>
+  isPlatformMode.value ? platformRoleLabel(auth.user?.roles) : null,
+)
+const palette = useCommandPalette()
+const canSeeEmailAccounts = computed(() => auth.can('email.read'))
 
 const accountMenuOpen = ref(false)
 const accountMenuRef = ref<HTMLElement | null>(null)
@@ -65,7 +75,18 @@ onBeforeUnmount(() => {
       <Menu class="size-5" />
     </button>
 
-    <label class="relative hidden max-w-md flex-1 md:block">
+    <button
+      v-if="isPlatformMode"
+      type="button"
+      class="hidden max-w-md flex-1 items-center gap-2 rounded-lg border bg-gray-50 px-3 py-2 text-left text-sm text-gray-500 hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800 md:flex"
+      aria-label="Cari tenant, pengguna, atau menu"
+      @click="palette.show()"
+    >
+      <Search class="size-4 text-gray-400" aria-hidden="true" />
+      <span class="flex-1">Cari tenant, pengguna, atau menu</span>
+      <kbd class="rounded border px-1.5 text-xs text-gray-400">Ctrl K</kbd>
+    </button>
+    <label v-else class="relative hidden max-w-md flex-1 md:block">
       <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
       <input
         type="search"
@@ -82,6 +103,12 @@ onBeforeUnmount(() => {
         <ShieldCheck class="size-3.5" />
         Platform Admin Mode
       </div>
+      <span
+        v-if="roleLabel"
+        class="hidden rounded-full bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200 sm:inline"
+      >
+        {{ roleLabel }}
+      </span>
       <button
         class="grid size-10 place-items-center rounded-full border hover:bg-gray-50 dark:hover:bg-gray-900"
         aria-label="Ganti tema"
@@ -139,6 +166,15 @@ onBeforeUnmount(() => {
             Akun &amp; keamanan
           </RouterLink>
           <RouterLink
+            v-if="isPlatformMode && canSeeEmailAccounts"
+            :to="{ name: 'platform-email-accounts' }"
+            class="flex items-center gap-3 border-b px-4 py-3 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-900"
+            @click="accountMenuOpen = false"
+          >
+            <Mail class="size-4 text-gray-500" aria-hidden="true" />
+            Akun Email saya
+          </RouterLink>
+          <RouterLink
             v-if="!isPlatformMode && tenant.activeTenantId"
             :to="{ name: 'ticketing' }"
             class="flex items-center gap-3 border-b px-4 py-3 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-900"
@@ -157,5 +193,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+    <CommandPalette v-if="isPlatformMode" />
   </header>
 </template>
