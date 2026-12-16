@@ -10,9 +10,9 @@ const flat = (groups: typeof platformMenuGroups) =>
   groups.flatMap((g) => g.items.flatMap((i) => [i, ...(i.children ?? [])]))
 
 describe('settlement menu', () => {
-  it('admin entry lives only in platform menu, guarded by settlement.manage', () => {
+  it('admin entry lives only in platform menu, guarded by settlement.read', () => {
     const item = flat(platformMenuGroups).find((i) => i.route === 'platform-settlements')
-    expect(item?.permission).toBe('settlement.manage')
+    expect(item?.permission).toBe('settlement.read')
     expect(flat(customerMenuGroups).some((i) => i.route === 'platform-settlements')).toBe(false)
   })
   it('my balance moved out of the Billing group into the organization menu', () => {

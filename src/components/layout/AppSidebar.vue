@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { ChevronDown, FileText, ShieldQuestion, UserCircle2, X } from 'lucide-vue-next'
 
 import { platformMenuGroups, customerMenuGroups } from '@/config/menu'
+import { filterMenuByPermission } from '@/config/menu-filter'
 import type { MenuChildItem, MenuItem } from '@/config/menu'
 import type { LandingMenuTone } from '@/features/landing/builder/config/landing-menu'
 import { useModerationSummaryQuery } from '@/features/social-moderation/api/moderation.queries'
@@ -51,29 +52,7 @@ const visibleGroups = computed(() => {
     route.path.startsWith('/platform') ? platformMenuGroups : customerMenuGroups,
     isFeatureHidden,
   )
-  return groups
-    .map((group) => ({
-      ...group,
-      items: group.items
-        .map((item) =>
-          hasChildren(item)
-            ? {
-                ...item,
-                children: item.children.filter(
-                  (child) =>
-                    !child.permission ||
-                    hasPermission(auth.user?.permissions ?? [], child.permission),
-                ),
-              }
-            : item,
-        )
-        .filter((item) => {
-          const canView =
-            !item.permission || hasPermission(auth.user?.permissions ?? [], item.permission)
-          return canView && (item.route || hasChildren(item))
-        }),
-    }))
-    .filter((group) => group.items.length)
+  return filterMenuByPermission(groups, auth.user?.permissions ?? [])
 })
 
 function itemKey(item: MenuItem | MenuChildItem, parentKey = '') {
@@ -205,7 +184,10 @@ function closeMobileSidebar() {
 
     <nav class="scrollbar-soft flex-1 space-y-6 overflow-y-auto px-4 py-5 pb-6">
       <section v-for="group in visibleGroups" :key="group.label">
-        <p class="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
+        <p
+          v-if="group.label"
+          class="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400"
+        >
           {{ group.label }}
         </p>
         <div class="space-y-1">
