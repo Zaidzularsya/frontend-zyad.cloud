@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import { env } from '@/config/env'
+import { platformRoutePermissions } from '@/config/menu'
 import { buildCrmRoutes } from '@/features/crm/config/crm-routes'
 import { buildSalesOrderRoutes } from '@/features/crm/sales-orders/config/sales-order-routes'
 import { buildMikrotikRoutes } from '@/features/mikrotik/config/mikrotik-routes'
@@ -416,7 +417,31 @@ const routes: RouteRecordRaw[] = [
         path: 'dashboard',
         name: 'platform-dashboard',
         component: () => import('@/features/platform/pages/PlatformDashboardPage.vue'),
-        meta: { title: 'Platform Overview' },
+        meta: { title: 'Platform Overview', permissions: ['platform.console.access'] },
+      },
+      {
+        path: 'tenants',
+        name: 'platform-tenants',
+        component: () => import('@/features/platform-console/pages/TenantsPage.vue'),
+        meta: { title: 'Tenant' },
+      },
+      {
+        path: 'team',
+        name: 'platform-team',
+        component: () => import('@/features/platform-console/pages/TeamPage.vue'),
+        meta: { title: 'Tim' },
+      },
+      {
+        path: 'notification-templates',
+        name: 'platform-notification-templates',
+        component: () => import('@/features/notifications/pages/NotificationTemplatesPage.vue'),
+        meta: { title: 'Template Notifikasi' },
+      },
+      {
+        path: 'notification-logs',
+        name: 'platform-notification-logs',
+        component: () => import('@/features/notifications/pages/NotificationLogsPage.vue'),
+        meta: { title: 'Riwayat Pengiriman' },
       },
       {
         path: 'profile',
@@ -522,11 +547,13 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'notifications',
         name: 'platform-notifications',
-        component: () => import('@/features/notifications/pages/NotificationManagementPage.vue'),
-        meta: {
-          title: 'Notification Management',
-          permissions: ['notification_template.read'],
-        },
+        // Halaman lama dipecah jadi Template dan Riwayat; tautan/bookmark lama tetap hidup.
+        redirect: (to) => ({
+          name:
+            to.query.tab === 'logs'
+              ? 'platform-notification-logs'
+              : 'platform-notification-templates',
+        }),
       },
       {
         path: 'audit-logs',
@@ -685,6 +712,17 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Halaman Tidak Ditemukan' },
   },
 ]
+
+// Izin route platform diturunkan dari menu agar item menu dan guard route tidak bisa berbeda.
+function applyPlatformRoutePermissions(list: RouteRecordRaw[]) {
+  for (const record of list) {
+    const name = typeof record.name === 'string' ? record.name : undefined
+    const mapped = name ? platformRoutePermissions[name] : undefined
+    if (mapped) record.meta = { ...record.meta, permissions: [mapped].flat() }
+    if (record.children) applyPlatformRoutePermissions(record.children)
+  }
+}
+applyPlatformRoutePermissions(routes.filter((r) => r.path === '/platform'))
 
 export const router = createRouter({
   history: createWebHistory(),
