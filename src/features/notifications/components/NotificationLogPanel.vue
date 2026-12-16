@@ -31,6 +31,13 @@ const search = ref('')
 const channelFilter = ref<'all' | NotificationChannel>('all')
 const statusFilter = ref<'all' | NotificationLogStatus>(props.initialStatus)
 const confirmCancelOpen = ref(false)
+
+watch(
+  () => props.initialStatus,
+  (status) => {
+    statusFilter.value = status
+  },
+)
 const eventTypeFilter = ref('')
 const templateCodeFilter = ref('')
 const organizationIdFilter = ref('')

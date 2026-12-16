@@ -55,6 +55,17 @@ describe('NotificationLogPanel', () => {
     expect(seen[0]!.status).toBe('failed')
   })
 
+  it('updates the status filter when initialStatus changes while mounted', async () => {
+    const wrapper = mount(NotificationLogPanel, { props: { initialStatus: 'all' } })
+    await flushPromises()
+    await wrapper.setProps({ initialStatus: 'failed' })
+    await flushPromises()
+    expect(
+      (wrapper.find('select[aria-label="Filter status"]').element as HTMLSelectElement).value,
+    ).toBe('failed')
+    expect(seen.length).toBeGreaterThan(0)
+  })
+
   it('without initialStatus does not filter by status', async () => {
     mount(NotificationLogPanel)
     await flushPromises()
