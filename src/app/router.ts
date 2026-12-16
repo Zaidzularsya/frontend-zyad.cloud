@@ -438,6 +438,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Template Pesan' },
       },
       {
+        path: 'mail-senders',
+        name: 'platform-mail-senders',
+        component: () => import('@/features/platform-console/pages/MailSendersPage.vue'),
+        meta: { title: 'Email & Pengirim', permissions: ['platform.mail.sender.read'] },
+      },
+      {
         path: 'notification-logs',
         name: 'platform-notification-logs',
         component: () => import('@/features/notifications/pages/NotificationLogsPage.vue'),

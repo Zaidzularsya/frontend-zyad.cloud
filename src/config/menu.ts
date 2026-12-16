@@ -24,6 +24,7 @@ import {
   Receipt,
   RefreshCw,
   RotateCcw,
+  Send,
   Router as RouterIcon,
   Settings,
   ShieldCheck,
@@ -263,6 +264,12 @@ export const platformMenuGroups: MenuGroup[] = [
         label: 'Kanal Notifikasi',
         icon: Bell,
         children: [
+          {
+            label: 'Email & Pengirim',
+            route: 'platform-mail-senders',
+            icon: Send,
+            permission: 'platform.mail.sender.read',
+          },
           {
             label: 'WhatsApp Sistem',
             route: 'platform-whatsapp',
