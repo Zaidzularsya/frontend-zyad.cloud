@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_TENANT_HEADER?: string
   readonly VITE_GOOGLE_CLIENT_ID?: string
   readonly VITE_SUPPORT_EMAIL?: string
+  readonly VITE_CONSOLE_DUMMY_DATA?: string
 }
 
 interface ImportMeta {
