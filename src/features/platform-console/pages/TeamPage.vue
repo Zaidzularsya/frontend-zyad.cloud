@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 
@@ -64,12 +64,15 @@ const labelOf = (slug: string) => platformRoleLabel([slug]) ?? slug
 const isSelf = (user: User) => user.id === auth.user?.id
 
 const PROTECTED_MESSAGE = 'Akun staf platform hanya dapat diubah oleh Super Admin.'
+const FORBIDDEN_MESSAGE = 'Anda tidak punya izin untuk tindakan ini.'
+// Pesan backend berbahasa Inggris tidak ditampilkan; hanya kode yang dikenal dipetakan.
 function errorMessage(error: unknown, fallback: string): string {
-  const data = (
-    error as { response?: { data?: { message?: string; error?: { code?: string } } } } | null
-  )?.response?.data
-  if (data?.error?.code === 'PLATFORM_STAFF_PROTECTED') return PROTECTED_MESSAGE
-  return data?.message || fallback
+  const response = (
+    error as { response?: { status?: number; data?: { error?: { code?: string } } } } | null
+  )?.response
+  if (response?.data?.error?.code === 'PLATFORM_STAFF_PROTECTED') return PROTECTED_MESSAGE
+  if (response?.status === 403) return FORBIDDEN_MESSAGE
+  return fallback
 }
 
 async function onAssign(user: User, event: Event) {
@@ -88,10 +91,20 @@ async function onAssign(user: User, event: Event) {
 
 // Konfirmasi cabut peran.
 const revokeTarget = ref<{ user: User; slug: string } | null>(null)
+// Teks dialog tetap terisi selama animasi/penutupan.
+const lastRevoke = ref<{ user: User; slug: string } | null>(null)
+watch(revokeTarget, (v) => {
+  if (v) lastRevoke.value = v
+})
 async function confirmRevoke() {
   const target = revokeTarget.value
-  const role = target && roleBySlug(target.slug)
-  if (!target || !role) return
+  if (!target) return
+  const role = roleBySlug(target.slug)
+  if (!role) {
+    toast.error('Peran tidak ditemukan. Muat ulang halaman lalu coba lagi.')
+    revokeTarget.value = null
+    return
+  }
   try {
     await m.revokeRole.mutateAsync({ userId: target.user.id, roleId: role.id })
     toast.success('Peran dicabut.')
@@ -104,6 +117,10 @@ async function confirmRevoke() {
 
 // Konfirmasi nonaktifkan / aktifkan.
 const statusTarget = ref<{ user: User; next: 'active' | 'suspended' } | null>(null)
+const lastStatus = ref<{ user: User; next: 'active' | 'suspended' } | null>(null)
+watch(statusTarget, (v) => {
+  if (v) lastStatus.value = v
+})
 async function confirmStatus() {
   const target = statusTarget.value
   if (!target) return
@@ -222,6 +239,10 @@ function permissionCount(role: RoleResponse): number {
                 class="rounded-full px-1.5 py-0.5 text-gray-500 hover:bg-gray-200 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-gray-700 dark:hover:text-white"
                 :aria-label="`Cabut peran ${labelOf(slug)} dari ${user.name}`"
                 :disabled="slug === SUPER_ADMIN && isSelf(user)"
+                :aria-describedby="
+                  slug === SUPER_ADMIN && isSelf(user) ? 'self-revoke-note' : undefined
+                "
+                :title="slug === SUPER_ADMIN && isSelf(user) ? SELF_REVOKE_NOTE : undefined"
                 @click="revokeTarget = { user, slug }"
               >
                 <span aria-hidden="true">&times;</span>
@@ -230,6 +251,7 @@ function permissionCount(role: RoleResponse): number {
           </div>
           <p
             v-if="canAssign && isSelf(user) && heldSlugs(user).includes(SUPER_ADMIN)"
+            id="self-revoke-note"
             class="mt-2 text-xs text-gray-500 dark:text-gray-400"
           >
             {{ SELF_REVOKE_NOTE }}.
@@ -310,7 +332,7 @@ function permissionCount(role: RoleResponse): number {
     <ConfirmDialog
       :open="Boolean(revokeTarget)"
       title="Cabut peran"
-      :message="`Cabut peran ${revokeTarget ? labelOf(revokeTarget.slug) : ''} dari ${revokeTarget?.user.name ?? ''}? Akses terkait akan hilang pada sesi berikutnya.`"
+      :message="`Cabut peran ${lastRevoke ? labelOf(lastRevoke.slug) : ''} dari ${lastRevoke?.user.name ?? ''}? Akses terkait akan hilang pada sesi berikutnya.`"
       confirm-label="Cabut peran"
       tone="danger"
       :loading="m.revokeRole.isPending.value"
@@ -319,14 +341,14 @@ function permissionCount(role: RoleResponse): number {
     />
     <ConfirmDialog
       :open="Boolean(statusTarget)"
-      :title="statusTarget?.next === 'suspended' ? 'Nonaktifkan staf' : 'Aktifkan staf'"
+      :title="lastStatus?.next === 'suspended' ? 'Nonaktifkan staf' : 'Aktifkan staf'"
       :message="
-        statusTarget?.next === 'suspended'
-          ? `${statusTarget.user.name} tidak akan bisa masuk sampai diaktifkan kembali.`
-          : `${statusTarget?.user.name ?? ''} akan bisa masuk kembali.`
+        lastStatus?.next === 'suspended'
+          ? `${lastStatus.user.name} tidak akan bisa masuk sampai diaktifkan kembali.`
+          : `${lastStatus?.user.name ?? ''} akan bisa masuk kembali.`
       "
-      :confirm-label="statusTarget?.next === 'suspended' ? 'Nonaktifkan' : 'Aktifkan'"
-      :tone="statusTarget?.next === 'suspended' ? 'danger' : 'default'"
+      :confirm-label="lastStatus?.next === 'suspended' ? 'Nonaktifkan' : 'Aktifkan'"
+      :tone="lastStatus?.next === 'suspended' ? 'danger' : 'default'"
       :loading="m.setStatus.isPending.value"
       @confirm="confirmStatus"
       @cancel="statusTarget = null"

@@ -123,6 +123,8 @@ describe('TeamPage', () => {
     await flushPromises()
     const btn = w.get('button[aria-label="Cabut peran Super Admin dari Saya Admin"]')
     expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.attributes('aria-describedby')).toBe('self-revoke-note')
+    expect(w.get('#self-revoke-note').text()).toContain('Anda tidak bisa mencabut peran')
     expect(w.text()).toContain('Anda tidak bisa mencabut peran Super Admin dari akun sendiri')
   })
 
@@ -160,6 +162,31 @@ describe('TeamPage', () => {
         .toasts.value.map((t) => t.message)
         .join(' '),
     ).toContain('hanya dapat diubah oleh Super Admin')
+  })
+
+  async function failAssign(rejection: unknown) {
+    assignRole.mockRejectedValue(rejection)
+    const w = mountPage(ALL)
+    await flushPromises()
+    await w.get('select[aria-label="Tambah peran untuk Budi Support"]').setValue('r-finance')
+    await flushPromises()
+    return useToast().toasts.value.map((t) => t.message)
+  }
+
+  it('HTTP 403 dipetakan ke pesan izin berbahasa Indonesia', async () => {
+    const msgs = await failAssign({
+      response: { status: 403, data: { message: 'insufficient permissions' } },
+    })
+    expect(msgs).toContain('Anda tidak punya izin untuk tindakan ini.')
+    expect(msgs.join(' ')).not.toContain('insufficient')
+  })
+
+  it('error lain memakai fallback Indonesia, bukan pesan backend', async () => {
+    const msgs = await failAssign({
+      response: { status: 500, data: { message: 'internal server error' } },
+    })
+    expect(msgs).toContain('Gagal menambahkan peran.')
+    expect(msgs.join(' ')).not.toContain('internal server error')
   })
 
   it('undang staf mengirim role global tanpa organization_id', async () => {
