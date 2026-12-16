@@ -111,6 +111,63 @@ describe('TenantsPage', () => {
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'Beta' }))
   })
 
+  it('tidak menimpa ketikan yang masuk saat router.replace masih berjalan', async () => {
+    let resolveReplace: () => void = () => {}
+    replace.mockImplementation(
+      (to: { query: Record<string, unknown> }) =>
+        new Promise<void>((resolve) => {
+          resolveReplace = () => {
+            reactiveRoute.query = to.query
+            resolve()
+          }
+        }),
+    )
+    const w = mountPage()
+    await flushPromises()
+    vi.useFakeTimers()
+    const el = w.get('input[type="search"]')
+    await el.setValue('a')
+    await vi.advanceTimersByTimeAsync(400)
+    await el.setValue('ab')
+    resolveReplace()
+    await flushPromises()
+    expect((el.element as HTMLInputElement).value).toBe('ab')
+    await vi.advanceTimersByTimeAsync(400)
+    expect(replace).toHaveBeenLastCalledWith({ query: { search: 'ab' } })
+  })
+
+  it('membatalkan debounce saat unmount sehingga tidak memanggil replace', async () => {
+    const w = mountPage()
+    await flushPromises()
+    vi.useFakeTimers()
+    await w.get('input[type="search"]').setValue('acme')
+    w.unmount()
+    wrapper = null
+    await vi.advanceTimersByTimeAsync(400)
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('mempertahankan param query lain saat menulis search', async () => {
+    reactiveRoute.query = { foo: 'bar' }
+    const w = mountPage()
+    await flushPromises()
+    vi.useFakeTimers()
+    await w.get('input[type="search"]').setValue('acme')
+    await vi.advanceTimersByTimeAsync(400)
+    expect(replace).toHaveBeenLastCalledWith({ query: { foo: 'bar', search: 'acme' } })
+  })
+
+  it('perubahan dari route tidak memicu debounce atau replace', async () => {
+    const w = mountPage()
+    await flushPromises()
+    vi.useFakeTimers()
+    reactiveRoute.query = { search: 'Beta' }
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(400)
+    expect(replace).not.toHaveBeenCalled()
+    expect((w.get('input[type="search"]').element as HTMLInputElement).value).toBe('Beta')
+  })
+
   it('menampilkan state kosong', async () => {
     list.mockResolvedValue({ data: [], meta: { page: 1, per_page: 20, total: 0 } })
     const w = mountPage()

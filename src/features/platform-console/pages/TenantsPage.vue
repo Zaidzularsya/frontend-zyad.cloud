@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import { Search } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
@@ -35,6 +35,10 @@ const page = ref(1)
 const perPage = ref(20)
 
 let timer: ReturnType<typeof setTimeout> | undefined
+// Nilai terakhir yang ditulis halaman ini ke URL; perubahan route bernilai sama diabaikan
+// supaya ketikan yang masuk selama router.replace berjalan tidak tertimpa.
+let lastPushed: string | null = null
+let inputFromRoute = false
 
 function applySearch(value: string) {
   search.value = value
@@ -42,20 +46,34 @@ function applySearch(value: string) {
 }
 
 watch(input, (value) => {
+  if (inputFromRoute) {
+    // Perubahan asal route sudah final: tanpa debounce, tanpa menulis balik ke URL.
+    inputFromRoute = false
+    return
+  }
   clearTimeout(timer)
   timer = setTimeout(() => {
     applySearch(value)
+    lastPushed = value
     // replace, bukan push: mengetik tidak boleh menumpuk riwayat browser.
-    void router.replace({ query: value ? { search: value } : {} })
+    // Param query lain dipertahankan; hanya `search` yang diubah.
+    const next = { ...route.query }
+    if (value) next.search = value
+    else delete next.search
+    void router.replace({ query: next })
   }, SEARCH_DEBOUNCE_MS)
 })
+
+onBeforeUnmount(() => clearTimeout(timer))
 
 // Navigasi dari command palette saat halaman sudah terbuka.
 watch(
   () => queryString(route.query.search),
   (value) => {
+    if (value === lastPushed) return
     if (value === search.value && value === input.value) return
     clearTimeout(timer)
+    if (value !== input.value) inputFromRoute = true
     input.value = value
     applySearch(value)
   },
