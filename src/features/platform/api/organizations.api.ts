@@ -6,6 +6,7 @@ export interface PlatformOrganizationListParams {
   per_page?: number
   search?: string
   type?: string
+  status?: string
 }
 
 export interface PlatformOrganizationSummary {
@@ -14,6 +15,7 @@ export interface PlatformOrganizationSummary {
   slug: string
   type: string
   status: string
+  created_at?: string
 }
 
 export const platformOrganizationsApi = {
