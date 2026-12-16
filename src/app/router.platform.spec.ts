@@ -1,10 +1,14 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteRecordRaw } from 'vue-router'
 
-import { router } from '@/app/router'
 import { platformMenuGroups, platformRoutePermissions } from '@/config/menu'
 import { useAuthStore } from '@/stores/auth.store'
+import { useTenantStore } from '@/stores/tenant.store'
+
+// Router mengimpor banyak modul; diimpor sekali di beforeAll dengan timeout longgar agar tes
+// pertama tidak flaky saat suite penuh berjalan paralel.
+let router: (typeof import('@/app/router'))['router']
 
 type MenuNode = { route?: string; children?: readonly MenuNode[] }
 
@@ -18,8 +22,17 @@ function platformChildren(): RouteRecordRaw[] {
 }
 
 describe('router /platform', () => {
+  beforeAll(async () => {
+    vi.stubGlobal('scrollTo', vi.fn())
+    router = (await import('@/app/router')).router
+  }, 30_000)
+
   beforeEach(() => {
     setActivePinia(createPinia())
+    useTenantStore().hydrate(
+      [{ id: 'platform-org', name: 'Zyad', slug: 'zyad', organizationType: 'platform' }] as never,
+      'platform-org',
+    )
   })
 
   it('setiap route di platformRoutePermissions punya meta.permissions sama dengan peta', () => {
@@ -28,6 +41,16 @@ describe('router /platform', () => {
       expect(record, name).toBeDefined()
       expect(record!.meta.permissions, name).toEqual([expected].flat())
     }
+  })
+
+  it('Dana Tenant mensyaratkan settlement.manage seperti backend', () => {
+    const record = router.getRoutes().find((r) => r.name === 'platform-settlements')
+    expect(record?.meta.permissions).toEqual(['settlement.manage'])
+  })
+
+  it('platform-user-detail mensyaratkan user.read', () => {
+    const record = router.getRoutes().find((r) => r.name === 'platform-user-detail')
+    expect(record?.meta.permissions).toEqual(['user.read'])
   })
 
   it('route kembar /app tidak ikut ditimpa peta platform', () => {

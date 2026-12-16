@@ -485,7 +485,7 @@ const routes: RouteRecordRaw[] = [
         path: 'users/:id',
         name: 'platform-user-detail',
         component: () => import('@/features/users/pages/UserDetailPage.vue'),
-        meta: { title: 'Member Detail' },
+        meta: { title: 'Member Detail', permissions: ['user.read'] },
       },
       {
         path: 'features',
@@ -565,7 +565,7 @@ const routes: RouteRecordRaw[] = [
         path: 'settlements',
         name: 'platform-settlements',
         component: () => import('@/features/settlement/pages/SettlementOverviewPage.vue'),
-        meta: { title: 'Saldo & Setoran', permissions: ['settlement.read'] },
+        meta: { title: 'Saldo & Setoran', permissions: ['settlement.manage'] },
       },
       {
         path: 'storage',

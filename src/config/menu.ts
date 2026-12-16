@@ -213,7 +213,8 @@ export const platformMenuGroups: MenuGroup[] = [
         route: 'platform-settlements',
         icon: Landmark,
         description: 'Saldo pembayaran online per organisasi dan pencatatan setoran manual.',
-        permission: 'settlement.read',
+        // Backend /platform/settlements* mensyaratkan settlement.manage.
+        permission: 'settlement.manage',
         badge: 'payout-pending',
       },
       {
