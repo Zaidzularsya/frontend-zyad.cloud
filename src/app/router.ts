@@ -565,7 +565,7 @@ const routes: RouteRecordRaw[] = [
         path: 'settlements',
         name: 'platform-settlements',
         component: () => import('@/features/settlement/pages/SettlementOverviewPage.vue'),
-        meta: { title: 'Saldo & Setoran', permissions: ['settlement.manage'] },
+        meta: { title: 'Saldo & Setoran', permissions: ['settlement.read'] },
       },
       {
         path: 'storage',

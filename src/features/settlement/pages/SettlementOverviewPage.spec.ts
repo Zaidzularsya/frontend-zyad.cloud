@@ -132,6 +132,7 @@ describe('SettlementOverviewPage', () => {
     expect(wrapper.find('[data-testid="tab-verification"]').exists()).toBe(false)
     await openDetail()
     expect(body().querySelector('[data-testid="submit-entry"]')).toBeNull()
+    expect(body().querySelector('[data-testid="assign-account"]')).toBeNull()
     expect(body().querySelector('[data-testid="kind-adjustment"]')).toBeNull()
     expect(body().textContent).toContain('Transfer Okt')
     expect(payoutApi.listPendingPayoutAccounts).not.toHaveBeenCalled()
@@ -142,6 +143,7 @@ describe('SettlementOverviewPage', () => {
     expect(wrapper.find('[data-testid="tab-verification"]').exists()).toBe(true)
     await openDetail()
     expect(body().querySelector('[data-testid="submit-entry"]')).not.toBeNull()
+    expect(body().querySelector('[data-testid="assign-account"]')).not.toBeNull()
   })
 
   it('searches by organization name', async () => {

@@ -286,7 +286,7 @@ const inputClass =
           penyesuaian {{ formatRupiah(current.adjusted) }}).
         </p>
 
-        <OrgPayoutPanel :organization-id="current.organization_id" />
+        <OrgPayoutPanel :organization-id="current.organization_id" :can-manage="canManage" />
 
         <form
           v-if="canManage"

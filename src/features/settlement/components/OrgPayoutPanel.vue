@@ -15,7 +15,10 @@ import {
   usePlatformBanksQuery,
 } from '@/features/settlement/api/settlement.queries'
 
-const props = defineProps<{ organizationId: string }>()
+// canManage=false: tampilan baca saja (settlement.read); aksi tulis butuh settlement.manage.
+const props = withDefaults(defineProps<{ organizationId: string; canManage?: boolean }>(), {
+  canManage: true,
+})
 const toast = useToast()
 
 const accountsQuery = useOrgPayoutAccountsQuery(computed(() => props.organizationId))
@@ -60,7 +63,12 @@ async function assign(payload: PayoutAccountFormPayload) {
   <section class="space-y-3 rounded-lg border p-4">
     <div class="flex items-center justify-between gap-3">
       <h3 class="font-semibold">Rekening pencairan</h3>
-      <BaseButton variant="outline" data-testid="assign-account" @click="formOpen = true">
+      <BaseButton
+        v-if="canManage"
+        variant="outline"
+        data-testid="assign-account"
+        @click="formOpen = true"
+      >
         Tetapkan rekening
       </BaseButton>
     </div>
@@ -111,6 +119,7 @@ async function assign(payload: PayoutAccountFormPayload) {
   </section>
 
   <PayoutAccountFormModal
+    v-if="canManage"
     :open="formOpen"
     :banks="banksQuery.data.value ?? []"
     title="Tetapkan rekening"
