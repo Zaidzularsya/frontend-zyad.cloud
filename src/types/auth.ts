@@ -1,4 +1,6 @@
 export type Permission =
+  | 'platform.mail.sender.read'
+  | 'platform.mail.sender.manage'
   | 'platform.product.feature.read'
   | 'platform.product.feature.manage'
   | 'user.read'
