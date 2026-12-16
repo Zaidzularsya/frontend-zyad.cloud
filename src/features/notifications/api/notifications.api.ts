@@ -21,6 +21,8 @@ export interface NotificationListMeta {
   limit: number
   offset: number
   count: number
+  /** Belum dikirim API untuk semua daftar (P-12); tampilkan "dari N" hanya bila ada. */
+  total?: number
 }
 
 export interface NotificationTemplateResponse {

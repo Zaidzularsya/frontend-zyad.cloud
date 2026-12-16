@@ -435,7 +435,7 @@ const routes: RouteRecordRaw[] = [
         path: 'notification-templates',
         name: 'platform-notification-templates',
         component: () => import('@/features/notifications/pages/NotificationTemplatesPage.vue'),
-        meta: { title: 'Template Notifikasi' },
+        meta: { title: 'Template Pesan' },
       },
       {
         path: 'notification-logs',
