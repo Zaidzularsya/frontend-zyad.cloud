@@ -54,12 +54,23 @@ function closeAccountMenu(event: MouseEvent) {
   accountMenuOpen.value = false
 }
 
+const menuButtonRef = ref<HTMLButtonElement | null>(null)
+
+// Escape menutup drawer mobile dan mengembalikan fokus ke hamburger.
+function closeDrawerOnEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !app.sidebarOpen) return
+  app.sidebarOpen = false
+  menuButtonRef.value?.focus()
+}
+
 onMounted(() => {
   document.addEventListener('click', closeAccountMenu)
+  document.addEventListener('keydown', closeDrawerOnEscape)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', closeAccountMenu)
+  document.removeEventListener('keydown', closeDrawerOnEscape)
 })
 </script>
 
@@ -68,7 +79,11 @@ onBeforeUnmount(() => {
     class="sticky top-0 z-30 flex h-18 items-center gap-4 border-b bg-white/90 px-4 backdrop-blur dark:bg-gray-950/90 sm:px-6"
   >
     <button
+      ref="menuButtonRef"
+      type="button"
       class="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-900 lg:hidden"
+      aria-label="Buka menu"
+      :aria-expanded="app.sidebarOpen ? 'true' : 'false'"
       @click="app.sidebarOpen = true"
     >
       <Menu class="size-5" />
@@ -84,6 +99,16 @@ onBeforeUnmount(() => {
       <Search class="size-4 text-gray-400" aria-hidden="true" />
       <span class="flex-1">Cari tenant, pengguna, atau menu</span>
       <kbd class="rounded border px-1.5 text-xs text-gray-400">Ctrl K</kbd>
+    </button>
+    <button
+      v-if="isPlatformMode"
+      type="button"
+      data-testid="palette-trigger-mobile"
+      class="grid size-11 shrink-0 place-items-center rounded-lg border bg-gray-50 text-gray-500 hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800 md:hidden"
+      aria-label="Cari tenant, pengguna, atau menu"
+      @click="palette.show()"
+    >
+      <Search class="size-5" aria-hidden="true" />
     </button>
     <label v-else class="relative hidden max-w-md flex-1 md:block">
       <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />

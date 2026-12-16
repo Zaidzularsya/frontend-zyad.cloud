@@ -18,7 +18,10 @@ import { useTenantStore } from '@/stores/tenant.store'
 import { useRoute } from 'vue-router'
 import { useSidebarGroups } from '@/features/platform-console/composables/useSidebarGroups'
 import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
-import { dummySidebarBadges } from '@/features/platform-console/dummy/sidebar-badges'
+import {
+  dummySidebarBadgePending,
+  dummySidebarBadges,
+} from '@/features/platform-console/dummy/sidebar-badges'
 
 const app = useAppStore()
 const auth = useAuthStore()
@@ -42,6 +45,15 @@ const moderationSummary = useModerationSummaryQuery(
 function badgeCount(item: MenuItem): number {
   if (item.badge === 'social-open-reports') return moderationSummary.data.value?.open_reports ?? 0
   return 0
+}
+function badgeLabel(item: MenuItem): string {
+  if (item.badge === 'social-open-reports') return `${badgeCount(item)} laporan terbuka`
+  return String(badgeCount(item))
+}
+function samplePendingId(item: MenuItem): string {
+  return item.badge === 'notification-failed' || item.badge === 'payout-pending'
+    ? dummySidebarBadgePending[item.badge]
+    : ''
 }
 // Badge contoh (bukan data nyata): hanya bila flag dummy aktif.
 function sampleBadgeCount(item: MenuItem): number {
@@ -270,16 +282,18 @@ function closeMobileSidebar() {
               <span
                 v-if="badgeCount(item) > 0"
                 class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white"
-                :aria-label="`${badgeCount(item)} laporan terbuka`"
+                :aria-label="badgeLabel(item)"
               >
                 {{ badgeCount(item) }}
               </span>
               <span
                 v-if="sampleBadgeCount(item) > 0"
-                class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white"
+                class="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed border-amber-400 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:border-amber-500/60 dark:bg-amber-950/40 dark:text-amber-300"
+                :title="`Belum terhubung ke API (${samplePendingId(item)})`"
                 :aria-label="`${sampleBadgeCount(item)} perlu tindakan (data contoh)`"
               >
                 {{ sampleBadgeCount(item) }}
+                <span class="font-medium" aria-hidden="true">contoh</span>
               </span>
             </RouterLink>
 

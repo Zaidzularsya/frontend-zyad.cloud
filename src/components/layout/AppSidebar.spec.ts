@@ -163,4 +163,17 @@ describe('AppSidebar platform collapsible groups', () => {
     const badges = w.findAll('[aria-label$="perlu tindakan (data contoh)"]')
     expect(badges.length).toBe(2)
   })
+
+  it('sample badge: penanda "contoh" terlihat, title merujuk P-xx, gaya netral bukan merah', async () => {
+    dummyFlag.value = true
+    const w = mountSidebar()
+    await flushPromises()
+    const badges = w.findAll('[aria-label$="perlu tindakan (data contoh)"]')
+    const titles = badges.map((b) => b.attributes('title')).sort()
+    expect(titles).toEqual(['Belum terhubung ke API (P-03)', 'Belum terhubung ke API (P-12)'])
+    for (const b of badges) {
+      expect(b.text()).toContain('contoh')
+      expect(b.classes()).not.toContain('bg-red-600')
+    }
+  })
 })

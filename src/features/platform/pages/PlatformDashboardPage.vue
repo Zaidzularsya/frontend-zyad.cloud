@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { Building, Clock, Users } from 'lucide-vue-next'
+import { Building, Users } from 'lucide-vue-next'
 
 import BaseCard from '@/components/ui/BaseCard.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -14,7 +14,6 @@ const auth = useAuthStore()
 // Beranda dipakai semua peran console: kartu dan query hanya untuk data yang boleh dibaca.
 const canReadTenants = computed(() => auth.can('platform.organization.read'))
 const canReadUsers = computed(() => auth.can('user.read'))
-const canSeeRevenue = computed(() => auth.can('invoice.read'))
 
 const organizationsQuery = useQuery({
   queryKey: ['platform', 'organizations', 'count'],
@@ -35,7 +34,7 @@ const metrics = computed(() =>
   [
     {
       visible: canReadTenants.value,
-      label: 'Total Tenant',
+      label: 'Total tenant',
       value: totalTenants.value,
       loading: organizationsQuery.isLoading.value,
       error: organizationsQuery.isError.value,
@@ -43,7 +42,7 @@ const metrics = computed(() =>
     },
     {
       visible: canReadUsers.value,
-      label: 'Total Platform User',
+      label: 'Total pengguna',
       value: totalPlatformUsers.value,
       loading: platformUsersQuery.isLoading.value,
       error: platformUsersQuery.isError.value,
@@ -52,12 +51,12 @@ const metrics = computed(() =>
   ].filter((metric) => metric.visible),
 )
 
-const hasAnyCard = computed(() => metrics.value.length > 0 || canSeeRevenue.value)
+const hasAnyCard = computed(() => metrics.value.length > 0)
 </script>
 
 <template>
   <div class="space-y-6">
-    <PageHeader title="Platform Overview" description="Ringkasan console sesuai peran Anda." />
+    <PageHeader title="Beranda" description="Ringkasan console sesuai peran Anda." />
 
     <BaseCard v-if="!hasAnyCard">
       <p class="text-sm text-gray-600 dark:text-gray-300">
@@ -81,25 +80,6 @@ const hasAnyCard = computed(() => metrics.value.length > 0 || canSeeRevenue.valu
         />
         <p v-else-if="metric.error" class="mt-1 text-sm text-red-500">Gagal memuat</p>
         <p v-else class="mt-1 text-2xl font-bold">{{ metric.value?.toLocaleString('id-ID') }}</p>
-      </BaseCard>
-
-      <BaseCard v-if="canSeeRevenue" class="border-dashed">
-        <div class="flex items-start justify-between">
-          <span
-            class="grid size-11 place-items-center rounded-xl bg-gray-100 text-gray-400 dark:bg-gray-800"
-          >
-            <Clock class="size-5" />
-          </span>
-          <span
-            class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500 dark:bg-gray-800"
-          >
-            Segera hadir
-          </span>
-        </div>
-        <p class="mt-5 text-sm text-gray-500">Platform Revenue</p>
-        <p class="mt-1 text-sm text-gray-400">
-          Menunggu endpoint agregasi revenue platform di backend.
-        </p>
       </BaseCard>
     </div>
   </div>

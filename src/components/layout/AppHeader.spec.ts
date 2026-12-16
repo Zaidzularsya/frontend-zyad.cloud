@@ -12,6 +12,8 @@ vi.mock('vue-router', () => ({
 
 import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
+import { useAppStore } from '@/stores/app.store'
+import { useCommandPalette as usePalette } from '@/features/platform-console/composables/useCommandPalette'
 import AppHeader from './AppHeader.vue'
 
 describe('AppHeader avatar menu', () => {
@@ -88,5 +90,68 @@ describe('AppHeader mode platform', () => {
     })
     expect(w.text()).not.toContain('Cari tenant, pengguna, atau menu')
     expect(w.find('input[type="search"]').exists()).toBe(true)
+  })
+
+  it('tombol ikon pencarian untuk layar kecil membuka palette dengan target sentuh 44px', async () => {
+    const w = mountPlatform({ roles: ['platform_sales'], permissions: [] })
+    const btn = w.find('[data-testid="palette-trigger-mobile"]')
+    expect(btn.exists()).toBe(true)
+    expect(btn.attributes('aria-label')).toBe('Cari tenant, pengguna, atau menu')
+    expect(btn.classes()).toContain('md:hidden')
+    expect(btn.classes()).toContain('size-11')
+    await btn.trigger('click')
+    expect(usePalette().open.value).toBe(true)
+    routeState.path = '/app/dashboard'
+  })
+
+  it('tombol ikon pencarian tidak ada di mode /app', () => {
+    routeState.path = '/app/dashboard'
+    setActivePinia(createPinia())
+    useAuthStore().user = { name: 'Budi', email: 'b@x.id', permissions: [] } as never
+    const w = mount(AppHeader, {
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    expect(w.find('[data-testid="palette-trigger-mobile"]').exists()).toBe(false)
+  })
+})
+
+describe('AppHeader hamburger dan Escape', () => {
+  function mountTenant() {
+    routeState.path = '/app/dashboard'
+    setActivePinia(createPinia())
+    useAuthStore().user = { name: 'Budi', email: 'b@x.id', permissions: [] } as never
+    return mount(AppHeader, {
+      attachTo: document.body,
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+  }
+
+  it('hamburger punya nama aksesibel dan aria-expanded', async () => {
+    const w = mountTenant()
+    const btn = w.find('[aria-label="Buka menu"]')
+    expect(btn.exists()).toBe(true)
+    expect(btn.attributes('aria-expanded')).toBe('false')
+    await btn.trigger('click')
+    expect(btn.attributes('aria-expanded')).toBe('true')
+    w.unmount()
+  })
+
+  it('Escape menutup drawer dan mengembalikan fokus ke hamburger', async () => {
+    const w = mountTenant()
+    const app = useAppStore()
+    app.sidebarOpen = true
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await w.vm.$nextTick()
+    expect(app.sidebarOpen).toBe(false)
+    expect(document.activeElement).toBe(w.find('[aria-label="Buka menu"]').element)
+    w.unmount()
+  })
+
+  it('Escape tanpa drawer terbuka tidak memindahkan fokus', async () => {
+    const w = mountTenant()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await w.vm.$nextTick()
+    expect(document.activeElement).not.toBe(w.find('[aria-label="Buka menu"]').element)
+    w.unmount()
   })
 })

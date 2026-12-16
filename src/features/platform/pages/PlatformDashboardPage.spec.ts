@@ -36,6 +36,9 @@ describe('PlatformDashboardPage per peran', () => {
   it('deskripsi netral, bukan teks khusus Super Admin', async () => {
     const w = await render(['super_admin'], ['platform.organization.read', 'user.read'])
     expect(w.text()).toContain('Ringkasan console sesuai peran Anda.')
+    expect(w.text()).toContain('Beranda')
+    expect(w.text()).not.toContain('Platform Overview')
+    expect(w.text()).not.toContain('Total Platform User')
     expect(w.text()).not.toContain('Super Admin dashboard')
   })
 
@@ -44,7 +47,7 @@ describe('PlatformDashboardPage per peran', () => {
     expect(api.organizations).not.toHaveBeenCalled()
     expect(api.users).not.toHaveBeenCalled()
     expect(w.text()).not.toContain('Gagal memuat')
-    expect(w.text()).not.toContain('Total Tenant')
+    expect(w.text()).not.toContain('Total tenant')
     expect(w.text()).toContain('menu di samping')
   })
 
@@ -53,18 +56,20 @@ describe('PlatformDashboardPage per peran', () => {
       ['platform_support'],
       ['platform.console.access', 'platform.organization.read', 'user.read'],
     )
-    expect(w.text()).toContain('Total Tenant')
+    expect(w.text()).toContain('Total tenant')
     expect(w.text()).toContain('12')
     expect(w.text()).toContain('34')
+    expect(w.text()).toContain('Total pengguna')
     expect(w.text()).not.toContain('menu di samping')
   })
 
-  it('Finance: hanya kartu pendapatan, tanpa memanggil API tenant/pengguna', async () => {
+  it('Finance: tanpa kartu (pendapatan hadir di Fase 3) dan tanpa memanggil API tenant/pengguna', async () => {
     const w = await render(['platform_finance'], ['platform.console.access', 'invoice.read'])
     expect(api.organizations).not.toHaveBeenCalled()
     expect(api.users).not.toHaveBeenCalled()
-    expect(w.text()).not.toContain('Total Tenant')
-    expect(w.text()).toContain('Platform Revenue')
+    expect(w.text()).not.toContain('Total tenant')
+    expect(w.text()).not.toContain('Platform Revenue')
+    expect(w.text()).toContain('menu di samping')
   })
 
   it('Marketing: tanpa kartu, arahan ke menu', async () => {

@@ -36,4 +36,12 @@ describe('TabBar', () => {
     expect(w.emitted('update:modelValue')?.[0]).toEqual(['b'])
     w.unmount()
   })
+
+  it('tidak membuat scrollbar vertikal: overflow-y disembunyikan, scroll horizontal tetap', () => {
+    const w = make()
+    const cls = w.find('[role="tablist"]').classes()
+    expect(cls).toContain('overflow-x-auto')
+    expect(cls).toContain('overflow-y-hidden')
+    w.unmount()
+  })
 })
