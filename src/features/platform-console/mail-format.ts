@@ -51,10 +51,10 @@ const MAIL_ERROR_RULES: Array<[RegExp, string]> = [
   [/no such host/, 'Host SMTP tidak ditemukan. Periksa penulisan host.'],
   [/connection refused/, 'Koneksi ditolak server. Periksa host dan port.'],
   [/timeout|deadline exceeded/, TIMEOUT_MSG],
-  [/535|authentication|\bauth\b/, 'Login SMTP gagal. Periksa username dan password.'],
+  [/\b535\b|authentication|\bauth\b/, 'Login SMTP gagal. Periksa username dan password.'],
   [/x509|certificate/, 'Sertifikat TLS server tidak valid.'],
   [
-    /550|553|sender/,
+    /\b550\b|\b553\b|sender/,
     'Server menolak alamat pengirim. Pastikan domain pengirim sudah diverifikasi di penyedia SMTP.',
   ],
 ]

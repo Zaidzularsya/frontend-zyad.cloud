@@ -60,6 +60,8 @@ export function useMailMutations() {
     testSender: useMutation({
       mutationFn: (v: { category: MailCategory; to?: string }) =>
         mailApi.testSender(v.category, v.to),
+      // Uji pengirim (sumber db) mencatat last_test_* pada transport.
+      onSuccess: refreshAll,
     }),
   }
 }

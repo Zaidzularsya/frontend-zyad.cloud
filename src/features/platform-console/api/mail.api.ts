@@ -89,7 +89,10 @@ export const mailApi = {
     return res.data.data
   },
   async testTransport(id: string, to?: string): Promise<MailTestResult> {
-    const res = await http.post<Envelope<MailTestResult>>(`${BASE}/transports/${id}/test`, { to })
+    const res = await http.post<Envelope<MailTestResult>>(
+      `${BASE}/transports/${id}/test`,
+      to ? { to } : {},
+    )
     return res.data.data
   },
   async listSenders(): Promise<MailSenderSlot[]> {
@@ -101,9 +104,10 @@ export const mailApi = {
     return res.data.data
   },
   async testSender(category: MailCategory, to?: string): Promise<MailTestResult> {
-    const res = await http.post<Envelope<MailTestResult>>(`${BASE}/senders/${category}/test`, {
-      to,
-    })
+    const res = await http.post<Envelope<MailTestResult>>(
+      `${BASE}/senders/${category}/test`,
+      to ? { to } : {},
+    )
     return res.data.data
   },
 }

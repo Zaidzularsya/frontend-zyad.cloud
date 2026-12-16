@@ -42,6 +42,17 @@ describe('mailErrorMessage', () => {
   })
 })
 
+describe('mailErrorMessage kode numerik', () => {
+  it('angka di dalam IP/port bukan kode SMTP', () => {
+    expect(mailErrorMessage('dial tcp 10.0.5.50:587: connection reset')).toBe(
+      'Server SMTP menolak pengiriman.',
+    )
+    expect(mailErrorMessage('dial tcp 10.0.5.35:1550: connection reset')).toBe(
+      'Server SMTP menolak pengiriman.',
+    )
+  })
+})
+
 describe('senderDisplay', () => {
   it('menggabungkan nama dan email', () => {
     expect(senderDisplay('Zyad Cloud', 'noreply@example.test')).toBe(

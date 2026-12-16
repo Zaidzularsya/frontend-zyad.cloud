@@ -62,6 +62,14 @@ describe('mailApi', () => {
     })
   })
 
+  it('test tanpa alamat mengirim body kosong', async () => {
+    h.post.mockResolvedValue(ok({ status: 'ok' }))
+    await mailApi.testTransport('t1')
+    await mailApi.testSender('billing', '')
+    expect(h.post).toHaveBeenNthCalledWith(1, '/platform/mail/transports/t1/test', {})
+    expect(h.post).toHaveBeenNthCalledWith(2, '/platform/mail/senders/billing/test', {})
+  })
+
   it('listSenders GET', async () => {
     h.get.mockResolvedValue(ok([{ category: 'billing' }]))
     await expect(mailApi.listSenders()).resolves.toEqual([{ category: 'billing' }])
