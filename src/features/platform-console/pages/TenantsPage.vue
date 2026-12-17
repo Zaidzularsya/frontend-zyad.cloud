@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import { Search } from 'lucide-vue-next'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import PageHeader from '@/components/common/PageHeader.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -14,6 +14,9 @@ import {
   platformOrganizationsApi,
   type PlatformOrganizationSummary,
 } from '@/features/platform/api/organizations.api'
+import DummyDataBadge from '@/features/platform-console/components/DummyDataBadge.vue'
+import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
+import { sampleTenantListExtras } from '@/features/platform-console/dummy/tenants'
 import {
   STATUS_OPTIONS,
   STATUS_TONE,
@@ -23,6 +26,8 @@ import {
 import { formatDate } from '@/lib/utils'
 
 const SEARCH_DEBOUNCE_MS = 300
+
+const showSample = isConsoleDummyEnabled()
 
 const route = useRoute()
 const router = useRouter()
@@ -171,12 +176,24 @@ function createdLabel(org: PlatformOrganizationSummary) {
                 <th class="px-5 py-3 font-medium">Status</th>
                 <th class="px-5 py-3 font-medium">Tipe</th>
                 <th class="px-5 py-3 font-medium">Dibuat</th>
+                <template v-if="showSample">
+                  <th class="px-5 py-3 font-medium">
+                    Paket <DummyDataBadge pending-id="P-01" class="ml-1 align-middle" />
+                  </th>
+                  <th class="px-5 py-3 font-medium">Pengguna</th>
+                  <th class="px-5 py-3 font-medium">Aktivitas terakhir</th>
+                </template>
               </tr>
             </thead>
             <tbody class="divide-y">
               <tr v-for="org in rows" :key="org.id">
                 <td class="px-5 py-3">
-                  <p class="font-medium text-gray-900 dark:text-white">{{ org.name }}</p>
+                  <RouterLink
+                    :to="{ name: 'platform-tenant-detail', params: { id: org.id } }"
+                    class="font-medium text-gray-900 hover:underline dark:text-white"
+                  >
+                    {{ org.name }}
+                  </RouterLink>
                   <p class="text-xs text-gray-500">{{ org.slug }}</p>
                 </td>
                 <td class="px-5 py-3">
@@ -187,16 +204,31 @@ function createdLabel(org: PlatformOrganizationSummary) {
                 </td>
                 <td class="px-5 py-3">{{ typeLabel(org.type) }}</td>
                 <td class="px-5 py-3 tabular-nums">{{ createdLabel(org) }}</td>
+                <template v-if="showSample">
+                  <td class="px-5 py-3">{{ sampleTenantListExtras(org.id).plan }}</td>
+                  <td class="px-5 py-3 tabular-nums">{{ sampleTenantListExtras(org.id).users }}</td>
+                  <td class="px-5 py-3 tabular-nums">
+                    {{ formatDate(sampleTenantListExtras(org.id).lastActivity) }}
+                  </td>
+                </template>
               </tr>
             </tbody>
           </table>
         </div>
 
+        <div v-if="showSample" class="border-t px-4 py-2 md:hidden">
+          <DummyDataBadge pending-id="P-01" />
+        </div>
         <ul data-testid="tenants-cards" class="divide-y border-t md:hidden">
           <li v-for="org in rows" :key="org.id" class="space-y-2 px-4 py-3">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <p class="truncate font-medium text-gray-900 dark:text-white">{{ org.name }}</p>
+                <RouterLink
+                  :to="{ name: 'platform-tenant-detail', params: { id: org.id } }"
+                  class="block truncate font-medium text-gray-900 hover:underline dark:text-white"
+                >
+                  {{ org.name }}
+                </RouterLink>
                 <p class="truncate text-xs text-gray-500">{{ org.slug }}</p>
               </div>
               <StatusBadge
@@ -205,6 +237,10 @@ function createdLabel(org: PlatformOrganizationSummary) {
               />
             </div>
             <p class="text-xs text-gray-500">{{ typeLabel(org.type) }} · {{ createdLabel(org) }}</p>
+            <p v-if="showSample" class="text-xs text-gray-500">
+              {{ sampleTenantListExtras(org.id).plan }} ·
+              {{ sampleTenantListExtras(org.id).users }} pengguna
+            </p>
           </li>
         </ul>
 

@@ -120,7 +120,10 @@ describe('CommandPalette', () => {
     await flushPromises()
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await flushPromises()
-    expect(push).toHaveBeenCalledWith({ name: 'platform-tenants', query: { search: 'Acme' } })
+    expect(push).toHaveBeenCalledWith({
+      name: 'platform-tenant-detail',
+      params: { id: 'o1' },
+    })
     expect(useCommandPalette().open.value).toBe(false)
   })
 

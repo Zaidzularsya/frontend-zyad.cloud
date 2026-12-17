@@ -426,6 +426,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Tenant' },
       },
       {
+        path: 'tenants/:id',
+        name: 'platform-tenant-detail',
+        component: () => import('@/features/platform-console/pages/TenantDetailPage.vue'),
+        meta: { title: 'Detail Tenant', permissions: ['platform.organization.read'] },
+      },
+      {
         path: 'team',
         name: 'platform-team',
         component: () => import('@/features/platform-console/pages/TeamPage.vue'),

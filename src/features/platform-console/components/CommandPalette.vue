@@ -93,8 +93,7 @@ const tenantItems = computed<PaletteItem[]>(() =>
     key: `tenant:${org.id}`,
     label: org.name,
     hint: org.slug,
-    // Belum ada halaman detail tenant: arahkan ke daftar dengan filter pencarian.
-    go: () => router.push({ name: 'platform-tenants', query: { search: org.name } }),
+    go: () => router.push({ name: 'platform-tenant-detail', params: { id: org.id } }),
   })),
 )
 

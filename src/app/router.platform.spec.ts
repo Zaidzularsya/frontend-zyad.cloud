@@ -54,6 +54,12 @@ describe('router /platform', () => {
     expect(record?.meta.permissions).toEqual(['platform.mail.sender.read'])
   })
 
+  it('platform-tenant-detail mensyaratkan platform.organization.read', () => {
+    const record = router.getRoutes().find((r) => r.name === 'platform-tenant-detail')
+    expect(record?.path).toBe('/platform/tenants/:id')
+    expect(record?.meta.permissions).toEqual(['platform.organization.read'])
+  })
+
   it('platform-user-detail mensyaratkan user.read', () => {
     const record = router.getRoutes().find((r) => r.name === 'platform-user-detail')
     expect(record?.meta.permissions).toEqual(['user.read'])
