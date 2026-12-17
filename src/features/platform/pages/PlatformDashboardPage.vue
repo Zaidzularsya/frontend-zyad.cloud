@@ -43,9 +43,11 @@ const now = new Date()
 const dummyEnabled = isConsoleDummyEnabled()
 
 type Status = 'loading' | 'error' | 'ready'
-function statusOf(q: { isLoading: { value: boolean }; isError: { value: boolean } }): Status {
-  if (q.isLoading.value) return 'loading'
+// Tanpa data dianggap memuat (termasuk query paused/offline), bukan siap: angka kosong
+// tidak boleh terbaca sebagai 0 atau "antrean bersih".
+function statusOf(q: { isError: { value: boolean }; data: { value: unknown } }): Status {
   if (q.isError.value) return 'error'
+  if (q.data.value === undefined) return 'loading'
   return 'ready'
 }
 
@@ -222,7 +224,9 @@ function count(n: number | undefined | null): string | null {
             label="Lead baru 7 hari"
             :value="count(leads.data.value?.current)"
             :status="statusOf(leads)"
-            :context="`7 hari sebelumnya: ${leads.data.value?.previous ?? 0}`"
+            :context="
+              leads.data.value ? `7 hari sebelumnya: ${leads.data.value.previous}` : undefined
+            "
             :to="{ name: 'platform-crm-leads' }"
             @retry="leads.refetch()"
           />

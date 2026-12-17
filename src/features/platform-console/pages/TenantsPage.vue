@@ -74,6 +74,9 @@ watch(input, (value) => {
     const next = { ...route.query }
     if (value) next.search = value
     else delete next.search
+    // Tulis status yang sedang dipilih, bukan sisa nilai awal dari URL.
+    if (status.value) next.status = status.value
+    else delete next.status
     void router.replace({ query: next })
   }, SEARCH_DEBOUNCE_MS)
 })

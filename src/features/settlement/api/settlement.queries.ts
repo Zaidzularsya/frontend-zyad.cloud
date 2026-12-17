@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, type Ref } from 'vue'
 
+import { pendingPayoutCountKey } from '@/features/platform-console/api/dashboard.queries'
 import {
   settlementApi,
   type AssignPayoutAccountPayload,
@@ -124,7 +125,11 @@ export function useVerifyPayoutAccountMutation() {
   return useMutation({
     mutationFn: ({ id, note }: { id: string; note?: string }) =>
       settlementApi.verifyPayoutAccount(id, note),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: settlementKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: settlementKeys.all }),
+        queryClient.invalidateQueries({ queryKey: pendingPayoutCountKey }),
+      ]),
   })
 }
 
@@ -133,7 +138,11 @@ export function useRejectPayoutAccountMutation() {
   return useMutation({
     mutationFn: ({ id, note }: { id: string; note: string }) =>
       settlementApi.rejectPayoutAccount(id, note),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: settlementKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: settlementKeys.all }),
+        queryClient.invalidateQueries({ queryKey: pendingPayoutCountKey }),
+      ]),
   })
 }
 

@@ -117,6 +117,25 @@ describe('PlatformDashboardPage', () => {
     expect(w.text()).not.toContain('Peran:')
   })
 
+  it('query tanpa data (paused/offline) dianggap memuat: tidak bersih, tidak ada angka 0', async () => {
+    h.q = {
+      overview: {},
+      payout: {},
+      moderation: {},
+      'tenant-active': {},
+      'tenant-suspended': {},
+      recent: {},
+      leads: {},
+      deals: {},
+      quotations: {},
+      submissions: {},
+    }
+    const w = await render(ALL)
+    expect(w.text()).not.toContain('Semua antrean bersih')
+    expect(w.text()).not.toContain('7 hari sebelumnya')
+    expect(w.find('[aria-busy="true"]').exists()).toBe(true)
+  })
+
   it('super admin dengan semua sumber 0 menampilkan Semua antrean bersih', async () => {
     const w = await render(ALL)
     expect(w.text()).toContain('Semua antrean bersih')

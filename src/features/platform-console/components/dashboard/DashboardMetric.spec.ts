@@ -49,12 +49,22 @@ describe('DashboardMetric', () => {
     expect(w.text()).toContain('8')
   })
 
-  it('money memberi tabular-nums', () => {
+  it('money menambah break-words pada angka, tanpa money tidak', () => {
+    const base = { label: 'Piutang', value: 'Rp 1.000', status: 'ready' as const }
+    const withMoney = mount(DashboardMetric, { props: { ...base, money: true }, global })
+    const without = mount(DashboardMetric, { props: base, global })
+    expect(withMoney.html()).toContain('break-words')
+    expect(without.html()).not.toContain('break-words')
+    expect(withMoney.html()).toContain('tabular-nums')
+  })
+
+  it('value null dengan to tidak merender link "label: null"', () => {
     const w = mount(DashboardMetric, {
-      props: { label: 'Piutang', value: 'Rp 1.000', money: true, status: 'ready' },
+      props: { label: 'Tenant aktif', value: null, to: '/tenants', status: 'ready' },
       global,
     })
-    expect(w.html()).toContain('tabular-nums')
+    expect(w.findComponent(RouterLinkStub).exists()).toBe(false)
+    expect(w.html()).not.toContain('null')
   })
 
   it('samplePendingId menampilkan chip Data contoh', () => {

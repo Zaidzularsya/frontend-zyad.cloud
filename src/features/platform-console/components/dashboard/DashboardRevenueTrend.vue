@@ -6,6 +6,7 @@ import VueApexCharts from 'vue3-apexcharts/core'
 import 'apexcharts/bar'
 import type { ApexOptions } from 'apexcharts'
 
+import { compactRupiah } from '@/features/platform-console/dashboard-format'
 import { formatCurrency } from '@/lib/utils'
 import { useAppStore } from '@/stores/app.store'
 
@@ -18,13 +19,6 @@ const palette = computed(() =>
     ? { bar: '#38bdf8', text: '#9ca3af', grid: '#1f2937' }
     : { bar: '#0369a1', text: '#6b7280', grid: '#e5e7eb' },
 )
-
-// Sumbu Y diringkas (Rp 42 jt) agar tidak melebar di layar kecil.
-function compactRupiah(value: number): string {
-  if (value >= 1_000_000_000) return `Rp ${Math.round(value / 100_000_000) / 10} M`
-  if (value >= 1_000_000) return `Rp ${Math.round(value / 100_000) / 10} jt`
-  return formatCurrency(value)
-}
 
 const series = computed(() => [
   { name: 'Pendapatan', data: props.data.map((p) => ({ x: p.month, y: p.amount })) },

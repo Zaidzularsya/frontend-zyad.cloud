@@ -1,3 +1,5 @@
+import { formatCurrency } from '@/lib/utils'
+
 export type Greeting = 'Selamat pagi' | 'Selamat siang' | 'Selamat sore' | 'Selamat malam'
 
 const TZ = 'Asia/Jakarta'
@@ -137,7 +139,9 @@ export function buildActionItems(sources: ActionSource[]): {
     const source = sources.find((s) => s.key === key)
     if (!source) continue
     const meta = ACTION_META[key]
-    if (source.status === 'ready') {
+    // Sumber 'ready' tanpa angka diperlakukan memuat, bukan 0.
+    const status = source.status === 'ready' && source.count === null ? 'loading' : source.status
+    if (status === 'ready') {
       const count = source.count ?? 0
       if (count <= 0) continue
       items.push({
@@ -154,12 +158,22 @@ export function buildActionItems(sources: ActionSource[]): {
         text: meta.label,
         actionLabel: meta.actionLabel,
         destination: meta.destination,
-        status: source.status,
+        status,
         ...(source.sample ? { sample: source.sample } : {}),
       })
     }
   }
-  const allClear =
-    sources.length > 0 && sources.every((s) => s.status === 'ready' && (s.count ?? 0) <= 0)
+  const allClear = sources.length > 0 && sources.every((s) => s.status === 'ready' && s.count === 0)
   return { items, allClear }
+}
+
+function compactDecimal(n: number): string {
+  return n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
+}
+
+/** Sumbu Y diringkas (Rp 42 jt) agar tidak melebar di layar kecil; desimal id-ID memakai koma. */
+export function compactRupiah(value: number): string {
+  if (value >= 1_000_000_000) return `Rp ${compactDecimal(value / 1e9)} M`
+  if (value >= 1_000_000) return `Rp ${compactDecimal(value / 1e6)} jt`
+  return formatCurrency(value)
 }

@@ -14,6 +14,8 @@ import { jakartaDateRange } from '../dashboard-format'
 
 const STALE_TIME = 60_000
 
+export const pendingPayoutCountKey = ['platform-dashboard', 'pending-payout-count'] as const
+
 export function useDashboardOverviewQuery() {
   const auth = useAuthStore()
   return useQuery({
@@ -28,7 +30,7 @@ export function useDashboardOverviewQuery() {
 export function usePendingPayoutCountQuery(enabled: () => boolean = () => true) {
   const auth = useAuthStore()
   return useQuery({
-    queryKey: ['platform-dashboard', 'pending-payout-count'],
+    queryKey: pendingPayoutCountKey,
     queryFn: async () =>
       (await settlementApi.listPendingPayoutAccounts({ page: 1, per_page: 1 })).meta.total,
     enabled: computed(() => enabled() && auth.can('settlement.manage')),

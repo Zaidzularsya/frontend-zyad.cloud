@@ -221,6 +221,19 @@ describe('TenantsPage', () => {
     expect(replace).toHaveBeenLastCalledWith({ query: { foo: 'bar', search: 'acme' } })
   })
 
+  it('menulis search tidak membawa status basi dari URL', async () => {
+    reactiveRoute.query = { status: 'suspended' }
+    const w = mountPage()
+    await flushPromises()
+    await w.get('select').setValue('')
+    vi.useFakeTimers()
+    await w.get('input[type="search"]').setValue('acme')
+    await vi.advanceTimersByTimeAsync(400)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(replace).toHaveBeenLastCalledWith({ query: { search: 'acme' } })
+  })
+
   it('perubahan dari route tidak memicu debounce atau replace', async () => {
     const w = mountPage()
     await flushPromises()

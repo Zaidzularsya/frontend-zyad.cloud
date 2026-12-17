@@ -47,9 +47,13 @@ const linkClass =
         class="mt-1 text-2xl font-semibold text-gray-900 tabular-nums dark:text-gray-100"
         :class="{ 'break-words': money }"
       >
-        <RouterLink v-if="to" :to="to" :aria-label="`${label}: ${value}`" :class="linkClass">{{
-          value
-        }}</RouterLink>
+        <RouterLink
+          v-if="to && value !== null"
+          :to="to"
+          :aria-label="`${label}: ${value}`"
+          :class="linkClass"
+          >{{ value }}</RouterLink
+        >
         <template v-else>{{ value }}</template>
       </p>
       <p v-if="context" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ context }}</p>

@@ -82,6 +82,16 @@ describe('dashboard.queries', () => {
     expect(h.overview).not.toHaveBeenCalled()
   })
 
+  it('dengan contract.read, overview dipanggil dan datanya diteruskan', async () => {
+    h.perms.add('contract.read')
+    const data = { failed_sends: [], unpaid: { count: 1 } }
+    h.overview.mockResolvedValue(data)
+    const q = run(() => useDashboardOverviewQuery())
+    await flushPromises()
+    expect(h.overview).toHaveBeenCalledTimes(1)
+    expect(q.data.value).toEqual(data)
+  })
+
   it('tanpa permission, tidak ada request terkirim', async () => {
     run(() => {
       usePendingPayoutCountQuery()
