@@ -51,7 +51,8 @@ const mismatch = computed(
     (form.port === 587 && form.security === 'ssl'),
 )
 
-const { skipNextRefocus } = useModalFocusReturn(() => props.open)
+const nameInput = ref<HTMLInputElement | null>(null)
+const { skipNextRefocus } = useModalFocusReturn(() => props.open, nameInput)
 const FIELD_NAMES = ['name', 'host', 'port', 'security', 'username', 'password']
 
 watch(
@@ -90,8 +91,8 @@ function validate(): boolean {
   const errs: Record<string, string> = {}
   if (!form.name.trim()) errs.name = 'wajib diisi'
   if (!form.host.trim()) errs.host = 'wajib diisi'
-  if (!form.username.trim()) errs.username = 'wajib diisi'
-  if (!isEdit.value && !form.password) errs.password = 'wajib diisi'
+  // Keamanan "Tanpa" boleh tanpa kredensial; password baru wajib hanya bila ada username.
+  if (!isEdit.value && form.username.trim() && !form.password) errs.password = 'wajib diisi'
   fieldErrors.value = errs
   return Object.keys(errs).length === 0
 }
@@ -115,6 +116,8 @@ async function submit() {
       ? await mutations.updateTransport.mutateAsync({ id: props.transport.id, payload })
       : await mutations.createTransport.mutateAsync(payload)
     toast.success('Server SMTP disimpan')
+    // Ditutup saat request berjalan: jangan memicu alur lanjutan (mis. membuka modal uji).
+    if (!props.open) return
     // Halaman membuka modal lain; fokusnya diambil modal itu sendiri.
     skipNextRefocus()
     emit('saved', saved)
@@ -150,6 +153,7 @@ const INPUT =
         <label for="mt-name" class="mb-1 block text-sm font-medium">Nama</label>
         <input
           id="mt-name"
+          ref="nameInput"
           v-model="form.name"
           type="text"
           :class="INPUT"
@@ -273,7 +277,7 @@ const INPUT =
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <BaseButton variant="outline" @click="emit('close')">Batal</BaseButton>
         <BaseButton type="submit" :disabled="isPending">
-          {{ isPending ? 'Menyimpan...' : 'Simpan' }}
+          {{ isPending ? 'Menyimpan…' : 'Simpan' }}
         </BaseButton>
       </div>
     </form>

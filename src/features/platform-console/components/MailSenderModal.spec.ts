@@ -151,4 +151,20 @@ describe('MailSenderModal', () => {
     expect(el('ms-from-email-error').textContent).toContain('format email tidak valid')
     expect(el('ms-from-email').getAttribute('aria-describedby')).toContain('ms-from-email-error')
   })
+
+  it('focuses the first field on open', async () => {
+    await mountModal()
+    expect(document.activeElement).toBe(el('ms-from-name'))
+  })
+
+  it('shows ellipsis progress label while saving', async () => {
+    let resolve!: (v: unknown) => void
+    saveSender.mockReturnValue(new Promise((r) => (resolve = r)))
+    await mountModal()
+    await submit()
+    const btn = [...document.querySelectorAll('button')].find((b) => b.type === 'submit')!
+    expect(btn.textContent).toContain('Menyimpan…')
+    resolve(SLOT.sender)
+    await flushPromises()
+  })
 })

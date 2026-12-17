@@ -46,7 +46,8 @@ const preview = computed(() => {
   return `Penerima akan melihat: ${senderDisplay(form.from_name, from)}. Tombol Balas akan menuju ${reply}.`
 })
 
-const { skipNextRefocus } = useModalFocusReturn(() => props.open)
+const fromNameInput = ref<HTMLInputElement | null>(null)
+const { skipNextRefocus } = useModalFocusReturn(() => props.open, fromNameInput)
 const FIELD_NAMES = ['from_name', 'from_email', 'reply_to_name', 'reply_to_email']
 const FIELD_IDS: Record<string, string> = {
   from_name: 'ms-from-name',
@@ -153,6 +154,7 @@ const HELP = 'mt-1 text-xs text-gray-500 dark:text-gray-400'
         <label for="ms-from-name" class="mb-1 block text-sm font-medium">Nama pengirim</label>
         <input
           id="ms-from-name"
+          ref="fromNameInput"
           v-model="form.from_name"
           type="text"
           :class="INPUT"
@@ -242,7 +244,7 @@ const HELP = 'mt-1 text-xs text-gray-500 dark:text-gray-400'
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <BaseButton variant="outline" @click="emit('close')">Batal</BaseButton>
         <BaseButton type="submit" :disabled="isPending">
-          {{ isPending ? 'Menyimpan...' : 'Simpan' }}
+          {{ isPending ? 'Menyimpan…' : 'Simpan' }}
         </BaseButton>
       </div>
     </form>

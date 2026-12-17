@@ -218,4 +218,74 @@ describe('MailTransportModal', () => {
     await submit()
     expect(document.querySelector('[role="alert"]')!.textContent).toContain('Status tidak valid')
   })
+
+  it('focuses the first field on open', async () => {
+    await mountModal()
+    expect(document.activeElement).toBe(el('mt-name'))
+  })
+
+  it('create with security none and no credentials sends empty username and password', async () => {
+    createTransport.mockResolvedValue({ ...TRANSPORT, id: 'new' })
+    await mountModal()
+    await type('mt-name', 'Lokal')
+    await type('mt-host', 'smtp.example.test')
+    await pick('mt-port', '25')
+    await pick('mt-security', 'none')
+    await submit()
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({ security: 'none', username: '', password: '' }),
+    )
+  })
+
+  it('create with a username still requires a password', async () => {
+    await mountModal()
+    await type('mt-name', 'a')
+    await type('mt-host', 'smtp.example.test')
+    await type('mt-username', 'u')
+    await submit()
+    expect(document.getElementById('mt-password-error')).not.toBeNull()
+    expect(createTransport).not.toHaveBeenCalled()
+  })
+
+  it('clears the password when the modal closes', async () => {
+    const w = await mountModal()
+    await type('mt-password', 'rahasia')
+    await w.setProps({ open: false })
+    await w.setProps({ open: true })
+    await flushPromises()
+    expect(el<HTMLInputElement>('mt-password').value).toBe('')
+  })
+
+  it('ignores a second submit while saving and shows progress label', async () => {
+    let resolve!: (v: unknown) => void
+    createTransport.mockReturnValue(new Promise((r) => (resolve = r)))
+    await mountModal()
+    await type('mt-name', 'a')
+    await type('mt-host', 'smtp.example.test')
+    await type('mt-username', 'u')
+    await type('mt-password', 'p')
+    await submit()
+    await submit()
+    expect(createTransport).toHaveBeenCalledTimes(1)
+    const btn = [...document.querySelectorAll('button')].find((b) => b.type === 'submit')!
+    expect(btn.textContent).toContain('Menyimpan…')
+    resolve({ ...TRANSPORT, id: 'new' })
+    await flushPromises()
+  })
+
+  it('does not emit saved when closed while the save is pending', async () => {
+    let resolve!: (v: unknown) => void
+    createTransport.mockReturnValue(new Promise((r) => (resolve = r)))
+    const w = await mountModal()
+    await type('mt-name', 'a')
+    await type('mt-host', 'smtp.example.test')
+    await type('mt-username', 'u')
+    await type('mt-password', 'p')
+    await submit()
+    await w.setProps({ open: false })
+    resolve({ ...TRANSPORT, id: 'new' })
+    await flushPromises()
+    expect(w.emitted('saved')).toBeUndefined()
+    expect(useToast().toasts.value.map((t) => t.message)).toContain('Server SMTP disimpan')
+  })
 })

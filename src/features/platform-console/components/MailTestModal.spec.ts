@@ -138,4 +138,31 @@ describe('MailTestModal', () => {
     resolve({ status: 'ok' })
     await flushPromises()
   })
+
+  it('ignores a stale result after the modal is closed and reopened on another target', async () => {
+    let resolve!: (v: unknown) => void
+    testTransport.mockReturnValue(new Promise((r) => (resolve = r)))
+    const w = await mountModal()
+    await send()
+    await w.setProps({ open: false })
+    await w.setProps({ open: true, target: CATEGORY_TARGET })
+    await flushPromises()
+    resolve({ status: 'ok', message_id: 'stale-1' })
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Email uji terkirim')
+    expect(sendButton().disabled).toBe(false)
+  })
+
+  it('ignores a stale error after close', async () => {
+    let reject!: (e: unknown) => void
+    testTransport.mockReturnValue(new Promise((_, r) => (reject = r)))
+    const w = await mountModal()
+    await send()
+    await w.setProps({ open: false })
+    await w.setProps({ open: true })
+    await flushPromises()
+    reject({ response: { status: 429, data: {} } })
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Terlalu banyak uji')
+  })
 })

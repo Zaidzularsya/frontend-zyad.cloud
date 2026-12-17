@@ -27,6 +27,8 @@ const result = ref<MailTestResult | null>(null)
 const requestError = ref('')
 const pending = ref(false)
 const toInput = ref<HTMLInputElement | null>(null)
+// Naik tiap modal dibuka atau target berganti; hasil request lama diabaikan bila nomornya tidak cocok.
+let seq = 0
 
 // Modal sering dibuka otomatis setelah simpan server SMTP, tanpa pemicu klik: fokus ke input.
 useModalFocusReturn(() => props.open, toInput)
@@ -36,9 +38,11 @@ const subtitle = computed(() =>
 )
 
 watch(
-  () => props.open,
-  (open) => {
+  [() => props.open, () => props.target],
+  ([open]) => {
+    seq++
     if (!open) return
+    pending.value = false
     to.value = auth.user?.email ?? ''
     toError.value = ''
     result.value = null
@@ -58,16 +62,19 @@ async function submit() {
   }
   toError.value = ''
   pending.value = true
+  const mySeq = ++seq
+  const stale = () => mySeq !== seq || !props.open
   try {
     const t = props.target
-    result.value =
+    const res =
       t.kind === 'transport'
         ? await mutations.testTransport.mutateAsync({ id: t.id, to: recipient })
         : await mutations.testSender.mutateAsync({ category: t.category, to: recipient })
+    if (!stale()) result.value = res
   } catch (e) {
-    requestError.value = mailApiErrorMessage(e)
+    if (!stale()) requestError.value = mailApiErrorMessage(e)
   } finally {
-    pending.value = false
+    if (!stale()) pending.value = false
   }
 }
 

@@ -127,7 +127,7 @@ describe('logSenderInfo', () => {
         ...(base as object),
         provider_response: { from_email: '', sender_source: 'env' },
       } as never),
-    ).toEqual({ from: 'Bawaan server', source: 'Bawaan server' })
+    ).toEqual({ from: '-', source: 'Bawaan server' })
   })
   it('null for whatsapp and legacy logs', () => {
     expect(
@@ -135,5 +135,21 @@ describe('logSenderInfo', () => {
     ).toBeNull()
     expect(logSenderInfo({ channel: 'email', provider_response: {} } as never)).toBeNull()
     expect(logSenderInfo({ channel: 'email' } as never)).toBeNull()
+  })
+})
+
+describe('mailErrorMessage (pesan backend khusus)', () => {
+  it('kredensial tidak bisa dibaca', () => {
+    expect(mailErrorMessage('Kredensial tidak bisa dibaca')).toBe(
+      'Password tersimpan tidak bisa dibaca. Simpan ulang password server SMTP.',
+    )
+  })
+  it('atur pengirim kategori', () => {
+    expect(mailErrorMessage('Isi username email atau atur pengirim kategori dulu')).toBe(
+      'Isi username berupa alamat email atau atur pengirim kategori dulu sebelum uji.',
+    )
+  })
+  it('gagal mengirim email uji tetap singkat, bukan penolakan SMTP', () => {
+    expect(mailErrorMessage('Gagal mengirim email uji')).toBe('Gagal mengirim email uji.')
   })
 })

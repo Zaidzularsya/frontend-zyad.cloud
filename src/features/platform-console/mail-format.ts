@@ -49,6 +49,15 @@ const TIMEOUT_MSG =
 // Urutan penting: pola pertama yang cocok menang. "auth" dicocokkan sebagai kata utuh
 // agar "unknown authority" (error x509) tidak salah dianggap gagal login.
 const MAIL_ERROR_RULES: Array<[RegExp, string]> = [
+  [
+    /kredensial tidak bisa dibaca/,
+    'Password tersimpan tidak bisa dibaca. Simpan ulang password server SMTP.',
+  ],
+  [
+    /atur pengirim kategori/,
+    'Isi username berupa alamat email atau atur pengirim kategori dulu sebelum uji.',
+  ],
+  [/gagal mengirim email uji/, 'Gagal mengirim email uji.'],
   [/bukan alamat publik/, 'Host SMTP ditolak karena bukan alamat publik.'],
   [/no such host/, 'Host SMTP tidak ditemukan. Periksa penulisan host.'],
   [/connection refused/, 'Koneksi ditolak server. Periksa host dan port.'],
@@ -81,7 +90,7 @@ export function logSenderInfo(log: NotificationLogResponse): LogSenderInfo | nul
   if (src !== 'db' && src !== 'env') return null
   const from = typeof pr?.from_email === 'string' ? pr.from_email.trim() : ''
   return {
-    from: from || 'Bawaan server',
+    from: from || '-',
     source: src === 'db' ? 'Pengaturan' : 'Bawaan server',
   }
 }
