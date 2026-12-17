@@ -49,6 +49,10 @@ async function submit() {
     quotaError.value = 'Isi angka lebih dari 0'
     return
   }
+  if (gb < 1) {
+    quotaError.value = 'Kuota minimal 1 GB'
+    return
+  }
   quotaError.value = ''
   try {
     await setStorageQuota.mutateAsync(Math.round(gb * GB))
@@ -88,7 +92,7 @@ async function submit() {
             min="1"
             step="any"
             inputmode="decimal"
-            class="w-40 rounded-lg border px-3 py-2 text-sm"
+            class="w-40 rounded-lg border px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950"
             :aria-invalid="quotaError ? 'true' : 'false'"
             :aria-describedby="quotaError ? 'tenant-storage-quota-error' : undefined"
           />
@@ -96,7 +100,11 @@ async function submit() {
             Ubah kuota
           </BaseButton>
         </div>
-        <p v-if="quotaError" id="tenant-storage-quota-error" class="text-sm text-red-600">
+        <p
+          v-if="quotaError"
+          id="tenant-storage-quota-error"
+          class="text-sm text-red-600 dark:text-red-400"
+        >
           {{ quotaError }}
         </p>
       </form>

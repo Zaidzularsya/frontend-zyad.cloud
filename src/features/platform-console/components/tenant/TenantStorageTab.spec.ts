@@ -61,6 +61,14 @@ describe('TenantStorageTab', () => {
     expect(setQuota).not.toHaveBeenCalled()
   })
 
+  it('quota below 1 GB shows minimum message and skips API', async () => {
+    const w = await mountTab()
+    await w.get('input').setValue('0.5')
+    await w.get('form').trigger('submit')
+    expect(w.text()).toContain('Kuota minimal 1 GB')
+    expect(setQuota).not.toHaveBeenCalled()
+  })
+
   it('valid quota calls setQuota with bytes and toasts', async () => {
     const w = await mountTab()
     await w.get('input').setValue('10')
