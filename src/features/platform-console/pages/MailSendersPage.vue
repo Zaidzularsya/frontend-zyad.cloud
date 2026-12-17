@@ -5,6 +5,7 @@ import { Mail } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import MailTransportModal from '../components/MailTransportModal.vue'
 import { useAuthStore } from '@/stores/auth.store'
 import {
   MAIL_CATEGORIES,
@@ -66,6 +67,10 @@ function formatDate(iso: string | null): string {
     : d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+function onTransportSaved(t: MailTransport) {
+  transportModal.value = { open: false, transport: null }
+  testModal.value = { open: true, target: { kind: 'transport', id: t.id } }
+}
 function openTransport(transport: MailTransport | null) {
   transportModal.value = { open: true, transport }
 }
@@ -177,8 +182,18 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
                 </div>
               </div>
               <div v-if="canManage" class="flex flex-wrap gap-2">
-                <BaseButton variant="outline" @click="openTransport(t)">Ubah</BaseButton>
-                <BaseButton variant="outline" @click="openTransportTest(t)">
+                <BaseButton
+                  variant="outline"
+                  :aria-label="`Ubah server ${t.name}`"
+                  @click="openTransport(t)"
+                >
+                  Ubah
+                </BaseButton>
+                <BaseButton
+                  variant="outline"
+                  :aria-label="`Kirim email uji ke server ${t.name}`"
+                  @click="openTransportTest(t)"
+                >
                   Kirim email uji
                 </BaseButton>
               </div>
@@ -215,7 +230,7 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
             <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ row.label }}</p>
 
             <div class="min-w-0 text-sm text-gray-700 dark:text-gray-300">
-              <span class="block text-xs text-gray-500 sm:hidden dark:text-gray-400">
+              <span class="block text-xs text-gray-500 sm:sr-only dark:text-gray-400">
                 Dikirim dari
               </span>
               <template v-if="row.slot?.sender">
@@ -235,14 +250,14 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
             </div>
 
             <div class="min-w-0 break-all text-sm text-gray-700 dark:text-gray-300">
-              <span class="block text-xs text-gray-500 sm:hidden dark:text-gray-400">
+              <span class="block text-xs text-gray-500 sm:sr-only dark:text-gray-400">
                 Balasan ke
               </span>
               {{ replyTo(row.slot) }}
             </div>
 
             <div class="text-sm tabular-nums text-gray-700 dark:text-gray-300">
-              <span class="block text-xs text-gray-500 sm:hidden dark:text-gray-400">
+              <span class="block text-xs text-gray-500 sm:sr-only dark:text-gray-400">
                 Template
               </span>
               {{ row.slot?.template_count ?? 0 }}
@@ -280,5 +295,12 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
 
       <p class="text-xs text-gray-500 dark:text-gray-400">Perubahan berlaku dalam 1 menit.</p>
     </template>
+
+    <MailTransportModal
+      :open="transportModal.open"
+      :transport="transportModal.transport"
+      @close="transportModal = { open: false, transport: null }"
+      @saved="onTransportSaved"
+    />
   </div>
 </template>

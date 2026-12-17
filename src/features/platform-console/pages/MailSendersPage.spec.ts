@@ -195,4 +195,25 @@ describe('MailSendersPage', () => {
     await flushPromises()
     expect(listSenders.mock.calls.length).toBeGreaterThan(before)
   })
+
+  it('shows error state with retry when transports fail', async () => {
+    listTransports.mockRejectedValue(new Error('boom'))
+    const w = await mountPage(MANAGE)
+    expect(w.text()).toContain('Gagal memuat pengaturan email.')
+    const before = listTransports.mock.calls.length
+    await w
+      .findAll('button')
+      .find((b) => b.text() === 'Coba lagi')!
+      .trigger('click')
+    await flushPromises()
+    expect(listTransports.mock.calls.length).toBeGreaterThan(before)
+  })
+
+  it('labels transport buttons with the server name', async () => {
+    listTransports.mockResolvedValue([TRANSPORT])
+    const w = await mountPage(MANAGE)
+    const card = w.find('[data-testid="transport-card"]')
+    expect(card.find('[aria-label="Ubah server Sumopod"]').exists()).toBe(true)
+    expect(card.find('[aria-label="Kirim email uji ke server Sumopod"]').exists()).toBe(true)
+  })
 })
