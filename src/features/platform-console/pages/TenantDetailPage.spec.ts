@@ -20,6 +20,11 @@ function detail(over: Record<string, unknown> = {}) {
       slug: 'acme',
       name: 'Acme Net',
       status: 'active',
+      timezone: 'Asia/Jakarta',
+      locale: 'id-ID',
+      data_placement: 'shared',
+      created_at: '2026-11-01T00:00:00Z',
+      updated_at: '2026-11-02T00:00:00Z',
       ...over,
     },
     placement: { type: 'shared', supported: true, status: 'ok' },
@@ -126,6 +131,18 @@ describe('TenantDetailPage', () => {
     expect(replaceSpy).toHaveBeenCalledWith({ query: { foo: '1', tab: 'domain' } })
     expect(w.get('[role="tab"][aria-selected="true"]').text()).toBe('Domain')
     expect(w.get('[role="tabpanel"]').text()).toContain('Domain')
+  })
+
+  it('a RouterLink changing ?tab switches the panel', async () => {
+    get.mockResolvedValue({
+      ...detail(),
+      domains: { total: 1, active: 1, pending: 0, failed: 0, ssl_failed: 0, primary_active: 1 },
+    })
+    const { w } = await mountPage(ALL)
+    const link = w.findAll('a').find((a) => a.attributes('href')?.includes('tab=domain'))!
+    await link.trigger('click')
+    await flushPromises()
+    expect(w.get('[role="tab"][aria-selected="true"]').text()).toBe('Domain')
   })
 
   it('404 shows "Tenant tidak ditemukan" with link back', async () => {

@@ -11,6 +11,10 @@ import { useTenantDetailQuery } from '@/features/platform-console/api/tenants.qu
 import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
 import { STATUS_TONE, statusLabel, typeLabel } from '@/features/platform-console/tenant-format'
 import { visibleTenantTabs } from '@/features/platform-console/tenant-tabs'
+import TenantActivityTab from '@/features/platform-console/components/tenant/TenantActivityTab.vue'
+import TenantDomainsTab from '@/features/platform-console/components/tenant/TenantDomainsTab.vue'
+import TenantMembersTab from '@/features/platform-console/components/tenant/TenantMembersTab.vue'
+import TenantOverviewTab from '@/features/platform-console/components/tenant/TenantOverviewTab.vue'
 import { useAuthStore } from '@/stores/auth.store'
 
 const route = useRoute()
@@ -28,6 +32,7 @@ const activeTab = computed(() => {
   const raw = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
   return tabs.value.find((t) => t.key === raw)?.key ?? 'ringkasan'
 })
+const canSeeEntitlements = computed(() => tabs.value.some((t) => t.key === 'langganan'))
 const activeLabel = computed(() => tabs.value.find((t) => t.key === activeTab.value)?.label ?? '')
 
 function selectTab(key: string) {
@@ -101,7 +106,15 @@ const notFound = computed(() => {
         :aria-labelledby="`tenant-tab-tab-${activeTab}`"
         tabindex="0"
       >
-        <p class="text-sm text-gray-500">Konten tab {{ activeLabel }} menyusul.</p>
+        <TenantOverviewTab
+          v-if="activeTab === 'ringkasan'"
+          :tenant="query.data.value"
+          :can-see-entitlements="canSeeEntitlements"
+        />
+        <TenantMembersTab v-else-if="activeTab === 'pengguna'" :tenant="query.data.value" />
+        <TenantDomainsTab v-else-if="activeTab === 'domain'" :tenant="query.data.value" />
+        <TenantActivityTab v-else-if="activeTab === 'aktivitas'" :tenant="query.data.value" />
+        <p v-else class="text-sm text-gray-500">Konten tab {{ activeLabel }} menyusul.</p>
       </section>
     </template>
   </div>
