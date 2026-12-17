@@ -38,6 +38,7 @@ describe('platformOrganizationsApi detail', () => {
       feature_key: 'k',
       status: 'active',
       limits: {},
+      effective_until: '2030-01-01T00:00:00.000Z',
       reason: 'r',
     })
     expect(h.patch).toHaveBeenCalledWith(

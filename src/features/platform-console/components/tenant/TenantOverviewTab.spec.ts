@@ -44,13 +44,20 @@ async function mountTab(d: PlatformOrganizationDetail, canSee = true) {
 describe('TenantOverviewTab', () => {
   it('shows profile values and health issues', async () => {
     const w = await mountTab(
-      detail({ health: { status: 'degraded', issues: ['SSL gagal pada 1 domain'] } }),
+      detail({
+        health: {
+          status: 'degraded',
+          issues: ['one or more domains failed SSL provisioning', 'issue baru dari backend'],
+        },
+      }),
     )
     expect(w.text()).toContain('Asia/Jakarta')
     expect(w.text()).toContain('id-ID')
     expect(w.text()).toContain('shared (ok)')
-    expect(w.text()).toContain('degraded')
-    expect(w.text()).toContain('SSL gagal pada 1 domain')
+    expect(w.text()).toContain('Perlu perhatian')
+    expect(w.text()).toContain('Ada domain yang gagal mendapatkan SSL')
+    expect(w.text()).toContain('issue baru dari backend')
+    expect(w.text()).not.toContain('degraded')
     expect(w.text()).toContain('1 aktif dari 3, 1 menunggu, 1 gagal')
   })
 

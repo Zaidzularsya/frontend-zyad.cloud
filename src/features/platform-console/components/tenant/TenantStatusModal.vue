@@ -41,6 +41,10 @@ watch(
   { immediate: true },
 )
 
+function close() {
+  if (!isPending.value) emit('close')
+}
+
 async function submit() {
   if (isPending.value) return
   banner.value = ''
@@ -67,7 +71,7 @@ async function submit() {
   <BaseModal
     :open="open"
     :title="suspending ? 'Tangguhkan tenant' : 'Aktifkan kembali tenant'"
-    @close="emit('close')"
+    @close="close"
   >
     <form class="space-y-4" novalidate @submit.prevent="submit">
       <p v-if="banner" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ banner }}</p>
@@ -94,7 +98,7 @@ async function submit() {
         </p>
       </div>
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <BaseButton variant="outline" @click="emit('close')">Batal</BaseButton>
+        <BaseButton variant="outline" :disabled="isPending" @click="close">Batal</BaseButton>
         <BaseButton
           type="submit"
           :variant="suspending ? 'danger' : 'primary'"

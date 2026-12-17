@@ -21,7 +21,11 @@ const toast = useToast()
 const id = computed(() => props.tenant.organization.id)
 const { provision } = useTenantMutations(id)
 
+type StatusAction = NonNullable<ReturnType<typeof nextStatusAction>>
+
 const statusOpen = ref(false)
+// Aksi dikunci saat tombol diklik agar judul modal tidak berganti ketika detail di-refetch.
+const pendingAction = ref<StatusAction | null>(null)
 const provisionOpen = ref(false)
 
 const statusAction = computed(() =>
@@ -34,6 +38,12 @@ const showProvision = computed(
     auth.can('platform.organization.provision') && canProvision(props.tenant.organization.status),
 )
 const showImpersonate = computed(() => auth.can('platform.organization.impersonate'))
+
+function openStatus() {
+  if (!statusAction.value) return
+  pendingAction.value = statusAction.value
+  statusOpen.value = true
+}
 
 async function runProvision() {
   try {
@@ -53,7 +63,7 @@ async function runProvision() {
       v-if="statusAction"
       class="min-h-11"
       :variant="statusAction.target === 'suspended' ? 'danger' : 'secondary'"
-      @click="statusOpen = true"
+      @click="openStatus"
     >
       {{ statusAction.label }}
     </BaseButton>
@@ -81,10 +91,10 @@ async function runProvision() {
     </div>
 
     <TenantStatusModal
-      v-if="statusAction"
+      v-if="pendingAction"
       :open="statusOpen"
       :tenant-id="id"
-      :action="statusAction"
+      :action="pendingAction"
       @close="statusOpen = false"
     />
     <ConfirmDialog

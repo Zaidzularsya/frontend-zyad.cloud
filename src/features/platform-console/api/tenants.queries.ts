@@ -82,7 +82,11 @@ export function useTenantMutations(id: Ref<string>) {
       onSuccess: refresh,
     }),
     setStorageQuota: useMutation({
-      mutationFn: (limitBytes: number) => storageQuotaApi.setQuota(id.value, limitBytes),
+      mutationFn: (v: { limitBytes: number; effectiveUntil: string; reason: string }) =>
+        storageQuotaApi.setQuota(id.value, v.limitBytes, {
+          effectiveUntil: v.effectiveUntil,
+          reason: v.reason,
+        }),
       onSuccess: refresh,
     }),
   }

@@ -50,6 +50,10 @@ watch(
   { immediate: true },
 )
 
+function close() {
+  if (!isPending.value) emit('close')
+}
+
 function validate(): boolean {
   const errs: Record<string, string> = {}
   if (!selected.value || !supported(selected.value)) errs.feature_key = 'Pilih fitur'
@@ -59,9 +63,11 @@ function validate(): boolean {
       errs.limit = 'Isi bilangan bulat 0 atau lebih'
     }
   }
-  if (form.until) {
+  if (!form.until) {
+    errs.until = 'Isi tanggal berakhir'
+  } else {
     const t = new Date(form.until).getTime()
-    if (Number.isNaN(t) || t <= Date.now()) errs.until = 'Pilih waktu di masa depan'
+    if (Number.isNaN(t) || t <= Date.now()) errs.until = 'Tanggal berakhir harus di masa depan'
   }
   if (!form.reason.trim()) errs.reason = 'Alasan wajib diisi'
   errors.value = errs
@@ -80,9 +86,9 @@ async function submit() {
     feature_key: form.feature_key,
     status: form.status,
     limits,
+    effective_until: new Date(form.until).toISOString(),
     reason: form.reason.trim(),
   }
-  if (form.until) payload.effective_until = new Date(form.until).toISOString()
   try {
     await upsertEntitlement.mutateAsync(payload)
     toast.success('Override fitur disimpan')
@@ -96,13 +102,18 @@ async function submit() {
 const INPUT =
   'w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950'
 const ERR = 'mt-1 text-xs text-red-600 dark:text-red-400'
+function minLocalNow(): string {
+  const d = new Date()
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
+  return d.toISOString().slice(0, 16)
+}
 function describedBy(field: string): string | undefined {
   return errors.value[field] ? `eo-${field}-error` : undefined
 }
 </script>
 
 <template>
-  <BaseModal :open="open" title="Atur override fitur" @close="emit('close')">
+  <BaseModal :open="open" title="Atur override fitur" @close="close">
     <form class="space-y-4" novalidate @submit.prevent="submit">
       <p v-if="banner" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ banner }}</p>
 
@@ -158,17 +169,19 @@ function describedBy(field: string): string | undefined {
       </div>
 
       <div>
-        <label for="eo-until" class="mb-1 block text-sm font-medium">
-          Berlaku sampai (opsional)
-        </label>
+        <label for="eo-until" class="mb-1 block text-sm font-medium"> Berlaku sampai </label>
         <input
           id="eo-until"
           v-model="form.until"
           type="datetime-local"
-          :class="INPUT"
+          :min="minLocalNow()"
+          :class="[INPUT, 'dark:[color-scheme:dark]']"
           :aria-invalid="!!errors.until"
           :aria-describedby="describedBy('until')"
         />
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          Setelah tanggal ini, fitur kembali mengikuti kontrak atau paket tenant.
+        </p>
         <p v-if="errors.until" id="eo-until-error" :class="ERR">{{ errors.until }}</p>
       </div>
 
@@ -186,7 +199,7 @@ function describedBy(field: string): string | undefined {
       </div>
 
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <BaseButton variant="outline" @click="emit('close')">Batal</BaseButton>
+        <BaseButton variant="outline" :disabled="isPending" @click="close">Batal</BaseButton>
         <BaseButton type="submit" :disabled="isPending">
           {{ isPending ? 'Menyimpan…' : 'Simpan' }}
         </BaseButton>

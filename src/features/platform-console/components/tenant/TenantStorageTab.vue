@@ -42,6 +42,16 @@ const format = computed(() =>
 // v-model pada input number menghasilkan number (atau '' saat kosong).
 const quotaGb = ref<number | string>('')
 const quotaError = ref('')
+const until = ref('')
+const untilError = ref('')
+const reason = ref('')
+const reasonError = ref('')
+
+function minLocalNow(): string {
+  const d = new Date()
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
+  return d.toISOString().slice(0, 16)
+}
 
 async function submit() {
   const gb = Number(quotaGb.value)
@@ -54,10 +64,27 @@ async function submit() {
     return
   }
   quotaError.value = ''
+  untilError.value = ''
+  reasonError.value = ''
+  if (!until.value) {
+    untilError.value = 'Isi tanggal berakhir'
+  } else {
+    const t = new Date(until.value).getTime()
+    if (Number.isNaN(t) || t <= Date.now())
+      untilError.value = 'Tanggal berakhir harus di masa depan'
+  }
+  if (!reason.value.trim()) reasonError.value = 'Alasan wajib diisi'
+  if (untilError.value || reasonError.value) return
   try {
-    await setStorageQuota.mutateAsync(Math.round(gb * GB))
+    await setStorageQuota.mutateAsync({
+      limitBytes: Math.round(gb * GB),
+      effectiveUntil: new Date(until.value).toISOString(),
+      reason: reason.value.trim(),
+    })
     toast.success('Kuota storage diperbarui')
     quotaGb.value = ''
+    until.value = ''
+    reason.value = ''
   } catch {
     toast.error('Gagal memperbarui kuota storage.')
   }
@@ -75,7 +102,7 @@ async function submit() {
     </div>
     <div v-else class="space-y-6">
       <UsageMeter
-        label="Penggunaan storage"
+        label="Storage"
         :format="format"
         :percent="percent"
         :at-limit="atLimit"
@@ -107,6 +134,46 @@ async function submit() {
         >
           {{ quotaError }}
         </p>
+        <div class="max-w-sm space-y-1 pt-2">
+          <label for="tenant-storage-until" class="block text-sm font-medium">Berlaku sampai</label>
+          <input
+            id="tenant-storage-until"
+            v-model="until"
+            type="datetime-local"
+            :min="minLocalNow()"
+            class="w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950 dark:[color-scheme:dark]"
+            :aria-invalid="untilError ? 'true' : 'false'"
+            :aria-describedby="untilError ? 'tenant-storage-until-error' : undefined"
+          />
+          <p class="text-xs text-gray-500 dark:text-gray-400">
+            Setelah tanggal ini, kuota kembali ke batas dari kontrak atau paket tenant.
+          </p>
+          <p
+            v-if="untilError"
+            id="tenant-storage-until-error"
+            class="text-sm text-red-600 dark:text-red-400"
+          >
+            {{ untilError }}
+          </p>
+        </div>
+        <div class="max-w-sm space-y-1 pt-2">
+          <label for="tenant-storage-reason" class="block text-sm font-medium">Alasan</label>
+          <textarea
+            id="tenant-storage-reason"
+            v-model="reason"
+            rows="2"
+            class="w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950"
+            :aria-invalid="reasonError ? 'true' : 'false'"
+            :aria-describedby="reasonError ? 'tenant-storage-reason-error' : undefined"
+          />
+          <p
+            v-if="reasonError"
+            id="tenant-storage-reason-error"
+            class="text-sm text-red-600 dark:text-red-400"
+          >
+            {{ reasonError }}
+          </p>
+        </div>
       </form>
     </div>
   </BaseCard>

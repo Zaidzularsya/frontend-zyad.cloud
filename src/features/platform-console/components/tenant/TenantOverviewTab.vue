@@ -4,14 +4,13 @@ import { RouterLink, useRoute } from 'vue-router'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { PlatformOrganizationDetail } from '@/features/platform/api/organizations.api'
+import { healthIssueLabel, healthLabel } from '@/features/platform-console/tenant-format'
 import { formatDate } from '@/lib/utils'
 
 import TenantDomainSummary from './TenantDomainSummary.vue'
 
 defineProps<{ tenant: PlatformOrganizationDetail; canSeeEntitlements: boolean }>()
 const route = useRoute()
-
-const isHealthy = (s: string) => s === 'ok' || s === 'healthy'
 </script>
 
 <template>
@@ -45,11 +44,13 @@ const isHealthy = (s: string) => s === 'ok' || s === 'healthy'
         <dt class="text-gray-500">Kesehatan</dt>
         <dd class="mt-1 space-y-2">
           <StatusBadge
-            :tone="isHealthy(tenant.health.status) ? 'success' : 'warning'"
-            :label="isHealthy(tenant.health.status) ? 'Sehat' : tenant.health.status"
+            :tone="healthLabel(tenant.health.status) === 'Sehat' ? 'success' : 'warning'"
+            :label="healthLabel(tenant.health.status)"
           />
           <ul v-if="tenant.health.issues.length" class="list-disc pl-5">
-            <li v-for="issue in tenant.health.issues" :key="issue">{{ issue }}</li>
+            <li v-for="issue in tenant.health.issues" :key="issue">
+              {{ healthIssueLabel(issue) }}
+            </li>
           </ul>
           <p v-else class="text-gray-600 dark:text-gray-300">Tidak ada masalah terdeteksi.</p>
         </dd>

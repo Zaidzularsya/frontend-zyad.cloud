@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { canProvision, nextStatusAction, tenantApiErrorMessage } from './tenant-format'
+import {
+  canProvision,
+  healthIssueLabel,
+  healthLabel,
+  nextStatusAction,
+  tenantApiErrorMessage,
+} from './tenant-format'
 
 const err = (status: number, code?: string, message?: string) => ({
   response: { status, data: { code, message } },
@@ -40,9 +46,36 @@ describe('tenantApiErrorMessage', () => {
     expect(tenantApiErrorMessage(err(403))).toBe('Anda tidak punya izin untuk tindakan ini.')
     expect(tenantApiErrorMessage(err(404))).toBe('Tenant tidak ditemukan.')
   })
+  it('5xx dan jaringan tidak membocorkan pesan server', () => {
+    expect(
+      tenantApiErrorMessage(err(500, 'X', 'failed to upsert organization entitlement override')),
+    ).toBe('Terjadi kesalahan. Coba lagi.')
+    expect(tenantApiErrorMessage(new Error('Network Error'))).toBe('Terjadi kesalahan. Coba lagi.')
+  })
   it('fallback ke pesan server atau default', () => {
     expect(tenantApiErrorMessage(err(422, 'X', 'Alasan wajib diisi'))).toBe('Alasan wajib diisi')
+    expect(tenantApiErrorMessage(err(400, 'X', 'Input salah'))).toBe('Input salah')
     expect(tenantApiErrorMessage(err(500))).toBe('Terjadi kesalahan. Coba lagi.')
     expect(tenantApiErrorMessage(null)).toBe('Terjadi kesalahan. Coba lagi.')
+  })
+})
+
+describe('healthLabel / healthIssueLabel', () => {
+  it('memetakan status', () => {
+    expect(healthLabel('healthy')).toBe('Sehat')
+    expect(healthLabel('degraded')).toBe('Perlu perhatian')
+    expect(healthLabel('mystery')).toBe('mystery')
+  })
+  it('memetakan issue yang dikenal dan meneruskan yang tidak dikenal', () => {
+    expect(healthIssueLabel('data placement is not available')).toBe('Lokasi data belum tersedia')
+    expect(healthIssueLabel('active organization owner is missing')).toBe('Belum ada pemilik aktif')
+    expect(healthIssueLabel('organization is not active')).toBe('Tenant tidak aktif')
+    expect(healthIssueLabel('one or more domains failed verification')).toBe(
+      'Ada domain yang gagal diverifikasi',
+    )
+    expect(healthIssueLabel('one or more domains failed SSL provisioning')).toBe(
+      'Ada domain yang gagal mendapatkan SSL',
+    )
+    expect(healthIssueLabel('something new')).toBe('something new')
   })
 })

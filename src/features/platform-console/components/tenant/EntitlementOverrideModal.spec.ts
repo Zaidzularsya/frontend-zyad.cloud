@@ -83,11 +83,14 @@ describe('EntitlementOverrideModal', () => {
     await set('eo-feature', 'crm.contacts')
     await set('eo-limit', '25')
     await set('eo-reason', 'Uji coba')
+    const until = new Date(Date.now() + 86_400_000 * 3)
+    await set('eo-until', localInput(until))
     await submit()
     expect(upsertEntitlement).toHaveBeenCalledWith('o1', {
       feature_key: 'crm.contacts',
       status: 'active',
       limits: { value: 25, limit: 25 },
+      effective_until: new Date(localInput(until)).toISOString(),
       reason: 'Uji coba',
     })
     expect(success).toHaveBeenCalledWith('Override fitur disimpan')
@@ -100,6 +103,7 @@ describe('EntitlementOverrideModal', () => {
     expect(el('eo-limit')).toBeNull()
     await set('eo-status', 'inactive')
     await set('eo-reason', 'Cabut')
+    await set('eo-until', localInput(new Date(Date.now() + 86_400_000 * 2)))
     await submit()
     expect(upsertEntitlement.mock.calls[0]![1].limits).toEqual({ value: false, enabled: false })
   })
@@ -119,6 +123,15 @@ describe('EntitlementOverrideModal', () => {
     expect(el('eo-reason-error').textContent).toContain('wajib')
   })
 
+  it('missing effective_until: no API call', async () => {
+    await mountModal()
+    await set('eo-feature', 'landing.custom_domain')
+    await set('eo-reason', 'x')
+    await submit()
+    expect(upsertEntitlement).not.toHaveBeenCalled()
+    expect(el('eo-until-error').textContent).toContain('Isi tanggal berakhir')
+  })
+
   it('past effective_until rejected', async () => {
     await mountModal()
     await set('eo-feature', 'landing.custom_domain')
@@ -126,7 +139,7 @@ describe('EntitlementOverrideModal', () => {
     await set('eo-until', localInput(new Date(Date.now() - 86_400_000)))
     await submit()
     expect(upsertEntitlement).not.toHaveBeenCalled()
-    expect(el('eo-until-error')).not.toBeNull()
+    expect(el('eo-until-error').textContent).toContain('harus di masa depan')
   })
 
   it('future effective_until is sent as RFC3339', async () => {
@@ -148,6 +161,7 @@ describe('EntitlementOverrideModal', () => {
     const w = await mountModal()
     await set('eo-feature', 'landing.custom_domain')
     await set('eo-reason', 'x')
+    await set('eo-until', localInput(new Date(Date.now() + 86_400_000 * 2)))
     await submit()
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('Batas tidak valid')
     expect(w.emitted('close')).toBeUndefined()

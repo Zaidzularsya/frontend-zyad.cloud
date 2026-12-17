@@ -53,7 +53,7 @@ export interface EntitlementOverridePayload {
   feature_key: string
   status: 'active' | 'inactive'
   limits: Record<string, unknown>
-  effective_until?: string
+  effective_until: string
   reason: string
 }
 

@@ -56,6 +56,28 @@ export function tenantApiErrorMessage(error: unknown): string {
   }
   if (res?.status === 403) return 'Anda tidak punya izin untuk tindakan ini.'
   if (res?.status === 404) return 'Tenant tidak ditemukan.'
-  const msg = res?.data?.message
-  return typeof msg === 'string' && msg.trim() ? msg : 'Terjadi kesalahan. Coba lagi.'
+  // Pesan server hanya dipakai untuk kesalahan validasi; 5xx berisi pesan internal berbahasa Inggris.
+  if (res?.status === 400 || res?.status === 422) {
+    const msg = res.data?.message
+    if (typeof msg === 'string' && msg.trim()) return msg
+  }
+  return 'Terjadi kesalahan. Coba lagi.'
+}
+
+export function healthLabel(status: string): string {
+  if (status === 'healthy' || status === 'ok') return 'Sehat'
+  if (status === 'degraded') return 'Perlu perhatian'
+  return status
+}
+
+const HEALTH_ISSUE_LABELS: Record<string, string> = {
+  'data placement is not available': 'Lokasi data belum tersedia',
+  'active organization owner is missing': 'Belum ada pemilik aktif',
+  'organization is not active': 'Tenant tidak aktif',
+  'one or more domains failed verification': 'Ada domain yang gagal diverifikasi',
+  'one or more domains failed SSL provisioning': 'Ada domain yang gagal mendapatkan SSL',
+}
+
+export function healthIssueLabel(issue: string): string {
+  return HEALTH_ISSUE_LABELS[issue] ?? issue
 }

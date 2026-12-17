@@ -22,14 +22,19 @@ export const storageQuotaApi = {
   // Reuse the existing entitlement-override endpoint (feature_key
   // storage.max_bytes) — there's no dedicated "set storage quota" endpoint,
   // the generic entitlement mechanism already covers it.
-  setQuota: (organizationId: string, limitBytes: number) =>
+  setQuota: (
+    organizationId: string,
+    limitBytes: number,
+    options: { effectiveUntil: string; reason: string },
+  ) =>
     unwrap(
       http.patch(`/platform/organizations/${organizationId}/entitlements`, {
         feature_key: STORAGE_FEATURE_KEY,
         source: 'platform_override',
         status: 'active',
         limits: { limit: limitBytes },
-        reason: 'Storage quota set by platform admin',
+        effective_until: options.effectiveUntil,
+        reason: options.reason.trim(),
       }),
     ),
 }

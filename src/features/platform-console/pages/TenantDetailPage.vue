@@ -66,7 +66,10 @@ const notFound = computed(() => {
         description="Tenant ini tidak ada atau sudah dihapus."
       >
         <template #actions>
-          <RouterLink :to="{ name: 'platform-tenants' }" class="text-sm text-brand-600 underline">
+          <RouterLink
+            :to="{ name: 'platform-tenants' }"
+            class="text-sm text-brand-600 underline dark:text-brand-400"
+          >
             Kembali ke daftar tenant
           </RouterLink>
         </template>
