@@ -11,6 +11,7 @@ import { useTenantDetailQuery } from '@/features/platform-console/api/tenants.qu
 import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
 import { STATUS_TONE, statusLabel, typeLabel } from '@/features/platform-console/tenant-format'
 import { visibleTenantTabs } from '@/features/platform-console/tenant-tabs'
+import TenantActions from '@/features/platform-console/components/tenant/TenantActions.vue'
 import TenantActivityTab from '@/features/platform-console/components/tenant/TenantActivityTab.vue'
 import TenantDomainsTab from '@/features/platform-console/components/tenant/TenantDomainsTab.vue'
 import TenantEntitlementsTab from '@/features/platform-console/components/tenant/TenantEntitlementsTab.vue'
@@ -92,7 +93,7 @@ const notFound = computed(() => {
             tone="info"
             label="Org platform"
           />
-          <!-- Slot aksi (Tangguhkan/Aktifkan/Provision/Impersonate) diisi Task 6. -->
+          <TenantActions :tenant="query.data.value" />
         </div>
       </PageHeader>
 
