@@ -5,6 +5,7 @@ import { Mail } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import MailSenderModal from '../components/MailSenderModal.vue'
 import MailTransportModal from '../components/MailTransportModal.vue'
 import { useAuthStore } from '@/stores/auth.store'
 import {
@@ -76,6 +77,10 @@ function openTransport(transport: MailTransport | null) {
 }
 function openSender(slot: MailSenderSlot) {
   senderModal.value = { open: true, slot }
+}
+function onNeedTransport() {
+  senderModal.value = { open: false, slot: null }
+  openTransport(transports.value[0] ?? null)
 }
 function openTransportTest(t: MailTransport) {
   testModal.value = { open: true, target: { kind: 'transport', id: t.id } }
@@ -302,5 +307,16 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
       @close="transportModal = { open: false, transport: null }"
       @saved="onTransportSaved"
     />
+
+    <!-- `slot` adalah nama prop dari kontrak tugas; bukan atribut slot Vue lama. -->
+    <!-- eslint-disable vue/no-deprecated-slot-attribute -->
+    <MailSenderModal
+      :slot="senderModal.slot"
+      :open="senderModal.open"
+      @close="senderModal = { open: false, slot: null }"
+      @saved="senderModal = { open: false, slot: null }"
+      @need-transport="onNeedTransport"
+    />
+    <!-- eslint-enable vue/no-deprecated-slot-attribute -->
   </div>
 </template>
