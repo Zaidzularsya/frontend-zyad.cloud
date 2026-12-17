@@ -19,11 +19,17 @@ import type {
   NotificationLogResponse,
   NotificationLogStatus,
 } from '@/features/notifications/api/notifications.api'
+import DummyDataBadge from '@/features/platform-console/components/DummyDataBadge.vue'
+import { dummyMailSent30d } from '@/features/platform-console/dummy/mail-sent-30d'
+import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
+import { logSenderInfo } from '@/features/platform-console/mail-format'
 import { formatDate } from '@/lib/utils'
 
 const props = withDefaults(defineProps<{ initialStatus?: 'all' | NotificationLogStatus }>(), {
   initialStatus: 'all',
 })
+
+const showDummyCard = isConsoleDummyEnabled()
 
 const pageSize = ref(10)
 const offset = ref(0)
@@ -204,6 +210,16 @@ function changeOffset(delta: number) {
 <template>
   <div class="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
     <BaseCard class="min-w-0 !p-0">
+      <div v-if="showDummyCard" class="flex items-center gap-4 border-b p-5">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-gray-500">Email terkirim 30 hari</p>
+          <p class="text-2xl font-semibold tabular-nums">
+            {{ dummyMailSent30d.total.toLocaleString('id-ID') }}
+          </p>
+        </div>
+        <DummyDataBadge pending-id="PB-02" />
+      </div>
+
       <div class="flex flex-col gap-4 border-b p-5">
         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <label class="relative w-full sm:w-72">
@@ -292,6 +308,7 @@ function changeOffset(delta: number) {
                 <th class="border-b px-5 py-3">Peristiwa</th>
                 <th class="border-b px-5 py-3">Template</th>
                 <th class="border-b px-5 py-3">Penerima</th>
+                <th class="border-b px-5 py-3">Dikirim dari</th>
                 <th class="border-b px-5 py-3">Diperbarui</th>
               </tr>
             </thead>
@@ -327,12 +344,19 @@ function changeOffset(delta: number) {
                   </p>
                   <p class="text-sm text-gray-500">{{ log.destination }}</p>
                 </td>
+                <td class="border-b px-5 py-4">
+                  <template v-if="logSenderInfo(log)">
+                    <p class="break-all font-medium">{{ logSenderInfo(log)!.from }}</p>
+                    <p class="text-xs text-gray-500">{{ logSenderInfo(log)!.source }}</p>
+                  </template>
+                  <span v-else>-</span>
+                </td>
                 <td class="border-b px-5 py-4 text-sm text-gray-500">
                   {{ formatDate(log.updated_at) }}
                 </td>
               </tr>
               <tr v-if="!filteredLogs.length">
-                <td colspan="5">
+                <td colspan="6">
                   <EmptyState
                     title="Tidak ada pengiriman"
                     description="Tidak ada riwayat yang cocok dengan filter Anda."
@@ -402,6 +426,18 @@ function changeOffset(delta: number) {
                 selectedLog.destination
               }}</span>
             </div>
+            <template v-if="logSenderInfo(selectedLog)">
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-gray-500">Dikirim dari</span>
+                <span class="min-w-0 break-all text-right font-medium">{{
+                  logSenderInfo(selectedLog)!.from
+                }}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-gray-500">Sumber</span>
+                <span class="font-medium">{{ logSenderInfo(selectedLog)!.source }}</span>
+              </div>
+            </template>
           </div>
         </div>
 

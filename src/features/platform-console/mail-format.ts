@@ -1,3 +1,5 @@
+import type { NotificationLogResponse } from '@/features/notifications/api/notifications.api'
+
 import type { MailCategory } from './api/mail.api'
 
 export const MAIL_CATEGORY_LABELS: Record<MailCategory, string> = {
@@ -64,4 +66,22 @@ export function mailErrorMessage(raw: string): string {
   const s = raw.toLowerCase()
   for (const [re, msg] of MAIL_ERROR_RULES) if (re.test(s)) return msg
   return 'Server SMTP menolak pengiriman.'
+}
+
+export interface LogSenderInfo {
+  from: string
+  source: 'Pengaturan' | 'Bawaan server'
+}
+
+/** Pengirim email dari provider_response; null untuk non-email atau log lama tanpa sender_source. */
+export function logSenderInfo(log: NotificationLogResponse): LogSenderInfo | null {
+  if (log.channel !== 'email') return null
+  const pr = log.provider_response
+  const src = pr?.sender_source
+  if (src !== 'db' && src !== 'env') return null
+  const from = typeof pr?.from_email === 'string' ? pr.from_email.trim() : ''
+  return {
+    from: from || 'Bawaan server',
+    source: src === 'db' ? 'Pengaturan' : 'Bawaan server',
+  }
 }

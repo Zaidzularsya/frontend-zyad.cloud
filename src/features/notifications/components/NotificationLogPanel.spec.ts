@@ -7,7 +7,14 @@ const mutate = vi.hoisted(() => () => ({
   mutateAsync: async () => ({}),
   isPending: { value: false },
 }))
-const state = vi.hoisted(() => ({ logs: [] as unknown[], meta: {} as Record<string, number> }))
+const state = vi.hoisted(() => ({
+  logs: [] as unknown[],
+  meta: {} as Record<string, number>,
+  dummy: false,
+}))
+vi.mock('@/features/platform-console/dummy/flag', () => ({
+  isConsoleDummyEnabled: () => state.dummy,
+}))
 
 vi.mock('@/features/notifications/api/notifications.queries', () => ({
   useNotificationLogsQuery: (params: Ref<Record<string, unknown>>) => {
@@ -45,6 +52,7 @@ const log = {
 describe('NotificationLogPanel', () => {
   beforeEach(() => {
     seen.length = 0
+    state.dummy = false
     state.logs = [log]
     state.meta = { limit: 10, offset: 0, count: 1 }
   })
@@ -76,7 +84,8 @@ describe('NotificationLogPanel', () => {
     const wrapper = mount(NotificationLogPanel)
     await flushPromises()
     expect(wrapper.text()).toContain('Menampilkan 1–1')
-    expect(wrapper.text()).not.toContain('dari')
+    expect(wrapper.text()).not.toContain('dari total')
+    expect(wrapper.text()).not.toMatch(/Menampilkan [^D]*dari \d/)
     expect(wrapper.text().toLowerCase()).not.toContain('offset')
   })
 
@@ -99,5 +108,42 @@ describe('NotificationLogPanel', () => {
     expect(buttons).toContain('Kirim ulang')
     expect(buttons).toContain('Batalkan')
     expect(buttons).toContain('Atur ulang filter')
+  })
+
+  it('shows sender column from provider_response', async () => {
+    state.logs = [
+      {
+        ...log,
+        provider_response: { from_email: 'tagihan@example.test', sender_source: 'db' },
+      },
+    ]
+    const wrapper = mount(NotificationLogPanel)
+    await flushPromises()
+    const text = wrapper.text()
+    expect(text).toContain('Dikirim dari')
+    expect(text).toContain('tagihan@example.test')
+    expect(text).toContain('Pengaturan')
+  })
+
+  it('shows dash for legacy logs without sender_source', async () => {
+    const wrapper = mount(NotificationLogPanel)
+    await flushPromises()
+    const cells = wrapper.findAll('tbody tr:first-child td')
+    expect(cells[4]!.text()).toBe('-')
+  })
+
+  it('hides 30-day card when dummy flag off', async () => {
+    const wrapper = mount(NotificationLogPanel)
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Email terkirim 30 hari')
+    expect(wrapper.text()).not.toContain('Data contoh')
+  })
+
+  it('shows 30-day card with dummy badge when flag on', async () => {
+    state.dummy = true
+    const wrapper = mount(NotificationLogPanel)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Email terkirim 30 hari')
+    expect(wrapper.text()).toContain('Data contoh')
   })
 })

@@ -5,6 +5,7 @@ import {
   mailApiErrorMessage,
   mailErrorMessage,
   mailFieldErrors,
+  logSenderInfo,
   senderDisplay,
 } from './mail-format'
 
@@ -109,5 +110,30 @@ describe('MAIL_CATEGORY_LABELS', () => {
       support: 'Dukungan & operasional',
       info: 'Info & pengumuman',
     })
+  })
+})
+
+describe('logSenderInfo', () => {
+  const base = { channel: 'email' } as never
+  it('maps db and env', () => {
+    expect(
+      logSenderInfo({
+        ...(base as object),
+        provider_response: { from_email: 'tagihan@example.test', sender_source: 'db' },
+      } as never),
+    ).toEqual({ from: 'tagihan@example.test', source: 'Pengaturan' })
+    expect(
+      logSenderInfo({
+        ...(base as object),
+        provider_response: { from_email: '', sender_source: 'env' },
+      } as never),
+    ).toEqual({ from: 'Bawaan server', source: 'Bawaan server' })
+  })
+  it('null for whatsapp and legacy logs', () => {
+    expect(
+      logSenderInfo({ channel: 'whatsapp', provider_response: { sender_source: 'db' } } as never),
+    ).toBeNull()
+    expect(logSenderInfo({ channel: 'email', provider_response: {} } as never)).toBeNull()
+    expect(logSenderInfo({ channel: 'email' } as never)).toBeNull()
   })
 })
