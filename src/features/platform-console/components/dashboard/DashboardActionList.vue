@@ -47,7 +47,7 @@ defineEmits<{ retry: [key: ActionKey] }>()
         <RouterLink
           v-if="links[item.key]"
           :to="links[item.key]!"
-          class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:ring-gray-800"
+          class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 outline-none hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:ring-offset-gray-900"
           >{{ item.actionLabel }}</RouterLink
         >
       </div>

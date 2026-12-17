@@ -15,7 +15,7 @@ defineProps<{
 defineEmits<{ retry: [] }>()
 
 const linkClass =
-  'rounded-sm outline-none hover:underline focus-visible:ring-4 focus-visible:ring-brand-100 dark:focus-visible:ring-brand-900'
+  'rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900'
 </script>
 
 <template>
