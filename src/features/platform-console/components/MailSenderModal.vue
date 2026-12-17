@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { useToast } from '@/components/ui/toast'
 import type { MailSender, MailSenderSlot } from '../api/mail.api'
 import { useMailMutations } from '../api/mail.queries'
+import { useModalFocusReturn } from '../composables/useModalFocusReturn'
 import { mailApiErrorMessage, mailFieldErrors, senderDisplay } from '../mail-format'
 
-const props = defineProps<{ open: boolean; slot: MailSenderSlot | null }>()
+const props = defineProps<{ open: boolean; senderSlot: MailSenderSlot | null }>()
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'saved', sender: MailSender): void
@@ -34,8 +35,8 @@ const fieldErrors = ref<Record<string, string>>({})
 const banner = ref('')
 const needTransport = ref(false)
 
-const label = computed(() => props.slot?.label ?? '')
-const isEdit = computed(() => !!props.slot?.sender)
+const label = computed(() => props.senderSlot?.label ?? '')
+const isEdit = computed(() => !!props.senderSlot?.sender)
 const isPending = computed(() => mutations.saveSender.isPending.value)
 
 const preview = computed(() => {
@@ -45,10 +46,7 @@ const preview = computed(() => {
   return `Penerima akan melihat: ${senderDisplay(form.from_name, from)}. Tombol Balas akan menuju ${reply}.`
 })
 
-// Fokus kembali ke pemicu setelah modal ditutup (BaseModal tidak mengelola fokus).
-let opener: HTMLElement | null = null
-// Setelah simpan sukses atau pindah ke modal transport, fokus diambil modal/halaman lain.
-let refocusOnClose = true
+const { skipNextRefocus } = useModalFocusReturn(() => props.open)
 const FIELD_NAMES = ['from_name', 'from_email', 'reply_to_name', 'reply_to_email']
 const FIELD_IDS: Record<string, string> = {
   from_name: 'ms-from-name',
@@ -61,9 +59,7 @@ watch(
   () => props.open,
   (open) => {
     if (open) {
-      refocusOnClose = true
-      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      const s = props.slot?.sender
+      const s = props.senderSlot?.sender
       form.from_name = s?.from_name ?? ''
       form.from_email = s?.from_email ?? ''
       form.reply_to_name = s?.reply_to_name ?? ''
@@ -72,10 +68,6 @@ watch(
       fieldErrors.value = {}
       banner.value = ''
       needTransport.value = false
-    } else {
-      const target = refocusOnClose ? opener : null
-      opener = null
-      if (target) void nextTick(() => target.focus())
     }
   },
   { immediate: true },
@@ -99,18 +91,18 @@ function isTransportRequired(e: unknown): boolean {
 }
 
 function goTransport() {
-  refocusOnClose = false
+  skipNextRefocus()
   emit('need-transport')
 }
 
 async function submit() {
-  if (isPending.value || !props.slot) return
+  if (isPending.value || !props.senderSlot) return
   banner.value = ''
   needTransport.value = false
   if (!validate()) return
   try {
     const saved = await mutations.saveSender.mutateAsync({
-      category: props.slot.category,
+      category: props.senderSlot.category,
       payload: {
         from_email: form.from_email.trim(),
         from_name: form.from_name.trim(),
@@ -120,7 +112,7 @@ async function submit() {
       },
     })
     toast.success('Pengirim disimpan')
-    refocusOnClose = false
+    skipNextRefocus()
     emit('saved', saved)
   } catch (e) {
     const fields = mailFieldErrors(e)

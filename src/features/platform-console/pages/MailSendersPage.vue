@@ -6,6 +6,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import MailSenderModal from '../components/MailSenderModal.vue'
+import MailTestModal, { type MailTestTarget } from '../components/MailTestModal.vue'
 import MailTransportModal from '../components/MailTransportModal.vue'
 import { useAuthStore } from '@/stores/auth.store'
 import {
@@ -23,10 +24,7 @@ const canManage = computed(() => auth.can('platform.mail.sender.manage'))
 const transportsQuery = useMailTransportsQuery()
 const sendersQuery = useMailSendersQuery()
 
-// State modal; komponen modalnya dipasang di tugas berikutnya.
-type TestTarget =
-  | { kind: 'transport'; id: string }
-  | { kind: 'category'; category: MailCategory; label: string }
+type TestTarget = MailTestTarget
 const transportModal = ref<{ open: boolean; transport: MailTransport | null }>({
   open: false,
   transport: null,
@@ -308,15 +306,18 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
       @saved="onTransportSaved"
     />
 
-    <!-- `slot` adalah nama prop dari kontrak tugas; bukan atribut slot Vue lama. -->
-    <!-- eslint-disable vue/no-deprecated-slot-attribute -->
     <MailSenderModal
-      :slot="senderModal.slot"
+      :sender-slot="senderModal.slot"
       :open="senderModal.open"
       @close="senderModal = { open: false, slot: null }"
       @saved="senderModal = { open: false, slot: null }"
       @need-transport="onNeedTransport"
     />
-    <!-- eslint-enable vue/no-deprecated-slot-attribute -->
+
+    <MailTestModal
+      :open="testModal.open"
+      :target="testModal.target"
+      @close="testModal = { open: false, target: null }"
+    />
   </div>
 </template>

@@ -21,6 +21,8 @@ vi.mock('../api/mail.api', async (orig) => ({
 
 import { useAuthStore } from '@/stores/auth.store'
 import MailSendersPage from './MailSendersPage.vue'
+import MailSenderModal from '../components/MailSenderModal.vue'
+import MailTransportModal from '../components/MailTransportModal.vue'
 
 const TRANSPORT = {
   id: 't1',
@@ -215,5 +217,28 @@ describe('MailSendersPage', () => {
     const card = w.find('[data-testid="transport-card"]')
     expect(card.find('[aria-label="Ubah server Sumopod"]').exists()).toBe(true)
     expect(card.find('[aria-label="Kirim email uji ke server Sumopod"]').exists()).toBe(true)
+  })
+
+  it('opens transport modal with existing transport when sender modal needs one', async () => {
+    listTransports.mockResolvedValue([TRANSPORT])
+    const w = await mountPage(MANAGE)
+    await w.get('button[aria-label="Atur pengirim Akun & keamanan"]').trigger('click')
+    expect(w.getComponent(MailSenderModal).props('open')).toBe(true)
+    w.getComponent(MailSenderModal).vm.$emit('need-transport')
+    await flushPromises()
+    expect(w.getComponent(MailSenderModal).props('open')).toBe(false)
+    const tm = w.getComponent(MailTransportModal)
+    expect(tm.props('open')).toBe(true)
+    expect(tm.props('transport')).toMatchObject({ id: 't1' })
+  })
+
+  it('opens empty transport form when no transport exists', async () => {
+    const w = await mountPage(MANAGE)
+    await w.get('button[aria-label="Atur pengirim Akun & keamanan"]').trigger('click')
+    w.getComponent(MailSenderModal).vm.$emit('need-transport')
+    await flushPromises()
+    const tm = w.getComponent(MailTransportModal)
+    expect(tm.props('open')).toBe(true)
+    expect(tm.props('transport')).toBeNull()
   })
 })

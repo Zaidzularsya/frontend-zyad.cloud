@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { useToast } from '@/components/ui/toast'
 import type { MailSecurity, MailTransport } from '../api/mail.api'
 import { useMailMutations } from '../api/mail.queries'
+import { useModalFocusReturn } from '../composables/useModalFocusReturn'
 import { mailApiErrorMessage, mailFieldErrors } from '../mail-format'
 
 const props = defineProps<{ open: boolean; transport: MailTransport | null }>()
@@ -50,18 +51,13 @@ const mismatch = computed(
     (form.port === 587 && form.security === 'ssl'),
 )
 
-// Fokus kembali ke pemicu setelah modal ditutup (BaseModal tidak mengelola fokus).
-let opener: HTMLElement | null = null
-// Setelah simpan sukses halaman membuka modal lain; fokusnya diambil modal itu sendiri.
-let refocusOnClose = true
+const { skipNextRefocus } = useModalFocusReturn(() => props.open)
 const FIELD_NAMES = ['name', 'host', 'port', 'security', 'username', 'password']
 
 watch(
   () => props.open,
   (open) => {
     if (open) {
-      refocusOnClose = true
-      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
       const t = props.transport
       form.name = t?.name ?? ''
       form.host = t?.host ?? ''
@@ -75,9 +71,6 @@ watch(
       banner.value = ''
     } else {
       form.password = ''
-      const target = refocusOnClose ? opener : null
-      opener = null
-      if (target) void nextTick(() => target.focus())
     }
   },
   { immediate: true },
@@ -122,7 +115,8 @@ async function submit() {
       ? await mutations.updateTransport.mutateAsync({ id: props.transport.id, payload })
       : await mutations.createTransport.mutateAsync(payload)
     toast.success('Server SMTP disimpan')
-    refocusOnClose = false
+    // Halaman membuka modal lain; fokusnya diambil modal itu sendiri.
+    skipNextRefocus()
     emit('saved', saved)
   } catch (e) {
     const fields = mailFieldErrors(e)

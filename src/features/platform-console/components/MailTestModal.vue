@@ -1,0 +1,124 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseModal from '@/components/ui/BaseModal.vue'
+import { useAuthStore } from '@/stores/auth.store'
+import type { MailCategory, MailTestResult } from '../api/mail.api'
+import { useMailMutations } from '../api/mail.queries'
+import { useModalFocusReturn } from '../composables/useModalFocusReturn'
+import { mailApiErrorMessage, mailErrorMessage } from '../mail-format'
+
+export type MailTestTarget =
+  | { kind: 'transport'; id: string }
+  | { kind: 'category'; category: MailCategory; label: string }
+
+const props = defineProps<{ open: boolean; target: MailTestTarget | null }>()
+const emit = defineEmits<{ (e: 'close'): void }>()
+
+const auth = useAuthStore()
+const mutations = useMailMutations()
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const to = ref('')
+const toError = ref('')
+const result = ref<MailTestResult | null>(null)
+const requestError = ref('')
+const pending = ref(false)
+const toInput = ref<HTMLInputElement | null>(null)
+
+// Modal sering dibuka otomatis setelah simpan server SMTP, tanpa pemicu klik: fokus ke input.
+useModalFocusReturn(() => props.open, toInput)
+
+const subtitle = computed(() =>
+  props.target?.kind === 'category' ? props.target.label : 'Server SMTP',
+)
+
+watch(
+  () => props.open,
+  (open) => {
+    if (!open) return
+    to.value = auth.user?.email ?? ''
+    toError.value = ''
+    result.value = null
+    requestError.value = ''
+  },
+  { immediate: true },
+)
+
+async function submit() {
+  if (pending.value || !props.target) return
+  result.value = null
+  requestError.value = ''
+  const recipient = to.value.trim()
+  if (!EMAIL_RE.test(recipient)) {
+    toError.value = 'Alamat email tidak valid'
+    return
+  }
+  toError.value = ''
+  pending.value = true
+  try {
+    const t = props.target
+    result.value =
+      t.kind === 'transport'
+        ? await mutations.testTransport.mutateAsync({ id: t.id, to: recipient })
+        : await mutations.testSender.mutateAsync({ category: t.category, to: recipient })
+  } catch (e) {
+    requestError.value = mailApiErrorMessage(e)
+  } finally {
+    pending.value = false
+  }
+}
+
+const INPUT =
+  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900'
+</script>
+
+<template>
+  <BaseModal :open="open" title="Kirim email uji" @close="emit('close')">
+    <form class="space-y-4" novalidate @submit.prevent="submit">
+      <p class="text-sm text-gray-500 dark:text-gray-400">{{ subtitle }}</p>
+
+      <div>
+        <label for="mtest-to" class="mb-1 block text-sm font-medium">Kirim ke</label>
+        <input
+          id="mtest-to"
+          ref="toInput"
+          v-model="to"
+          type="email"
+          autocomplete="off"
+          :class="INPUT"
+          :aria-invalid="!!toError"
+          :aria-describedby="toError ? 'mtest-to-error' : undefined"
+        />
+        <p v-if="toError" id="mtest-to-error" class="mt-1 text-xs text-red-600">{{ toError }}</p>
+      </div>
+
+      <div aria-live="polite" class="space-y-2 text-sm">
+        <p v-if="requestError" role="alert" class="text-red-600 dark:text-red-400">
+          {{ requestError }}
+        </p>
+        <p v-else-if="result?.status === 'ok'" class="text-green-700 dark:text-green-400">
+          Email uji terkirim.{{ result.message_id ? ` Message ID: ${result.message_id}` : '' }}
+        </p>
+        <template v-else-if="result?.status === 'failed'">
+          <p class="text-red-600 dark:text-red-400">
+            Gagal: {{ mailErrorMessage(result.error ?? '') }}
+          </p>
+          <details v-if="result.error" class="text-xs text-gray-600 dark:text-gray-400">
+            <summary class="cursor-pointer">Detail teknis</summary>
+            <pre class="mt-1 whitespace-pre-wrap break-all">{{ result.error }}</pre>
+          </details>
+        </template>
+      </div>
+
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <BaseButton variant="outline" @click="emit('close')">Tutup</BaseButton>
+        <BaseButton type="submit" :disabled="pending">
+          {{ pending ? 'Mengirim…' : 'Kirim' }}
+        </BaseButton>
+      </div>
+    </form>
+  </BaseModal>
+</template>

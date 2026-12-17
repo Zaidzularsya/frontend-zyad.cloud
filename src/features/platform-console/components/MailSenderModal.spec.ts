@@ -41,7 +41,7 @@ async function mountModal(slot: MailSenderSlot = SLOT) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   wrapper = mount(MailSenderModal, {
     attachTo: document.body,
-    props: { open: true, slot },
+    props: { open: true, senderSlot: slot },
     global: { plugins: [[VueQueryPlugin, { queryClient: client }]] },
   })
   await flushPromises()
