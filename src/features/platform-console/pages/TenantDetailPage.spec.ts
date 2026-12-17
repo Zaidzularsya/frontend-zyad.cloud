@@ -5,8 +5,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 const get = vi.hoisted(() => vi.fn())
+const serviceAreas = vi.hoisted(() => vi.fn())
+const getUsage = vi.hoisted(() => vi.fn())
 vi.mock('@/features/platform/api/organizations.api', () => ({
-  platformOrganizationsApi: { get },
+  platformOrganizationsApi: { get, serviceAreas },
+}))
+vi.mock('@/features/platform/api/storageQuota.api', () => ({
+  storageQuotaApi: { getUsage, setQuota: vi.fn() },
 }))
 
 import { useAuthStore } from '@/stores/auth.store'
@@ -122,6 +127,13 @@ describe('TenantDetailPage', () => {
   it('?tab=storage without manage falls back to ringkasan', async () => {
     const { w } = await mountPage(SUPPORT, '/platform/tenants/o1?tab=storage')
     expect(w.get('[role="tab"][aria-selected="true"]').text()).toBe('Ringkasan')
+  })
+
+  it('support mount never calls storage-usage or service-areas', async () => {
+    await mountPage(SUPPORT, '/platform/tenants/o1?tab=storage')
+    await mountPage(SUPPORT, '/platform/tenants/o1?tab=area')
+    expect(getUsage).not.toHaveBeenCalled()
+    expect(serviceAreas).not.toHaveBeenCalled()
   })
 
   it('selecting a tab writes ?tab= with replace', async () => {

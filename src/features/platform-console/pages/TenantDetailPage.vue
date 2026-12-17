@@ -14,6 +14,8 @@ import { visibleTenantTabs } from '@/features/platform-console/tenant-tabs'
 import TenantActivityTab from '@/features/platform-console/components/tenant/TenantActivityTab.vue'
 import TenantDomainsTab from '@/features/platform-console/components/tenant/TenantDomainsTab.vue'
 import TenantMembersTab from '@/features/platform-console/components/tenant/TenantMembersTab.vue'
+import TenantServiceAreasTab from '@/features/platform-console/components/tenant/TenantServiceAreasTab.vue'
+import TenantStorageTab from '@/features/platform-console/components/tenant/TenantStorageTab.vue'
 import TenantOverviewTab from '@/features/platform-console/components/tenant/TenantOverviewTab.vue'
 import { useAuthStore } from '@/stores/auth.store'
 
@@ -114,6 +116,8 @@ const notFound = computed(() => {
         <TenantMembersTab v-else-if="activeTab === 'pengguna'" :tenant="query.data.value" />
         <TenantDomainsTab v-else-if="activeTab === 'domain'" :tenant="query.data.value" />
         <TenantActivityTab v-else-if="activeTab === 'aktivitas'" :tenant="query.data.value" />
+        <TenantStorageTab v-else-if="activeTab === 'storage'" :tenant="query.data.value" />
+        <TenantServiceAreasTab v-else-if="activeTab === 'area'" :tenant="query.data.value" />
         <p v-else class="text-sm text-gray-500">Konten tab {{ activeLabel }} menyusul.</p>
       </section>
     </template>
