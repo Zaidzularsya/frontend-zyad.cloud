@@ -84,7 +84,7 @@ describe('NotificationLogPanel', () => {
     const wrapper = mount(NotificationLogPanel)
     await flushPromises()
     expect(wrapper.text()).toContain('Menampilkan 1–1')
-    expect(wrapper.text()).not.toContain('dari total')
+    expect(wrapper.text()).not.toMatch(/dari\s*\d/)
     expect(wrapper.text()).not.toMatch(/Menampilkan [^D]*dari \d/)
     expect(wrapper.text().toLowerCase()).not.toContain('offset')
   })

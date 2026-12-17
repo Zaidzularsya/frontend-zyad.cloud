@@ -22,6 +22,7 @@ vi.mock('../api/mail.api', async (orig) => ({
 import { useAuthStore } from '@/stores/auth.store'
 import MailSendersPage from './MailSendersPage.vue'
 import MailSenderModal from '../components/MailSenderModal.vue'
+import MailTestModal from '../components/MailTestModal.vue'
 import MailTransportModal from '../components/MailTransportModal.vue'
 
 const TRANSPORT = {
@@ -128,9 +129,9 @@ describe('MailSendersPage', () => {
       },
     ])
     const w = await mountPage(MANAGE)
-    expect(w.text()).toContain(
-      'Uji terakhir gagal: Host SMTP tidak ditemukan. Periksa penulisan host.',
-    )
+    expect(w.text()).toContain('Uji terakhir gagal')
+    expect(w.text()).not.toContain('Uji terakhir gagal:')
+    expect(w.text()).toContain('Host SMTP tidak ditemukan. Periksa penulisan host.')
   })
 
   it('shows never tested and inactive badge', async () => {
@@ -153,7 +154,8 @@ describe('MailSendersPage', () => {
     expect(text[1]).toContain('Tagihan')
     expect(text[2]).toContain('Dukungan & operasional')
     expect(text[3]).toContain('Info & pengumuman')
-    expect(text[1]).toContain('Zyad Billing <billing@example.test>')
+    const addr = rows[1]!.findAll('span.wrap-anywhere').map((x) => x.text())
+    expect(addr).toEqual(['Zyad Billing', '<billing@example.test>'])
     expect(text[1]).toContain('finance@example.test')
     expect(text[1]).toContain('3')
     expect(text[2]).toContain('Belum diatur · pakai bawaan server')
@@ -240,5 +242,35 @@ describe('MailSendersPage', () => {
     const tm = w.getComponent(MailTransportModal)
     expect(tm.props('open')).toBe(true)
     expect(tm.props('transport')).toBeNull()
+  })
+
+  it('hides the user mask when the transport has no username', async () => {
+    listTransports.mockResolvedValue([{ ...TRANSPORT, username: '', security: 'none', port: 25 }])
+    const w = await mountPage(MANAGE)
+    expect(w.find('[data-testid="transport-card"]').text()).not.toContain('user:')
+  })
+
+  it('uses distinct fallback labels for inactive sender and disabled SMTP server', async () => {
+    listSenders.mockResolvedValue([
+      slot('account', { ...BILLING_SENDER, category: 'account', is_active: false }),
+      { ...slot('billing', BILLING_SENDER, 3), effective_source: 'env' },
+      slot('support'),
+      slot('info'),
+    ])
+    const w = await mountPage(MANAGE)
+    const rows = w.findAll('[data-testid="sender-row"]')
+    expect(rows[0]!.text()).toContain('Tidak aktif · pakai bawaan server')
+    expect(rows[1]!.text()).toContain('Server SMTP nonaktif · pakai bawaan server')
+    expect(rows[1]!.text()).not.toContain('Tidak aktif')
+  })
+
+  it('opens the test modal for the saved transport', async () => {
+    const w = await mountPage(MANAGE)
+    w.getComponent(MailTransportModal).vm.$emit('saved', { ...TRANSPORT, id: 'new-1' })
+    await flushPromises()
+    expect(w.getComponent(MailTransportModal).props('open')).toBe(false)
+    const tm = w.getComponent(MailTestModal)
+    expect(tm.props('open')).toBe(true)
+    expect(tm.props('target')).toEqual({ kind: 'transport', id: 'new-1' })
   })
 })

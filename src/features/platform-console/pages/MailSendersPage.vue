@@ -93,11 +93,16 @@ function replyTo(slot: MailSenderSlot | null): string {
   return senderDisplay(s.reply_to_name, s.reply_to_email)
 }
 // Sender ada tetapi tidak dipakai: email tetap keluar lewat pengirim bawaan server.
-function isFallback(slot: MailSenderSlot | null): boolean {
-  return !!slot?.sender && (!slot.sender.is_active || slot.effective_source === 'env')
+function fallbackLabel(slot: MailSenderSlot | null): string {
+  const s = slot?.sender
+  if (!s) return ''
+  if (!s.is_active) return 'Tidak aktif · pakai bawaan server'
+  if (slot.effective_source === 'env') return 'Server SMTP nonaktif · pakai bawaan server'
+  return ''
 }
 
-const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-center sm:gap-4'
+// Satu grid untuk header dan semua baris (subgrid) agar kolom selalu sejajar di desktop.
+const ROW_SUBGRID = 'sm:col-span-5 sm:grid sm:grid-cols-subgrid sm:items-center sm:gap-x-4'
 </script>
 
 <template>
@@ -161,8 +166,9 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
                   </p>
                   <StatusBadge v-if="!t.is_active" tone="neutral" label="Nonaktif" />
                 </div>
-                <p class="break-all text-sm text-gray-600 dark:text-gray-300">
-                  {{ t.host }}:{{ t.port }} · {{ SECURITY_LABELS[t.security] }} · user: ••••
+                <p class="wrap-anywhere text-sm text-gray-600 dark:text-gray-300">
+                  {{ t.host }}:{{ t.port }} · {{ SECURITY_LABELS[t.security]
+                  }}<template v-if="t.username"> · user: ••••</template>
                 </p>
                 <div class="flex flex-wrap items-center gap-2 text-sm">
                   <StatusBadge
@@ -173,7 +179,7 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
                   <StatusBadge
                     v-else-if="t.last_test_status === 'failed'"
                     tone="danger"
-                    :label="`Uji terakhir gagal: ${mailErrorMessage(t.last_test_error)}`"
+                    label="Uji terakhir gagal"
                   />
                   <StatusBadge v-else tone="neutral" label="Belum pernah diuji" />
                   <span
@@ -183,6 +189,12 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
                     {{ formatDate(t.last_test_at) }}
                   </span>
                 </div>
+                <p
+                  v-if="t.last_test_status === 'failed'"
+                  class="text-xs text-red-600 dark:text-red-400"
+                >
+                  {{ mailErrorMessage(t.last_test_error) }}
+                </p>
               </div>
               <div v-if="canManage" class="flex flex-wrap gap-2">
                 <BaseButton
@@ -210,25 +222,27 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
           Pengirim per kategori
         </h2>
 
-        <div
-          class="hidden px-4 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
-          :class="ROW_GRID"
-          aria-hidden="true"
+        <ul
+          class="space-y-3 sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:space-y-0 sm:gap-y-3"
         >
-          <span class="sm:block">Kategori</span>
-          <span class="sm:block">Dikirim dari</span>
-          <span class="sm:block">Balasan ke</span>
-          <span class="sm:block">Template</span>
-          <span class="sm:block" />
-        </div>
-
-        <ul class="space-y-3">
+          <li
+            class="hidden px-4 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+            :class="ROW_SUBGRID"
+            role="presentation"
+            aria-hidden="true"
+          >
+            <span class="sm:block">Kategori</span>
+            <span class="sm:block">Dikirim dari</span>
+            <span class="sm:block">Balasan ke</span>
+            <span class="sm:block">Template</span>
+            <span class="sm:block" />
+          </li>
           <li
             v-for="row in slots"
             :key="row.category"
             data-testid="sender-row"
-            class="min-w-0 space-y-2 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
-            :class="ROW_GRID"
+            class="min-w-0 space-y-2 rounded-xl border border-gray-200 bg-white p-4 sm:space-y-0 dark:border-gray-800 dark:bg-gray-900"
+            :class="ROW_SUBGRID"
           >
             <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ row.label }}</p>
 
@@ -237,14 +251,28 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
                 Dikirim dari
               </span>
               <template v-if="row.slot?.sender">
-                <span class="break-all">
-                  {{ senderDisplay(row.slot.sender.from_name, row.slot.sender.from_email) }}
+                <span v-if="row.slot.sender.from_name.trim()" class="block wrap-anywhere">
+                  {{ row.slot.sender.from_name.trim() }}
                 </span>
                 <span
-                  v-if="isFallback(row.slot)"
+                  class="block wrap-anywhere"
+                  :class="
+                    row.slot.sender.from_name.trim()
+                      ? 'text-xs text-gray-500 dark:text-gray-400'
+                      : ''
+                  "
+                >
+                  {{
+                    row.slot.sender.from_name.trim()
+                      ? `<${row.slot.sender.from_email}>`
+                      : row.slot.sender.from_email
+                  }}
+                </span>
+                <span
+                  v-if="fallbackLabel(row.slot)"
                   class="mt-0.5 block text-xs text-amber-700 dark:text-amber-400"
                 >
-                  Tidak aktif · pakai bawaan server
+                  {{ fallbackLabel(row.slot) }}
                 </span>
               </template>
               <span v-else class="text-gray-500 dark:text-gray-400">
@@ -252,7 +280,7 @@ const ROW_GRID = 'sm:grid sm:grid-cols-[1.2fr_1.6fr_1.4fr_5rem_auto] sm:items-ce
               </span>
             </div>
 
-            <div class="min-w-0 break-all text-sm text-gray-700 dark:text-gray-300">
+            <div class="min-w-0 wrap-anywhere text-sm text-gray-700 dark:text-gray-300">
               <span class="block text-xs text-gray-500 sm:sr-only dark:text-gray-400">
                 Balasan ke
               </span>

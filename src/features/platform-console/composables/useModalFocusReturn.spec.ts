@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file -- komponen tiruan untuk uji composable */
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'

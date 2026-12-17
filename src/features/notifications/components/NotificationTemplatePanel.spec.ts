@@ -218,4 +218,45 @@ describe('NotificationTemplatePanel', () => {
     expect(listSenders).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain('Dikirim dari')
   })
+
+  it('edit path shows the stored category of the selected template', async () => {
+    state.templates = [
+      { ...tpl('a', true), category: 'billing' },
+      { ...tpl('b', false), category: 'info' },
+    ]
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    expect((wrapper.get('select[aria-label="Kategori"]').element as HTMLSelectElement).value).toBe(
+      'billing',
+    )
+    await wrapper.findAll('article')[1]!.trigger('click')
+    expect((wrapper.get('select[aria-label="Kategori"]').element as HTMLSelectElement).value).toBe(
+      'info',
+    )
+  })
+
+  it('resets offset to 0 when the category filter changes', async () => {
+    state.meta = { limit: 10, offset: 0, count: 10, total: 40 }
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Berikutnya')!
+      .trigger('click')
+    expect(state.paramsRef!.value).toEqual(expect.objectContaining({ offset: 10 }))
+    await wrapper.get('select[aria-label="Filter kategori"]').setValue('billing')
+    expect(state.paramsRef!.value).toEqual(
+      expect.objectContaining({ offset: 0, category: 'billing' }),
+    )
+  })
+
+  it('shows no sender line for a non-email channel', async () => {
+    state.templates = [{ ...tpl('a', true), channel: 'whatsapp', category: 'billing' }]
+    listSenders.mockResolvedValue([
+      { category: 'billing', label: 'Tagihan', sender, template_count: 1, effective_source: 'db' },
+    ])
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Dikirim dari')
+  })
 })

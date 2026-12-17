@@ -1,14 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // E2E pengaturan pengirim email platform terhadap stack LOKAL. Jalankan dengan:
-//   E2E_NO_WEBSERVER=1 E2E_STAFF_PASSWORD=<password dev lokal> \
+//   E2E_NO_WEBSERVER=1 E2E_STAFF_PASSWORD=<password dev lokal> E2E_ADMIN_EMAIL=<email super admin lokal> \
 //     npx playwright test tests/e2e/platform-mail-senders.spec.ts --project=chromium
 // Prasyarat: tabel platform_mail_transports dan platform_mail_senders di DB lokal kosong (belum ada API hapus,
 // jadi data uji dibersihkan manual lewat SQL sesudah tes). Host SMTP memakai domain .test yang tidak pernah
 // resolve, sehingga tidak ada email yang benar-benar terkirim.
 const BASE = process.env.E2E_BASE_URL ?? 'http://zyad.localhost'
 const PASSWORD = process.env.E2E_STAFF_PASSWORD ?? ''
-const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? 'admin.platform@zyad.cloud'
+const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? ''
 
 async function login(page: Page, email: string) {
   await page.goto(`${BASE}/auth/login`)
@@ -20,6 +20,7 @@ async function login(page: Page, email: string) {
 
 test.describe('Email & Pengirim platform', () => {
   test.skip(!PASSWORD, 'E2E_STAFF_PASSWORD kosong')
+  test.skip(!ADMIN_EMAIL, 'E2E_ADMIN_EMAIL kosong')
   test.describe.configure({ mode: 'serial' })
 
   test.beforeEach(({ browserName }, testInfo) => {
