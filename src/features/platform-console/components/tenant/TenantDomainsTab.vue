@@ -6,6 +6,8 @@ import type { Tone } from '@/components/ui/tone'
 import DummyDataBadge from '@/features/platform-console/components/DummyDataBadge.vue'
 import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
 import { sampleTenantDomains } from '@/features/platform-console/dummy/tenants'
+import { computed } from 'vue'
+
 import type { PlatformOrganizationDetail } from '@/features/platform/api/organizations.api'
 
 import TenantDomainSummary from './TenantDomainSummary.vue'
@@ -26,7 +28,7 @@ const SSL: Record<string, { tone: Tone; label: string }> = {
 
 const dummy = isConsoleDummyEnabled()
 // DUMMY(P-08): hanya dibaca bila flag aktif
-const rows = dummy ? sampleTenantDomains(props.tenant.organization.slug) : []
+const rows = computed(() => (dummy ? sampleTenantDomains(props.tenant.organization.slug) : []))
 </script>
 
 <template>

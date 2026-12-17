@@ -40,6 +40,10 @@ describe('TenantActivityTab', () => {
     expect(listAuditLogs).toHaveBeenCalledWith({ page: 1, per_page: 20, organization_id: 'o1' })
     expect(w.text()).toContain('auth.login')
     expect(w.text()).toContain('12345678')
+    const cards = w.findAll('[data-testid="activity-cards"] li')
+    expect(cards).toHaveLength(1)
+    expect(cards[0]!.text()).toContain('auth.login')
+    expect(cards[0]!.text()).toContain('Aktor: 12345678')
   })
 
   it('empty state', async () => {

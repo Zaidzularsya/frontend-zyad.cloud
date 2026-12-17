@@ -6,6 +6,8 @@ import type { Tone } from '@/components/ui/tone'
 import DummyDataBadge from '@/features/platform-console/components/DummyDataBadge.vue'
 import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
 import { sampleTenantMembers } from '@/features/platform-console/dummy/tenants'
+import { computed } from 'vue'
+
 import type { PlatformOrganizationDetail } from '@/features/platform/api/organizations.api'
 import { formatDate } from '@/lib/utils'
 
@@ -19,7 +21,7 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
 
 const dummy = isConsoleDummyEnabled()
 // DUMMY(P-07): hanya dibaca bila flag aktif
-const rows = dummy ? sampleTenantMembers(props.tenant.organization.id) : []
+const rows = computed(() => (dummy ? sampleTenantMembers(props.tenant.organization.id) : []))
 const lastLogin = (v: string | null) => (v ? formatDate(v) : 'Belum pernah')
 </script>
 

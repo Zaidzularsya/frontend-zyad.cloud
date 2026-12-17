@@ -64,7 +64,7 @@ const isHealthy = (s: string) => s === 'ok' || s === 'healthy'
           <RouterLink
             v-if="canSeeEntitlements"
             :to="{ query: { ...route.query, tab: 'langganan' } }"
-            class="text-brand-600 underline"
+            class="text-brand-600 underline dark:text-brand-400"
           >
             {{ tenant.entitlements.active }} aktif dari {{ tenant.entitlements.total }}
           </RouterLink>

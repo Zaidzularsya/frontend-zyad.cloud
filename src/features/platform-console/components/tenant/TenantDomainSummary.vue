@@ -20,7 +20,7 @@ const text = computed(() => {
   <RouterLink
     v-if="link"
     :to="{ query: { ...route.query, tab: 'domain' } }"
-    class="text-brand-600 underline"
+    class="text-brand-600 underline dark:text-brand-400"
   >
     {{ text }}
   </RouterLink>

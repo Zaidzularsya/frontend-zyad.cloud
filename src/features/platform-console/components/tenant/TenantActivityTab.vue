@@ -31,7 +31,7 @@ const shortId = (v?: string) => (v ? v.slice(0, 8) : '-')
     </div>
     <EmptyState v-else-if="!rows.length" title="Belum ada aktivitas tercatat untuk tenant ini." />
     <template v-else>
-      <div class="overflow-x-auto">
+      <div class="hidden overflow-x-auto md:block">
         <table class="w-full text-left text-sm">
           <thead class="text-gray-500">
             <tr>
@@ -49,6 +49,13 @@ const shortId = (v?: string) => (v ? v.slice(0, 8) : '-')
           </tbody>
         </table>
       </div>
+      <ul class="space-y-3 md:hidden" data-testid="activity-cards">
+        <li v-for="log in rows" :key="log.id" class="rounded-xl border p-3 text-sm">
+          <p class="text-xs text-gray-500">{{ formatDate(log.created_at) }}</p>
+          <p class="mt-1 font-medium">{{ log.module }}.{{ log.event }}</p>
+          <p class="mt-1 text-gray-500">Aktor: {{ shortId(log.actor_user_id) }}</p>
+        </li>
+      </ul>
       <DataPagination
         v-model:page="page"
         class="mt-4"
