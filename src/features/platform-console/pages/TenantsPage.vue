@@ -10,11 +10,16 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import DataPagination from '@/components/ui/DataPagination.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import type { Tone } from '@/components/ui/tone'
 import {
   platformOrganizationsApi,
   type PlatformOrganizationSummary,
 } from '@/features/platform/api/organizations.api'
+import {
+  STATUS_OPTIONS,
+  STATUS_TONE,
+  statusLabel,
+  typeLabel,
+} from '@/features/platform-console/tenant-format'
 import { formatDate } from '@/lib/utils'
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -99,35 +104,6 @@ const query = useQuery({
 const rows = computed(() => query.data.value?.data ?? [])
 const total = computed(() => query.data.value?.meta.total ?? 0)
 
-const STATUS_OPTIONS = [
-  { value: '', label: 'Semua status' },
-  { value: 'active', label: 'Aktif' },
-  { value: 'pending', label: 'Menunggu' },
-  { value: 'provisioning', label: 'Disiapkan' },
-  { value: 'suspended', label: 'Ditangguhkan' },
-  { value: 'disabled', label: 'Nonaktif' },
-  { value: 'archived', label: 'Diarsipkan' },
-]
-
-const STATUS_TONE: Record<string, Tone> = {
-  active: 'success',
-  pending: 'warning',
-  provisioning: 'info',
-  provisioning_failed: 'danger',
-  suspended: 'warning',
-  disabled: 'neutral',
-  archived: 'neutral',
-}
-
-function statusLabel(value: string) {
-  if (value === 'provisioning_failed') return 'Gagal disiapkan'
-  return STATUS_OPTIONS.find((o) => o.value === value)?.label ?? value
-}
-
-function typeLabel(org: PlatformOrganizationSummary) {
-  return org.type === 'platform' ? 'Org platform' : 'Tenant'
-}
-
 function createdLabel(org: PlatformOrganizationSummary) {
   return org.created_at ? formatDate(org.created_at) : '-'
 }
@@ -209,7 +185,7 @@ function createdLabel(org: PlatformOrganizationSummary) {
                     :label="statusLabel(org.status)"
                   />
                 </td>
-                <td class="px-5 py-3">{{ typeLabel(org) }}</td>
+                <td class="px-5 py-3">{{ typeLabel(org.type) }}</td>
                 <td class="px-5 py-3 tabular-nums">{{ createdLabel(org) }}</td>
               </tr>
             </tbody>
@@ -228,7 +204,7 @@ function createdLabel(org: PlatformOrganizationSummary) {
                 :label="statusLabel(org.status)"
               />
             </div>
-            <p class="text-xs text-gray-500">{{ typeLabel(org) }} · {{ createdLabel(org) }}</p>
+            <p class="text-xs text-gray-500">{{ typeLabel(org.type) }} · {{ createdLabel(org) }}</p>
           </li>
         </ul>
 
