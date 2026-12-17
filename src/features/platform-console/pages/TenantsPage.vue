@@ -40,7 +40,11 @@ function queryString(value: unknown): string {
 // `input` mengikuti ketikan; `search` (dipakai query API) menyusul setelah debounce.
 const input = ref(queryString(route.query.search))
 const search = ref(input.value)
-const status = ref('')
+// Query URL menginisialisasi filter saat halaman dibuka; nilai tak dikenal diabaikan.
+const initialStatus = queryString(route.query.status)
+const status = ref(
+  STATUS_OPTIONS.some((o) => o.value !== '' && o.value === initialStatus) ? initialStatus : '',
+)
 const page = ref(1)
 const perPage = ref(20)
 

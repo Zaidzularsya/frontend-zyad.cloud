@@ -7,6 +7,7 @@ import { platformMenuGroups, customerMenuGroups } from '@/config/menu'
 import { filterMenuByPermission } from '@/config/menu-filter'
 import type { MenuChildItem, MenuItem } from '@/config/menu'
 import type { LandingMenuTone } from '@/features/landing/builder/config/landing-menu'
+import { usePendingPayoutCountQuery } from '@/features/platform-console/api/dashboard.queries'
 import { useModerationSummaryQuery } from '@/features/social-moderation/api/moderation.queries'
 import { useHiddenFeatures } from '@/features/entitlements/composables/useHiddenFeatures'
 import { filterMenuByEntitlement } from '@/features/entitlements/utils/menu-filter'
@@ -42,25 +43,25 @@ const showFooter = computed(
 const moderationSummary = useModerationSummaryQuery(
   () => isPlatformMode.value && auth.can('platform.social.moderate'),
 )
+// Badge "Dana Tenant": rekening payout menunggu verifikasi (settlement.manage, mode platform).
+const pendingPayouts = usePendingPayoutCountQuery(() => isPlatformMode.value)
 function badgeCount(item: MenuItem): number {
   if (item.badge === 'social-open-reports') return moderationSummary.data.value?.open_reports ?? 0
+  if (item.badge === 'payout-pending') return pendingPayouts.data.value ?? 0
   return 0
 }
 function badgeLabel(item: MenuItem): string {
   if (item.badge === 'social-open-reports') return `${badgeCount(item)} laporan terbuka`
+  if (item.badge === 'payout-pending') return `${badgeCount(item)} rekening menunggu verifikasi`
   return String(badgeCount(item))
 }
 function samplePendingId(item: MenuItem): string {
-  return item.badge === 'notification-failed' || item.badge === 'payout-pending'
-    ? dummySidebarBadgePending[item.badge]
-    : ''
+  return item.badge === 'notification-failed' ? dummySidebarBadgePending[item.badge] : ''
 }
 // Badge contoh (bukan data nyata): hanya bila flag dummy aktif.
 function sampleBadgeCount(item: MenuItem): number {
   if (!isPlatformMode.value || !isConsoleDummyEnabled()) return 0
-  if (item.badge === 'notification-failed' || item.badge === 'payout-pending') {
-    return dummySidebarBadges[item.badge]
-  }
+  if (item.badge === 'notification-failed') return dummySidebarBadges[item.badge]
   return 0
 }
 

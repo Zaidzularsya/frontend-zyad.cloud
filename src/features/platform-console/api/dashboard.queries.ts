@@ -24,13 +24,14 @@ export function useDashboardOverviewQuery() {
   })
 }
 
-export function usePendingPayoutCountQuery() {
+// `enabled` opsional (mis. hanya di mode platform); selalu di-AND dengan permission.
+export function usePendingPayoutCountQuery(enabled: () => boolean = () => true) {
   const auth = useAuthStore()
   return useQuery({
     queryKey: ['platform-dashboard', 'pending-payout-count'],
     queryFn: async () =>
       (await settlementApi.listPendingPayoutAccounts({ page: 1, per_page: 1 })).meta.total,
-    enabled: computed(() => auth.can('settlement.manage')),
+    enabled: computed(() => enabled() && auth.can('settlement.manage')),
     staleTime: STALE_TIME,
   })
 }

@@ -25,7 +25,7 @@ const auth = useAuthStore()
 const base = computed(() => route.path.replace(/\/invoices\/?$/, ''))
 
 const statusFilter = ref<InvoiceStatus | 'all'>('all')
-const sendFailed = ref(false)
+const sendFailed = ref(route.query.send_failed === '1')
 const searchInput = ref('')
 const search = ref('')
 const page = ref(1)

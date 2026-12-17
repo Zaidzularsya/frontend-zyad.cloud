@@ -89,6 +89,23 @@ describe('TenantsPage', () => {
     expect(table.text()).toContain('Aktif')
   })
 
+  it('?status=suspended menginisialisasi filter status dari URL', async () => {
+    reactiveRoute.query = { status: 'suspended' }
+    const w = mountPage()
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'suspended' }))
+    const select = w.get('select').element as HTMLSelectElement
+    expect(select.value).toBe('suspended')
+    expect(select.selectedOptions[0]?.textContent).toContain('Ditangguhkan')
+  })
+
+  it('?status tidak valid diabaikan', async () => {
+    reactiveRoute.query = { status: 'xyz' }
+    mountPage()
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined }))
+  })
+
   it('name links to tenant detail', async () => {
     const w = mountPage()
     await flushPromises()

@@ -17,6 +17,11 @@ vi.mock('@/features/settlement/api/settlement.api', () => ({
   settlementApi: { platform: { list, entries, record }, ...payoutApi },
 }))
 
+const routeQuery = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: routeQuery.value }),
+}))
+
 import SettlementOverviewPage from './SettlementOverviewPage.vue'
 
 const org = {
@@ -79,8 +84,47 @@ function click(testId: string) {
   body().querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.click()
 }
 
+describe('SettlementOverviewPage tab dari URL', () => {
+  beforeEach(() => {
+    list.mockResolvedValue({ data: [org], meta })
+    payoutApi.listPendingPayoutAccounts.mockResolvedValue({ data: [], meta })
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    document.body.innerHTML = ''
+    payoutApi.listPendingPayoutAccounts.mockReset()
+  })
+
+  it('?tab=verification membuka tab verifikasi', async () => {
+    routeQuery.value = { tab: 'verification' }
+    await mountPage()
+    const t = body().querySelector('[data-testid="tab-verification"]')!
+    expect(t.getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('?tab=xyz jatuh ke tab saldo', async () => {
+    routeQuery.value = { tab: 'xyz' }
+    await mountPage()
+    expect(
+      body().querySelector('[data-testid="tab-balances"]')!.getAttribute('aria-selected'),
+    ).toBe('true')
+    expect(
+      body().querySelector('[data-testid="tab-verification"]')!.getAttribute('aria-selected'),
+    ).toBe('false')
+  })
+
+  it('?tab=verification tanpa settlement.manage tetap tab saldo', async () => {
+    routeQuery.value = { tab: 'verification' }
+    await mountPage(['settlement.read'])
+    expect(
+      body().querySelector('[data-testid="tab-balances"]')!.getAttribute('aria-selected'),
+    ).toBe('true')
+  })
+})
+
 describe('SettlementOverviewPage', () => {
   beforeEach(() => {
+    routeQuery.value = {}
     list.mockResolvedValue({ data: [org], meta })
     entries.mockResolvedValue({
       data: [

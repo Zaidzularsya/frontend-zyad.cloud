@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Landmark } from 'lucide-vue-next'
 
 import OrgPayoutPanel from '@/features/settlement/components/OrgPayoutPanel.vue'
@@ -33,7 +34,11 @@ const auth = useAuthStore()
 // butuh settlement.manage (backend menolak dengan 403 bila tidak).
 const canManage = computed(() => auth.can('settlement.manage'))
 
-const tab = ref<'balances' | 'verification'>('balances')
+const route = useRoute()
+// ?tab=verification hanya berlaku untuk settlement.manage; nilai lain jatuh ke saldo.
+const tab = ref<'balances' | 'verification'>(
+  route.query.tab === 'verification' && canManage.value ? 'verification' : 'balances',
+)
 
 // Daftar saldo per organisasi
 const page = ref(1)

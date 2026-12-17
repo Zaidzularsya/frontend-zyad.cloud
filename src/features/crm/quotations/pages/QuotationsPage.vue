@@ -15,16 +15,6 @@ const route = useRoute()
 // Prefix menu (tenant atau platform) diambil dari path saat ini.
 const base = computed(() => route.path.replace(/quotations\/?$/, ''))
 
-const statusFilter = ref<QuotationStatus | 'all'>('all')
-const params = computed(() => ({
-  page: 1,
-  per_page: 50,
-  status: statusFilter.value === 'all' ? undefined : statusFilter.value,
-}))
-
-const quotationsQuery = useQuotationsQuery(params)
-const quotations = computed(() => quotationsQuery.data.value?.data ?? [])
-
 const tabs: { value: QuotationStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'Semua' },
   { value: 'draft', label: 'Draft' },
@@ -35,6 +25,20 @@ const tabs: { value: QuotationStatus | 'all'; label: string }[] = [
   { value: 'revision_requested', label: 'Revisi diminta' },
   { value: 'superseded', label: 'Digantikan' },
 ]
+const initialStatus = Array.isArray(route.query.status) ? route.query.status[0] : route.query.status
+const statusFilter = ref<QuotationStatus | 'all'>(
+  tabs.find((t) => t.value !== 'all' && t.value === initialStatus)?.value ?? 'all',
+)
+
+const params = computed(() => ({
+  page: 1,
+  per_page: 50,
+  status: statusFilter.value === 'all' ? undefined : statusFilter.value,
+}))
+
+const quotationsQuery = useQuotationsQuery(params)
+const quotations = computed(() => quotationsQuery.data.value?.data ?? [])
+
 const statusLabel = Object.fromEntries(tabs.map((t) => [t.value, t.label])) as Record<
   QuotationStatus,
   string
@@ -56,10 +60,12 @@ function formatDate(value?: string | null) {
     </PageHeader>
     <QuotaLimitBanner feature-key="crm.max_quotations_per_month" noun="quotation" />
 
-    <div class="flex gap-2 overflow-x-auto border-b">
+    <div class="flex gap-2 overflow-x-auto border-b" role="tablist" aria-label="Filter status">
       <button
         v-for="tab in tabs"
         :key="tab.value"
+        role="tab"
+        :aria-selected="statusFilter === tab.value"
         class="border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap"
         :class="
           statusFilter === tab.value
