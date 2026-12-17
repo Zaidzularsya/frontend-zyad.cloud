@@ -13,6 +13,7 @@ import { STATUS_TONE, statusLabel, typeLabel } from '@/features/platform-console
 import { visibleTenantTabs } from '@/features/platform-console/tenant-tabs'
 import TenantActivityTab from '@/features/platform-console/components/tenant/TenantActivityTab.vue'
 import TenantDomainsTab from '@/features/platform-console/components/tenant/TenantDomainsTab.vue'
+import TenantEntitlementsTab from '@/features/platform-console/components/tenant/TenantEntitlementsTab.vue'
 import TenantMembersTab from '@/features/platform-console/components/tenant/TenantMembersTab.vue'
 import TenantServiceAreasTab from '@/features/platform-console/components/tenant/TenantServiceAreasTab.vue'
 import TenantStorageTab from '@/features/platform-console/components/tenant/TenantStorageTab.vue'
@@ -113,6 +114,7 @@ const notFound = computed(() => {
           :tenant="query.data.value"
           :can-see-entitlements="canSeeEntitlements"
         />
+        <TenantEntitlementsTab v-else-if="activeTab === 'langganan'" :tenant="query.data.value" />
         <TenantMembersTab v-else-if="activeTab === 'pengguna'" :tenant="query.data.value" />
         <TenantDomainsTab v-else-if="activeTab === 'domain'" :tenant="query.data.value" />
         <TenantActivityTab v-else-if="activeTab === 'aktivitas'" :tenant="query.data.value" />

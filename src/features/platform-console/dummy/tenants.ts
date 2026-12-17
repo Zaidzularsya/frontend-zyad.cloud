@@ -98,3 +98,69 @@ export function sampleTenantDomains(id: string): SampleTenantDomain[] {
     },
   ]
 }
+
+export interface SampleTenantEntitlement {
+  featureKey: string
+  name: string
+  source: 'contract' | 'platform_override' | 'free_plan'
+  status: 'active' | 'inactive'
+  limit: string
+  until: string | null
+}
+
+// DUMMY(P-17): daftar entitlement efektif per tenant
+export function sampleTenantEntitlements(id: string): SampleTenantEntitlement[] {
+  const h = hash(id)
+  return [
+    {
+      featureKey: 'crm.contacts',
+      name: 'Kontak CRM',
+      source: 'contract',
+      status: 'active',
+      limit: `${500 + (h % 5) * 100} kontak`,
+      until: new Date(BASE_DATE + 180 * DAY_MS).toISOString(),
+    },
+    {
+      featureKey: 'landing.custom_domain',
+      name: 'Domain kustom',
+      source: 'platform_override',
+      status: 'active',
+      limit: 'Aktif',
+      until: new Date(BASE_DATE + 30 * DAY_MS).toISOString(),
+    },
+    {
+      featureKey: 'storage.quota',
+      name: 'Kuota storage',
+      source: 'free_plan',
+      status: 'inactive',
+      limit: '1 GB',
+      until: null,
+    },
+  ]
+}
+
+export interface SampleTenantContract {
+  number: string
+  plan: string
+  period: string
+  status: 'active' | 'ended'
+}
+
+// DUMMY(P-02): riwayat kontrak per workspace
+export function sampleTenantContracts(id: string): SampleTenantContract[] {
+  const h = hash(id)
+  return [
+    {
+      number: `CT-2026-${String(1000 + (h % 900))}`,
+      plan: PLANS[(h + 1) % PLANS.length]!,
+      period: '1 Jan 2026 - 31 Des 2026',
+      status: 'active',
+    },
+    {
+      number: `CT-2025-${String(1000 + ((h + 7) % 900))}`,
+      plan: PLANS[h % PLANS.length]!,
+      period: '1 Jan 2025 - 31 Des 2025',
+      status: 'ended',
+    },
+  ]
+}

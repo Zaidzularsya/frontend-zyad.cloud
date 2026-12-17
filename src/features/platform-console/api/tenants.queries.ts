@@ -6,6 +6,7 @@ import {
   platformOrganizationsApi,
   type EntitlementOverridePayload,
 } from '@/features/platform/api/organizations.api'
+import { platformFeaturesApi } from '@/features/platform-features/api/platform-features.api'
 import { storageQuotaApi } from '@/features/platform/api/storageQuota.api'
 
 export const tenantKeys = {
@@ -47,6 +48,14 @@ export function useTenantAuditQuery(id: Ref<string>, page: Ref<number>, enabled:
       auditApi.listAuditLogs({ page: page.value, per_page: 20, organization_id: id.value }),
     enabled,
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useActiveFeaturesQuery(enabled: Ref<boolean>) {
+  return useQuery({
+    queryKey: ['platform-console', 'features', 'active'],
+    queryFn: async () => (await platformFeaturesApi.list({ is_active: true, per_page: 100 })).data,
+    enabled,
   })
 }
 
