@@ -53,9 +53,9 @@ export function useRecentTenantsQuery() {
   return useQuery({
     queryKey: ['platform-dashboard', 'recent-tenants'],
     queryFn: async () =>
-      (await platformOrganizationsApi.list({ type: 'customer', page: 1, per_page: 100 })).data.map(
-        (o) => o.created_at,
-      ),
+      (
+        await platformOrganizationsApi.list({ type: 'customer', page: 1, per_page: 100 })
+      ).data.flatMap((o) => (o.created_at ? [o.created_at] : [])),
     enabled: computed(() => auth.can('platform.organization.read')),
     staleTime: STALE_TIME,
   })
