@@ -218,6 +218,7 @@ export type SubmissionListParams = {
   per_page?: number
   landing_page_id?: string
   search?: string
+  status?: string
 }
 
 export function normalizeFormField(raw: RawRecord): LandingFormField {
