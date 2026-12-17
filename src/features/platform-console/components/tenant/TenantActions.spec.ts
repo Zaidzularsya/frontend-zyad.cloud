@@ -19,7 +19,7 @@ const ALL = [
   'platform.organization.provision',
   'platform.organization.impersonate',
 ]
-function mountActions(status: string, perms: string[] = ALL, type = 'tenant') {
+function mountActions(status: string, perms: string[] = ALL, type = 'customer') {
   setActivePinia(createPinia())
   useAuthStore().user = { permissions: perms } as never
   const tenant = {

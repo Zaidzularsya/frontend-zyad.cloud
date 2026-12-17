@@ -8,19 +8,19 @@ const err = (status: number, code?: string, message?: string) => ({
 
 describe('nextStatusAction', () => {
   it('active tenant -> Tangguhkan', () => {
-    expect(nextStatusAction('active', 'tenant')).toEqual({
+    expect(nextStatusAction('active', 'customer')).toEqual({
       target: 'suspended',
       label: 'Tangguhkan',
     })
   })
   it('suspended/disabled tenant -> Aktifkan kembali', () => {
     const expected = { target: 'active', label: 'Aktifkan kembali' }
-    expect(nextStatusAction('suspended', 'tenant')).toEqual(expected)
-    expect(nextStatusAction('disabled', 'tenant')).toEqual(expected)
+    expect(nextStatusAction('suspended', 'customer')).toEqual(expected)
+    expect(nextStatusAction('disabled', 'customer')).toEqual(expected)
   })
   it('platform dan status lain -> null', () => {
     expect(nextStatusAction('active', 'platform')).toBeNull()
-    expect(nextStatusAction('pending', 'tenant')).toBeNull()
+    expect(nextStatusAction('pending', 'customer')).toBeNull()
   })
 })
 

@@ -33,7 +33,7 @@ export function nextStatusAction(
   status: string,
   type: string,
 ): { target: 'suspended' | 'active'; label: 'Tangguhkan' | 'Aktifkan kembali' } | null {
-  if (type !== 'tenant') return null
+  if (type === 'platform') return null
   if (status === 'active') return { target: 'suspended', label: 'Tangguhkan' }
   if (status === 'suspended' || status === 'disabled') {
     return { target: 'active', label: 'Aktifkan kembali' }
