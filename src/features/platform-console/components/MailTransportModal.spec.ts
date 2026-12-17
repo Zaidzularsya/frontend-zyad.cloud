@@ -169,14 +169,53 @@ describe('MailTransportModal', () => {
     )
   })
 
-  it('closes on Escape and returns focus to the opener', async () => {
+  it('returns focus to the opener when closed without saving', async () => {
     const opener = document.createElement('button')
     document.body.appendChild(opener)
     opener.focus()
     const w = await mountModal()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(w.emitted('close')).toBeTruthy()
     await w.setProps({ open: false })
     await flushPromises()
     expect(document.activeElement).toBe(opener)
     opener.remove()
+  })
+
+  it('does not refocus the opener after a successful save', async () => {
+    createTransport.mockResolvedValue({ ...TRANSPORT, id: 'new' })
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const focusSpy = vi.spyOn(opener, 'focus')
+    const w = await mountModal()
+    await type('mt-name', 'a')
+    await type('mt-host', 'smtp.example.test')
+    await type('mt-username', 'u')
+    await type('mt-password', 'p')
+    await submit()
+    await w.setProps({ open: false })
+    await flushPromises()
+    expect(focusSpy).not.toHaveBeenCalled()
+    opener.remove()
+  })
+
+  it('edit mode: changing port does not change security', async () => {
+    await mountModal(TRANSPORT)
+    await pick('mt-port', '587')
+    expect(el<HTMLSelectElement>('mt-security').value).toBe('ssl')
+  })
+
+  it('shows 422 messages for fields without an input in the banner', async () => {
+    createTransport.mockRejectedValue(
+      reject(422, { data: { fields: [{ field: 'is_active', message: 'Status tidak valid' }] } }),
+    )
+    await mountModal()
+    await type('mt-name', 'a')
+    await type('mt-host', 'smtp.example.test')
+    await type('mt-username', 'u')
+    await type('mt-password', 'p')
+    await submit()
+    expect(document.querySelector('[role="alert"]')!.textContent).toContain('Status tidak valid')
   })
 })

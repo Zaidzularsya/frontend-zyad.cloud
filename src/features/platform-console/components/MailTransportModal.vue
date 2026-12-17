@@ -52,11 +52,15 @@ const mismatch = computed(
 
 // Fokus kembali ke pemicu setelah modal ditutup (BaseModal tidak mengelola fokus).
 let opener: HTMLElement | null = null
+// Setelah simpan sukses halaman membuka modal lain; fokusnya diambil modal itu sendiri.
+let refocusOnClose = true
+const FIELD_NAMES = ['name', 'host', 'port', 'security', 'username', 'password']
 
 watch(
   () => props.open,
   (open) => {
     if (open) {
+      refocusOnClose = true
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
       const t = props.transport
       form.name = t?.name ?? ''
@@ -70,9 +74,10 @@ watch(
       fieldErrors.value = {}
       banner.value = ''
     } else {
-      const target = opener
+      form.password = ''
+      const target = refocusOnClose ? opener : null
       opener = null
-      void nextTick(() => target?.focus())
+      if (target) void nextTick(() => target.focus())
     }
   },
   { immediate: true },
@@ -99,6 +104,7 @@ function validate(): boolean {
 }
 
 async function submit() {
+  if (isPending.value) return
   banner.value = ''
   if (!validate()) return
   const payload = {
@@ -116,11 +122,18 @@ async function submit() {
       ? await mutations.updateTransport.mutateAsync({ id: props.transport.id, payload })
       : await mutations.createTransport.mutateAsync(payload)
     toast.success('Server SMTP disimpan')
+    refocusOnClose = false
     emit('saved', saved)
   } catch (e) {
     const fields = mailFieldErrors(e)
-    if (Object.keys(fields).length > 0) fieldErrors.value = fields
-    else banner.value = mailApiErrorMessage(e)
+    if (Object.keys(fields).length > 0) {
+      fieldErrors.value = fields
+      // Pesan untuk field tanpa input tidak boleh hilang.
+      const orphan = Object.entries(fields)
+        .filter(([k]) => !FIELD_NAMES.includes(k))
+        .map(([, m]) => m)
+      banner.value = orphan.join(' ')
+    } else banner.value = mailApiErrorMessage(e)
   }
 }
 
