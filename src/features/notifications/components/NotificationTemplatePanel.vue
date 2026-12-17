@@ -23,6 +23,9 @@ import type {
   NotificationTemplateVariable,
   UpdateNotificationTemplatePayload,
 } from '@/features/notifications/api/notifications.api'
+import { MAIL_CATEGORIES, type MailCategory } from '@/features/platform-console/api/mail.api'
+import { useMailSendersQuery } from '@/features/platform-console/api/mail.queries'
+import { MAIL_CATEGORY_LABELS, senderDisplay } from '@/features/platform-console/mail-format'
 import { formatDate } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth.store'
 
@@ -33,6 +36,7 @@ const offset = ref(0)
 const search = ref('')
 const channelFilter = ref<'all' | NotificationChannel>('all')
 const statusFilter = ref<'all' | NotificationTemplateStatus>('all')
+const categoryFilter = ref<'all' | MailCategory>('all')
 const activeOnly = ref(false)
 const mode = ref<TemplateMode>('create')
 const selectedTemplateId = ref('')
@@ -44,6 +48,7 @@ const previewResult = ref<{ subject?: string; body: string } | null>(null)
 const code = ref('')
 const name = ref('')
 const channel = ref<NotificationChannel>('email')
+const category = ref<MailCategory>('support')
 const locale = ref('')
 const description = ref('')
 const subjectTemplate = ref('')
@@ -61,10 +66,25 @@ const listParams = computed(() => ({
   offset: offset.value,
   code: search.value.trim() || undefined,
   channel: channelFilter.value === 'all' ? undefined : channelFilter.value,
+  category: categoryFilter.value === 'all' ? undefined : categoryFilter.value,
   locale: undefined,
   status: statusFilter.value === 'all' ? undefined : statusFilter.value,
   is_active: activeOnly.value ? true : undefined,
 }))
+
+// Hanya super admin yang boleh memanggil /platform/mail/senders; tanpa izin ini query tidak jalan
+// agar konteks tenant tidak memicu 403.
+const canReadSenders = computed(() => auth.can('platform.mail.sender.read'))
+const sendersQuery = useMailSendersQuery(canReadSenders)
+const senderInfo = computed(() => {
+  if (!canReadSenders.value || channel.value !== 'email') return ''
+  const slot = sendersQuery.data.value?.find((s) => s.category === category.value)
+  if (!slot) return ''
+  if (slot.effective_source === 'env' || !slot.sender) return 'Dikirim dari pengirim bawaan server'
+  const from = senderDisplay(slot.sender.from_name, slot.sender.from_email)
+  const reply = slot.sender.reply_to_email || slot.sender.from_email
+  return `Dikirim dari ${from} · Balasan ke ${reply}`
+})
 
 const templatesQuery = useNotificationTemplatesQuery(listParams)
 const createTemplateMut = useCreateNotificationTemplateMutation()
@@ -112,6 +132,7 @@ function resetForm() {
   code.value = ''
   name.value = ''
   channel.value = 'email'
+  category.value = 'support'
   locale.value = ''
   description.value = ''
   subjectTemplate.value = ''
@@ -133,6 +154,7 @@ function selectTemplate(template: NotificationTemplateResponse) {
   code.value = template.code
   name.value = template.name
   channel.value = template.channel
+  category.value = template.category ?? 'support'
   locale.value = template.locale
   description.value = template.description || ''
   subjectTemplate.value = template.subject_template || ''
@@ -181,7 +203,7 @@ watch(
   { immediate: true },
 )
 
-watch([search, channelFilter, statusFilter, activeOnly, pageSize], () => {
+watch([search, channelFilter, categoryFilter, statusFilter, activeOnly, pageSize], () => {
   offset.value = 0
 })
 
@@ -202,6 +224,7 @@ async function saveTemplate() {
       name: name.value.trim(),
       description: description.value.trim() || undefined,
       channel: channel.value,
+      category: category.value,
       locale: locale.value.trim() || undefined,
       subject_template: subjectTemplate.value.trim() || undefined,
       body_template: bodyTemplate.value,
@@ -336,6 +359,16 @@ async function toggleActive() {
             <option value="discord">Discord</option>
           </select>
           <select
+            v-model="categoryFilter"
+            aria-label="Filter kategori"
+            class="w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950 sm:w-44"
+          >
+            <option value="all">Semua kategori</option>
+            <option v-for="c in MAIL_CATEGORIES" :key="c" :value="c">
+              {{ MAIL_CATEGORY_LABELS[c] }}
+            </option>
+          </select>
+          <select
             v-model="statusFilter"
             aria-label="Filter status"
             class="w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950 sm:w-40"
@@ -399,6 +432,12 @@ async function toggleActive() {
                   class="rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-200 dark:bg-gray-950 dark:ring-gray-800"
                 >
                   v{{ template.version }}
+                </span>
+                <span
+                  v-if="template.category"
+                  class="rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-200 dark:bg-gray-950 dark:ring-gray-800"
+                >
+                  {{ MAIL_CATEGORY_LABELS[template.category] ?? template.category }}
                 </span>
                 <span
                   v-if="template.is_system"
@@ -509,6 +548,22 @@ async function toggleActive() {
             />
           </label>
         </div>
+
+        <label class="block">
+          <span class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300"
+            >Kategori</span
+          >
+          <select
+            v-model="category"
+            aria-label="Kategori"
+            class="w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
+          >
+            <option v-for="c in MAIL_CATEGORIES" :key="c" :value="c">
+              {{ MAIL_CATEGORY_LABELS[c] }}
+            </option>
+          </select>
+          <p v-if="senderInfo" class="mt-1.5 text-xs text-gray-500">{{ senderInfo }}</p>
+        </label>
 
         <label class="block">
           <span class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300"

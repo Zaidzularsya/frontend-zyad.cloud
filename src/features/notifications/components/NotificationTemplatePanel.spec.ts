@@ -1,4 +1,5 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { VueQueryPlugin, QueryClient } from '@tanstack/vue-query'
+import { config, flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
@@ -6,21 +7,45 @@ const mutate = vi.hoisted(() => () => ({
   mutateAsync: async () => ({}),
   isPending: { value: false },
 }))
-const state = vi.hoisted(() => ({ templates: [] as unknown[], meta: {} as Record<string, number> }))
+const state = vi.hoisted(() => ({
+  templates: [] as unknown[],
+  meta: {} as Record<string, number>,
+  canMailRead: true,
+  lastParams: null as Record<string, unknown> | null,
+  paramsRef: null as { value: Record<string, unknown> } | null,
+  createPayload: null as Record<string, unknown> | null,
+  senders: [] as unknown[],
+}))
+const listSenders = vi.hoisted(() => vi.fn())
+vi.mock('@/features/platform-console/api/mail.api', async (orig) => ({
+  ...(await orig<object>()),
+  mailApi: { listSenders },
+}))
 
 vi.mock('@/features/notifications/api/notifications.queries', () => ({
-  useNotificationTemplatesQuery: () => ({
+  useNotificationTemplatesQuery: (params: { value: Record<string, unknown> }) => ({
+    _p: (state.paramsRef = params),
     data: ref({ data: state.templates, meta: state.meta }),
     isPending: ref(false),
     isError: ref(false),
     refetch: vi.fn().mockResolvedValue({}),
   }),
-  useCreateNotificationTemplateMutation: mutate,
+  useCreateNotificationTemplateMutation: () => ({
+    mutateAsync: async (payload: Record<string, unknown>) => {
+      state.createPayload = payload
+      return {}
+    },
+    isPending: { value: false },
+  }),
   useUpdateNotificationTemplateMutation: mutate,
   useDeleteNotificationTemplateMutation: mutate,
   usePreviewNotificationTemplateMutation: mutate,
 }))
-vi.mock('@/stores/auth.store', () => ({ useAuthStore: () => ({ can: () => true }) }))
+vi.mock('@/stores/auth.store', () => ({
+  useAuthStore: () => ({
+    can: (p: string) => (p === 'platform.mail.sender.read' ? state.canMailRead : true),
+  }),
+}))
 
 import NotificationTemplatePanel from './NotificationTemplatePanel.vue'
 
@@ -48,6 +73,11 @@ function buttonTexts(wrapper: ReturnType<typeof mount>) {
 
 describe('NotificationTemplatePanel', () => {
   beforeEach(() => {
+    config.global.plugins = [[VueQueryPlugin, { queryClient: new QueryClient() }]]
+    state.canMailRead = true
+    state.createPayload = null
+    listSenders.mockReset()
+    listSenders.mockResolvedValue(state.senders)
     state.templates = [tpl('a', true), tpl('b', false)]
     state.meta = { limit: 10, offset: 0, count: 2 }
   })
@@ -112,5 +142,80 @@ describe('NotificationTemplatePanel', () => {
     await flushPromises()
     expect(wrapper.html()).toContain('min-w-0')
     expect(wrapper.html()).not.toContain('xl:grid-cols-[1.15fr_0.85fr]')
+  })
+
+  it('filters templates by category', async () => {
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    await wrapper.get('select[aria-label="Filter kategori"]').setValue('billing')
+    expect(state.paramsRef!.value).toEqual(expect.objectContaining({ category: 'billing' }))
+  })
+
+  it('shows category badge in list', async () => {
+    state.templates = [{ ...tpl('a', true), category: 'billing' }]
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    expect(wrapper.get('article').text()).toContain('Tagihan')
+  })
+
+  it('shows category select and sends category on create', async () => {
+    state.templates = []
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    const select = wrapper.get('select[aria-label="Kategori"]')
+    expect((select.element as HTMLSelectElement).value).toBe('support')
+    await wrapper.get('input[placeholder="auth.password_reset"]').setValue('x.y')
+    await wrapper.get('input[placeholder="Reset kata sandi"]').setValue('Nama')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Buat template')!
+      .trigger('click')
+    await flushPromises()
+    expect(state.createPayload).toEqual(expect.objectContaining({ category: 'support' }))
+  })
+
+  const sender = {
+    from_email: 'billing@example.test',
+    from_name: 'Zyad Billing',
+    reply_to_email: 'finance@example.test',
+    reply_to_name: '',
+    is_active: true,
+  }
+
+  it('shows effective sender line for email template', async () => {
+    state.templates = [{ ...tpl('a', true), category: 'billing' }]
+    listSenders.mockResolvedValue([
+      { category: 'billing', label: 'Tagihan', sender, template_count: 1, effective_source: 'db' },
+    ])
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    expect(wrapper.text()).toContain(
+      'Dikirim dari Zyad Billing <billing@example.test> · Balasan ke finance@example.test',
+    )
+  })
+
+  it('shows server default sender line when category falls back', async () => {
+    state.templates = [{ ...tpl('a', true), category: 'billing' }]
+    listSenders.mockResolvedValue([
+      {
+        category: 'billing',
+        label: 'Tagihan',
+        sender: null,
+        template_count: 1,
+        effective_source: 'env',
+      },
+    ])
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Dikirim dari pengirim bawaan server')
+  })
+
+  it('does not fetch senders without mail read permission', async () => {
+    state.canMailRead = false
+    state.templates = [{ ...tpl('a', true), category: 'billing' }]
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    expect(listSenders).not.toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('Dikirim dari')
   })
 })
