@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   paramsRef: null as { value: Record<string, unknown> } | null,
   createPayload: null as Record<string, unknown> | null,
   senders: [] as unknown[],
+  previewResponse: {} as Record<string, unknown>,
 }))
 const listSenders = vi.hoisted(() => vi.fn())
 vi.mock('@/features/platform-console/api/mail.api', async (orig) => ({
@@ -39,7 +40,10 @@ vi.mock('@/features/notifications/api/notifications.queries', () => ({
   }),
   useUpdateNotificationTemplateMutation: mutate,
   useDeleteNotificationTemplateMutation: mutate,
-  usePreviewNotificationTemplateMutation: mutate,
+  usePreviewNotificationTemplateMutation: () => ({
+    mutateAsync: async () => state.previewResponse,
+    isPending: { value: false },
+  }),
 }))
 vi.mock('@/stores/auth.store', () => ({
   useAuthStore: () => ({
@@ -76,6 +80,7 @@ describe('NotificationTemplatePanel', () => {
     config.global.plugins = [[VueQueryPlugin, { queryClient: new QueryClient() }]]
     state.canMailRead = true
     state.createPayload = null
+    state.previewResponse = {}
     listSenders.mockReset()
     listSenders.mockResolvedValue(state.senders)
     state.templates = [tpl('a', true), tpl('b', false)]
@@ -258,5 +263,50 @@ describe('NotificationTemplatePanel', () => {
     const wrapper = mount(NotificationTemplatePanel)
     await flushPromises()
     expect(wrapper.text()).not.toContain('Dikirim dari')
+  })
+
+  async function runPreview(wrapper: ReturnType<typeof mount>) {
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Pratinjau')!
+      .trigger('click')
+    await flushPromises()
+  }
+
+  it('renders email preview html in a sandboxed iframe with Email (HTML) and Teks tabs', async () => {
+    state.previewResponse = {
+      subject: 'Halo',
+      body: 'Isi teks email',
+      html: '<p>Isi HTML</p>',
+    }
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    await runPreview(wrapper)
+
+    const tabs = wrapper.findAll('[role="tab"]')
+    expect(tabs.map((t) => t.text())).toEqual(['Email (HTML)', 'Teks'])
+    expect(tabs[0]!.attributes('aria-selected')).toBe('true')
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(true)
+
+    const iframe = wrapper.get('iframe')
+    expect(iframe.attributes('sandbox')).toBeDefined()
+    expect(iframe.attributes('sandbox')).not.toContain('allow-scripts')
+    expect(iframe.attributes('srcdoc')).toBe('<p>Isi HTML</p>')
+    expect(iframe.attributes('title')).toBe('Pratinjau email HTML')
+
+    await tabs[1]!.trigger('click')
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Isi teks email')
+    expect(wrapper.findAll('[role="tab"]')[1]!.attributes('aria-selected')).toBe('true')
+  })
+
+  it('shows plain text only, without iframe or tabs, when preview has no html', async () => {
+    state.previewResponse = { body: 'Pesan WhatsApp' }
+    const wrapper = mount(NotificationTemplatePanel)
+    await flushPromises()
+    await runPreview(wrapper)
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(wrapper.find('[role="tab"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Pesan WhatsApp')
   })
 })

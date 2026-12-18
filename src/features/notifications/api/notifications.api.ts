@@ -85,6 +85,7 @@ export interface PreviewNotificationTemplatePayload {
 export interface PreviewNotificationTemplateResponse {
   subject?: string
   body: string
+  html?: string
   payload?: Record<string, unknown>
 }
 

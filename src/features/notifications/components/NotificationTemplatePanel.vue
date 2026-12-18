@@ -43,7 +43,8 @@ const selectedTemplateId = ref('')
 const formError = ref('')
 const previewError = ref('')
 const confirmDeleteOpen = ref(false)
-const previewResult = ref<{ subject?: string; body: string } | null>(null)
+const previewResult = ref<{ subject?: string; body: string; html?: string } | null>(null)
+const previewTab = ref<'html' | 'text'>('html')
 
 const code = ref('')
 const name = ref('')
@@ -292,7 +293,9 @@ async function previewTemplate() {
     previewResult.value = {
       subject: rendered.subject,
       body: rendered.body,
+      html: rendered.html || undefined,
     }
+    previewTab.value = 'html'
   } catch (error) {
     console.error(error)
     previewError.value = error instanceof Error ? error.message : 'Pratinjau gagal dibuat.'
@@ -779,7 +782,40 @@ async function toggleActive() {
             <p class="text-xs uppercase tracking-wider text-gray-500">Subjek</p>
             <p class="break-words font-medium">{{ previewResult.subject }}</p>
           </div>
-          <div class="space-y-1">
+          <div
+            v-if="previewResult.html"
+            class="flex gap-2"
+            role="tablist"
+            aria-label="Mode pratinjau"
+          >
+            <button
+              v-for="tab in [
+                { id: 'html', label: 'Email (HTML)' },
+                { id: 'text', label: 'Teks' },
+              ] as const"
+              :key="tab.id"
+              type="button"
+              role="tab"
+              :aria-selected="previewTab === tab.id"
+              :class="[
+                'rounded-lg px-3 py-1.5 text-sm font-medium',
+                previewTab === tab.id
+                  ? 'bg-brand-500 text-white'
+                  : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200',
+              ]"
+              @click="previewTab = tab.id"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
+          <iframe
+            v-if="previewResult.html && previewTab === 'html'"
+            title="Pratinjau email HTML"
+            sandbox=""
+            :srcdoc="previewResult.html"
+            class="h-[560px] w-full rounded-lg border bg-white"
+          />
+          <div v-else class="space-y-1">
             <p class="text-xs uppercase tracking-wider text-gray-500">Isi pesan</p>
             <pre class="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-gray-200">{{
               previewResult.body
