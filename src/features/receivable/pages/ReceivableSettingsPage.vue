@@ -88,6 +88,14 @@ async function save() {
   }
 }
 
+// from_name boleh kosong: tampilkan alamat saja tanpa kurung siku. Undefined (backend lama) = null.
+const billingSender = computed(() => settingsQuery.data.value?.platform_email_sender ?? null)
+const billingSenderLabel = computed(() => {
+  const sender = billingSender.value
+  if (!sender) return ''
+  return sender.from_name ? `${sender.from_name} <${sender.from_email}>` : sender.from_email
+})
+
 const inputClass =
   'w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950 disabled:opacity-60'
 </script>
@@ -168,6 +176,20 @@ const inputClass =
           </label>
         </fieldset>
 
+        <p
+          v-if="billingSender"
+          role="note"
+          class="break-words rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-brand-900 dark:border-brand-800 dark:bg-brand-900 dark:text-brand-100"
+        >
+          Email invoice dikirim dari <strong class="break-all">{{ billingSenderLabel }}</strong>
+          (pengirim Tagihan platform). Pengirim default di bawah hanya dipakai untuk WhatsApp.
+          <template v-if="billingSender.reply_to_email">
+            Balasan pelanggan masuk ke
+            <span class="break-all">{{ billingSender.reply_to_email }}</span
+            >.
+          </template>
+        </p>
+
         <label class="block space-y-1">
           <span class="font-medium">Pengirim default</span>
           <select v-model="senderId" name="default_sender" :disabled="!canEdit" :class="inputClass">
@@ -177,8 +199,14 @@ const inputClass =
             </option>
           </select>
           <span class="block text-xs text-gray-500">
-            Dipakai bila invoice tidak punya PIC. Pengirim memakai mailbox atau nomor WhatsApp
-            miliknya; tanpa pengirim, kiriman otomatis dicatat gagal dan Anda diberi tahu.
+            <template v-if="billingSender">
+              Dipakai bila invoice tidak punya PIC. Pengirim memakai nomor WhatsApp miliknya; tanpa
+              pengirim, kiriman WhatsApp otomatis dicatat gagal dan Anda diberi tahu.
+            </template>
+            <template v-else>
+              Dipakai bila invoice tidak punya PIC. Pengirim memakai mailbox atau nomor WhatsApp
+              miliknya; tanpa pengirim, kiriman otomatis dicatat gagal dan Anda diberi tahu.
+            </template>
           </span>
         </label>
 

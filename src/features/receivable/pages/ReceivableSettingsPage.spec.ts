@@ -123,6 +123,63 @@ describe('ReceivableSettingsPage', () => {
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ default_billing_day: null }))
   })
 
+  it('menampilkan pengirim Tagihan bila platform_email_sender terisi', async () => {
+    get.mockResolvedValue({
+      invoice_lead_days: 7,
+      payment_terms_days: 14,
+      default_channels: ['email'],
+      default_sender_user_id: null,
+      platform_email_sender: {
+        from_email: 'billing@example.test',
+        from_name: 'Zyad Billing',
+        reply_to_email: 'help@example.test',
+      },
+    })
+    const w = await mountPage()
+    const text = w.text()
+    expect(text).toContain('Zyad Billing <billing@example.test>')
+    expect(text).toContain('(pengirim Tagihan platform)')
+    expect(text).toContain('Pengirim default di bawah hanya dipakai untuk WhatsApp.')
+    expect(text).toContain('Balasan pelanggan masuk ke help@example.test.')
+    expect(text).toContain(
+      'Dipakai bila invoice tidak punya PIC. Pengirim memakai nomor WhatsApp miliknya; tanpa pengirim, kiriman WhatsApp otomatis dicatat gagal dan Anda diberi tahu.',
+    )
+    expect(text).not.toContain('mailbox atau nomor WhatsApp')
+  })
+
+  it('hanya menampilkan alamat tanpa kurung siku bila from_name kosong dan tanpa Reply-To kosong', async () => {
+    get.mockResolvedValue({
+      invoice_lead_days: 7,
+      payment_terms_days: 14,
+      default_channels: ['email'],
+      default_sender_user_id: null,
+      platform_email_sender: {
+        from_email: 'billing@example.test',
+        from_name: '',
+        reply_to_email: '',
+      },
+    })
+    const w = await mountPage()
+    expect(w.text()).toContain('billing@example.test')
+    expect(w.text()).not.toContain('<billing@example.test>')
+    expect(w.text()).not.toContain('Balasan pelanggan')
+  })
+
+  it('tidak menampilkan info pengirim Tagihan bila null atau tidak ada', async () => {
+    for (const extra of [{ platform_email_sender: null }, {}]) {
+      get.mockResolvedValue({
+        invoice_lead_days: 7,
+        payment_terms_days: 14,
+        default_channels: ['email'],
+        default_sender_user_id: null,
+        ...extra,
+      })
+      const w = await mountPage()
+      expect(w.text()).toContain('Pengirim memakai mailbox atau nomor WhatsApp miliknya')
+      expect(w.text()).not.toContain('pengirim Tagihan platform')
+    }
+  })
+
   it('is read-only without receivable.settings', async () => {
     can.mockReturnValue(false)
     const w = await mountPage()
