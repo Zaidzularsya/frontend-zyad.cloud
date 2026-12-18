@@ -55,17 +55,17 @@ async function onRemove() {
 </script>
 
 <template>
-  <div v-if="variant === 'overlay'" class="space-y-1">
+  <div v-if="variant === 'overlay'" class="space-y-1.5">
     <div class="relative size-20">
       <img
         v-if="avatarUrl"
         :src="avatarUrl"
         :alt="`Foto profil ${name}`"
-        class="size-20 rounded-3xl object-cover"
+        class="size-20 rounded-2xl object-cover ring-4 ring-white dark:ring-gray-900"
       />
       <div
         v-else
-        class="grid size-20 place-items-center rounded-3xl bg-brand-100 text-2xl font-bold text-brand-700 dark:bg-brand-950 dark:text-brand-100"
+        class="grid size-20 place-items-center rounded-2xl bg-brand-100 text-2xl font-bold text-brand-700 ring-4 ring-white dark:bg-brand-950 dark:text-brand-100 dark:ring-gray-900"
       >
         {{ initial }}
       </div>
@@ -74,7 +74,7 @@ async function onRemove() {
         aria-label="Ganti foto"
         title="Ganti foto"
         :disabled="busy"
-        class="absolute -right-1 -bottom-1 grid size-8 place-items-center rounded-full border bg-white text-gray-700 shadow-sm hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60 dark:bg-gray-900 dark:text-gray-200"
+        class="absolute -right-1.5 -bottom-1.5 grid size-8 place-items-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
         @click="input?.click()"
       >
         <Camera class="size-4" aria-hidden="true" />
@@ -84,7 +84,7 @@ async function onRemove() {
       v-if="avatarUrl"
       type="button"
       :disabled="busy"
-      class="text-xs text-gray-500 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60"
+      class="block w-full text-center text-xs font-medium text-gray-500 transition-colors hover:text-red-600 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60 dark:text-gray-400 dark:hover:text-red-400"
       @click="onRemove"
     >
       Hapus foto

@@ -11,6 +11,7 @@ import { useModerationSummaryQuery } from '@/features/social-moderation/api/mode
 import { useHiddenFeatures } from '@/features/entitlements/composables/useHiddenFeatures'
 import { filterMenuByEntitlement } from '@/features/entitlements/utils/menu-filter'
 import OrganizationMenu from '@/components/layout/OrganizationMenu.vue'
+import BrandLogo from '@/features/branding/components/BrandLogo.vue'
 import { hasPermission } from '@/lib/permission'
 import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
@@ -146,75 +147,35 @@ function closeMobileSidebar() {
 <template>
   <aside
     class="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r bg-white transition-transform duration-200 dark:bg-gray-950 lg:translate-x-0"
-    :class="[
-      app.sidebarOpen ? 'translate-x-0' : '-translate-x-full',
-      isPlatformMode ? 'border-t-4 border-t-indigo-500' : '',
-    ]"
+    :class="app.sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
   >
     <div class="flex h-18 items-center justify-between border-b px-5">
       <RouterLink
         :to="{ name: isPlatformMode ? 'platform-dashboard' : 'dashboard' }"
-        class="flex items-center gap-3"
+        class="flex min-w-0 items-center gap-3"
       >
-        <span
-          v-if="isPlatformMode"
-          class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#00003c]"
-        >
-          <svg
-            viewBox="0 0 540 270"
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-6 w-auto"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="sidebarBrandMarkLeft" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#7DD3FC" />
-                <stop offset="100%" stop-color="#2563EB" />
-              </linearGradient>
-              <linearGradient id="sidebarBrandMarkCenter" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#5EEAD4" />
-                <stop offset="100%" stop-color="#22D3EE" />
-              </linearGradient>
-              <linearGradient id="sidebarBrandMarkRight" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#BAE6FD" />
-                <stop offset="100%" stop-color="#2DD4BF" />
-              </linearGradient>
-              <linearGradient id="sidebarBrandMarkDot" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#67E8F9" />
-                <stop offset="100%" stop-color="#5EEAD4" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M 50 240 L 210 240 A 20 20 0 0 0 230 220 L 230 215 A 100 100 0 0 0 30 215 L 30 220 A 20 20 0 0 0 50 240 Z"
-              fill="url(#sidebarBrandMarkLeft)"
-            />
-            <path
-              d="M 170 240 L 390 240 A 20 20 0 0 0 410 220 L 410 170 A 130 130 0 0 0 150 170 L 150 220 A 20 20 0 0 0 170 240 Z"
-              fill="url(#sidebarBrandMarkCenter)"
-            />
-            <path
-              d="M 351 240 L 489 240 A 16 16 0 0 0 505 224 L 505 215 A 85 85 0 0 0 335 215 L 335 224 A 16 16 0 0 0 351 240 Z"
-              fill="url(#sidebarBrandMarkRight)"
-            />
-            <circle cx="445" cy="85" r="26" fill="url(#sidebarBrandMarkDot)" />
-          </svg>
-        </span>
+        <BrandLogo v-if="isPlatformMode" class="h-6 w-auto shrink-0" />
         <span
           v-else
-          class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-500 text-lg font-bold text-white"
+          class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-500 text-base font-bold text-white"
         >
           {{ (tenant.activeTenant?.name || 'Zyad').charAt(0).toUpperCase() }}
         </span>
         <div class="min-w-0">
-          <strong class="block truncate text-lg leading-5">{{
-            isPlatformMode ? 'Zyad Cloud' : tenant.activeTenant?.name || 'Zyad Cloud'
-          }}</strong>
-          <small
-            class="font-semibold uppercase tracking-wide"
-            :class="isPlatformMode ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500'"
+          <span
+            class="block truncate text-base font-bold leading-tight tracking-tight text-gray-900 dark:text-white"
+            >{{ isPlatformMode ? 'Zyad Cloud' : tenant.activeTenant?.name || 'Zyad Cloud' }}</span
+          >
+          <span
+            class="mt-0.5 block truncate text-[11px] font-semibold uppercase tracking-wider"
+            :class="
+              isPlatformMode
+                ? 'text-brand-600 dark:text-brand-400'
+                : 'text-gray-500 dark:text-gray-400'
+            "
           >
             {{ isPlatformMode ? 'Super Admin Console' : 'Workspace Console' }}
-          </small>
+          </span>
         </div>
       </RouterLink>
       <button
