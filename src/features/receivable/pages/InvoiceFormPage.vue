@@ -53,6 +53,7 @@ const productsPath = computed(() =>
 
 const invoiceQuery = useInvoiceQuery(computed(() => (isNew.value ? undefined : routeId.value)))
 const settingsQuery = useReceivableSettingsQuery()
+const hasBillingSender = computed(() => !!settingsQuery.data.value?.platform_email_sender)
 const canPickPic = computed(() => auth.can('receivable.settings') || auth.can('invoice.create'))
 const sendersQuery = useSendersQuery(canPickPic)
 const senders = computed(() => sendersQuery.data.value ?? [])
@@ -251,7 +252,14 @@ const inputClass =
               <option v-for="s in senders" :key="s.user_id" :value="s.user_id">{{ s.name }}</option>
             </select>
             <span class="block text-xs text-gray-500">
-              Invoice dikirim lewat email dan WhatsApp milik anggota tim ini, bukan email platform.
+              <template v-if="hasBillingSender">
+                Email invoice dikirim dari pengirim Tagihan platform. Anggota tim ini dipakai
+                sebagai pengirim WhatsApp.
+              </template>
+              <template v-else>
+                Invoice dikirim lewat email dan WhatsApp milik anggota tim ini, bukan email
+                platform.
+              </template>
               Bila dikosongkan, dipakai pengirim default di Pengaturan; pada pengiriman manual, akun
               yang mengirim lebih dulu.
             </span>
