@@ -793,12 +793,14 @@ async function toggleActive() {
                 { id: 'html', label: 'Email (HTML)' },
                 { id: 'text', label: 'Teks' },
               ] as const"
+              :id="`preview-tab-${tab.id}`"
               :key="tab.id"
               type="button"
               role="tab"
+              aria-controls="preview-tabpanel"
               :aria-selected="previewTab === tab.id"
               :class="[
-                'rounded-lg px-3 py-1.5 text-sm font-medium',
+                'rounded-lg px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900',
                 previewTab === tab.id
                   ? 'bg-brand-500 text-white'
                   : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200',
@@ -808,18 +810,25 @@ async function toggleActive() {
               {{ tab.label }}
             </button>
           </div>
-          <iframe
-            v-if="previewResult.html && previewTab === 'html'"
-            title="Pratinjau email HTML"
-            sandbox=""
-            :srcdoc="previewResult.html"
-            class="h-[560px] w-full rounded-lg border bg-white"
-          />
-          <div v-else class="space-y-1">
-            <p class="text-xs uppercase tracking-wider text-gray-500">Isi pesan</p>
-            <pre class="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-gray-200">{{
-              previewResult.body
-            }}</pre>
+          <div
+            id="preview-tabpanel"
+            :role="previewResult.html ? 'tabpanel' : undefined"
+            :aria-labelledby="previewResult.html ? `preview-tab-${previewTab}` : undefined"
+          >
+            <iframe
+              v-if="previewResult.html && previewTab === 'html'"
+              title="Pratinjau email HTML"
+              sandbox=""
+              :srcdoc="previewResult.html"
+              class="h-[560px] w-full rounded-lg border bg-white"
+            />
+            <div v-else class="space-y-1">
+              <p class="text-xs uppercase tracking-wider text-gray-500">Isi pesan</p>
+              <pre
+                class="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-gray-200"
+                >{{ previewResult.body }}</pre
+              >
+            </div>
           </div>
         </div>
       </div>

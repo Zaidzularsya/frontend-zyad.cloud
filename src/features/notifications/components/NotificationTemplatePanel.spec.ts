@@ -288,6 +288,14 @@ describe('NotificationTemplatePanel', () => {
     expect(tabs[0]!.attributes('aria-selected')).toBe('true')
     expect(wrapper.find('[role="tablist"]').exists()).toBe(true)
 
+    const panel = wrapper.get('[role="tabpanel"]')
+    expect(panel.attributes('id')).toBe('preview-tabpanel')
+    for (const tab of tabs) {
+      expect(tab.attributes('aria-controls')).toBe(panel.attributes('id'))
+      expect(tab.classes()).toContain('focus-visible:ring-2')
+    }
+    expect(panel.attributes('aria-labelledby')).toBe(tabs[0]!.attributes('id'))
+
     const iframe = wrapper.get('iframe')
     expect(iframe.attributes('sandbox')).toBeDefined()
     expect(iframe.attributes('sandbox')).not.toContain('allow-scripts')
@@ -298,6 +306,9 @@ describe('NotificationTemplatePanel', () => {
     expect(wrapper.find('iframe').exists()).toBe(false)
     expect(wrapper.text()).toContain('Isi teks email')
     expect(wrapper.findAll('[role="tab"]')[1]!.attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('[role="tabpanel"]').attributes('aria-labelledby')).toBe(
+      wrapper.findAll('[role="tab"]')[1]!.attributes('id'),
+    )
   })
 
   it('shows plain text only, without iframe or tabs, when preview has no html', async () => {
@@ -307,6 +318,7 @@ describe('NotificationTemplatePanel', () => {
     await runPreview(wrapper)
     expect(wrapper.find('iframe').exists()).toBe(false)
     expect(wrapper.find('[role="tab"]').exists()).toBe(false)
+    expect(wrapper.find('[role="tabpanel"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Pesan WhatsApp')
   })
 })
