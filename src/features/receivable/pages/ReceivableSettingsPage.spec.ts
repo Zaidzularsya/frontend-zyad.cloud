@@ -142,9 +142,30 @@ describe('ReceivableSettingsPage', () => {
     expect(text).toContain('Pengirim default di bawah hanya dipakai untuk WhatsApp.')
     expect(text).toContain('Balasan pelanggan masuk ke help@example.test.')
     expect(text).toContain(
-      'Dipakai bila invoice tidak punya PIC. Pengirim memakai nomor WhatsApp miliknya; tanpa pengirim, kiriman WhatsApp otomatis dicatat gagal dan Anda diberi tahu.',
+      'Dipakai bila invoice tidak punya PIC. Pengirim memakai nomor WhatsApp miliknya.',
     )
     expect(text).not.toContain('mailbox atau nomor WhatsApp')
+  })
+
+  it('peringatan tanpa pengirim default hanya untuk WhatsApp bila pengirim Tagihan aktif', async () => {
+    get.mockResolvedValue({
+      invoice_lead_days: 7,
+      payment_terms_days: 14,
+      default_channels: ['email'],
+      default_sender_user_id: null,
+      platform_email_sender: {
+        from_email: 'billing@example.test',
+        from_name: 'Zyad Billing',
+        reply_to_email: '',
+      },
+    })
+    const w = await mountPage()
+    expect(w.text()).not.toContain('Pengirim default belum diatur.')
+
+    await w.get('input[name="channel-whatsapp"]').setValue(true)
+    expect(w.text()).toContain(
+      'Tanpa pengirim, kiriman WhatsApp otomatis untuk invoice tanpa PIC akan dicatat gagal',
+    )
   })
 
   it('hanya menampilkan alamat tanpa kurung siku bila from_name kosong dan tanpa Reply-To kosong', async () => {
@@ -177,6 +198,7 @@ describe('ReceivableSettingsPage', () => {
       const w = await mountPage()
       expect(w.text()).toContain('Pengirim memakai mailbox atau nomor WhatsApp miliknya')
       expect(w.text()).not.toContain('pengirim Tagihan platform')
+      expect(w.text()).toContain('Tanpa pengirim, kiriman otomatis untuk invoice tanpa PIC')
     }
   })
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { Building2, Plus, RotateCcw, Search, Trash2 } from 'lucide-vue-next'
+import { Building2, Mail, Pencil, Phone, Plus, RotateCcw, Search, Trash2 } from 'lucide-vue-next'
 
 import PageHeader from '@/components/common/PageHeader.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import QuotaActionButton from '@/features/entitlements/components/QuotaActionButton.vue'
 import QuotaLimitBanner from '@/features/entitlements/components/QuotaLimitBanner.vue'
 import {
@@ -113,9 +114,19 @@ async function submitForm() {
   }
 }
 
-async function handleDelete(company: Company) {
-  if (!confirm(`Hapus company "${company.name}"?`)) return
-  await deleteMutation.mutateAsync(company.id)
+const deleteTarget = ref<Company | null>(null)
+
+function handleDelete(company: Company) {
+  deleteTarget.value = company
+}
+
+async function confirmDelete() {
+  if (!deleteTarget.value) return
+  try {
+    await deleteMutation.mutateAsync(deleteTarget.value.id)
+  } finally {
+    deleteTarget.value = null
+  }
 }
 
 async function handleRestore(company: Company) {
@@ -142,36 +153,64 @@ const isSaving = computed(() => createMutation.isPending.value || updateMutation
     </PageHeader>
     <QuotaLimitBanner feature-key="crm.max_companies" noun="company" />
 
-    <BaseCard class="!p-0">
-      <div class="flex flex-col gap-4 border-b p-5 lg:flex-row lg:items-center lg:justify-between">
+    <BaseCard class="overflow-hidden !p-0">
+      <div
+        class="flex flex-col gap-4 border-b border-gray-100 p-5 dark:border-gray-800 lg:flex-row lg:items-center lg:justify-between"
+      >
         <label class="relative w-full max-w-sm">
-          <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+          <Search
+            class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400"
+            aria-hidden="true"
+          />
           <input
             v-model="search"
             type="search"
             placeholder="Cari nama company..."
-            class="w-full rounded-lg border bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
+            class="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm outline-none transition-colors focus:border-brand-500 dark:border-gray-800 dark:bg-gray-950"
           />
         </label>
-        <div class="text-sm text-gray-500">{{ totalCompanies }} company</div>
+        <span
+          class="inline-flex w-fit items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold tabular-nums text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+        >
+          {{ totalCompanies }} company
+        </span>
       </div>
 
-      <div v-if="companiesQuery.isPending.value" class="p-12 text-center text-sm text-gray-500">
-        Memuat data...
+      <div v-if="companiesQuery.isPending.value" class="space-y-3 p-5" aria-busy="true">
+        <div
+          v-for="n in 4"
+          :key="n"
+          class="h-12 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800/70"
+        />
       </div>
-      <div v-else-if="companiesQuery.isError.value" class="p-12 text-center">
-        <p class="font-semibold text-red-700">Data company tidak dapat dimuat.</p>
-        <button class="mt-2 text-sm font-medium text-brand-600" @click="companiesQuery.refetch()">
+      <div
+        v-else-if="companiesQuery.isError.value"
+        class="m-5 rounded-xl border border-red-200 bg-red-50/70 p-8 text-center dark:border-red-900/60 dark:bg-red-950/30"
+      >
+        <p class="font-semibold text-red-700 dark:text-red-300">Data company tidak dapat dimuat.</p>
+        <button
+          type="button"
+          class="mt-2 text-sm font-medium text-brand-600 hover:underline dark:text-brand-400"
+          @click="companiesQuery.refetch()"
+        >
           Coba lagi
         </button>
       </div>
       <div v-else-if="companies.length === 0" class="p-12 text-center text-sm text-gray-500">
-        <Building2 class="mx-auto mb-3 size-8 text-gray-300" />
-        Belum ada company.
+        <Building2
+          class="mx-auto mb-3 size-8 text-gray-300 dark:text-gray-600"
+          aria-hidden="true"
+        />
+        <p class="font-medium text-gray-700 dark:text-gray-300">Belum ada company.</p>
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          Tambahkan perusahaan prospek atau pelanggan pertama Anda.
+        </p>
       </div>
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-sm">
-          <thead class="border-b bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-900">
+          <thead
+            class="border-b border-gray-100 bg-gray-50/80 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:border-gray-800 dark:bg-gray-900/60 dark:text-gray-400"
+          >
             <tr>
               <th class="px-5 py-3">Nama</th>
               <th class="px-5 py-3">Industri</th>
@@ -179,29 +218,68 @@ const isSaving = computed(() => createMutation.isPending.value || updateMutation
               <th class="px-5 py-3 text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="company in companies" :key="company.id" class="border-b last:border-0">
-              <td class="px-5 py-3 font-medium">{{ company.name }}</td>
-              <td class="px-5 py-3 text-gray-500">{{ company.industry || '-' }}</td>
-              <td class="px-5 py-3 text-gray-500">{{ company.email || company.phone || '-' }}</td>
-              <td class="px-5 py-3">
-                <div class="flex justify-end gap-2">
+          <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+            <tr
+              v-for="company in companies"
+              :key="company.id"
+              class="transition-colors hover:bg-gray-50/70 dark:hover:bg-gray-900/40"
+            >
+              <td class="px-5 py-3.5">
+                <div class="flex items-center gap-3">
+                  <span
+                    class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-xs font-bold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300"
+                  >
+                    {{ company.name.charAt(0).toUpperCase() }}
+                  </span>
+                  <span class="font-semibold text-gray-900 dark:text-white">{{
+                    company.name
+                  }}</span>
+                </div>
+              </td>
+              <td class="px-5 py-3.5">
+                <span
+                  v-if="company.industry"
+                  class="inline-flex rounded-md bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                >
+                  {{ company.industry }}
+                </span>
+                <span v-else class="text-gray-400">-</span>
+              </td>
+              <td class="px-5 py-3.5 text-xs text-gray-600 dark:text-gray-300">
+                <div v-if="company.email || company.phone" class="space-y-0.5">
+                  <p v-if="company.email" class="flex items-center gap-1.5">
+                    <Mail class="size-3.5 text-gray-400" aria-hidden="true" />
+                    <span>{{ company.email }}</span>
+                  </p>
+                  <p v-if="company.phone" class="flex items-center gap-1.5">
+                    <Phone class="size-3.5 text-gray-400" aria-hidden="true" />
+                    <span>{{ company.phone }}</span>
+                  </p>
+                </div>
+                <span v-else class="text-sm text-gray-400">-</span>
+              </td>
+              <td class="px-5 py-3.5">
+                <div class="flex items-center justify-end gap-2">
                   <BaseButton
                     v-if="!company.deleted_at"
                     variant="outline"
                     @click="openEditModal(company)"
                   >
+                    <Pencil class="size-3.5" aria-hidden="true" />
                     Edit
                   </BaseButton>
-                  <BaseButton
+                  <button
                     v-if="!company.deleted_at"
-                    variant="danger"
+                    type="button"
+                    aria-label="Hapus company"
+                    title="Hapus company"
+                    class="inline-flex size-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:text-gray-400 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                     @click="handleDelete(company)"
                   >
-                    <Trash2 class="size-4" />
-                  </BaseButton>
+                    <Trash2 class="size-4" aria-hidden="true" />
+                  </button>
                   <BaseButton v-else variant="secondary" @click="handleRestore(company)">
-                    <RotateCcw class="size-4" />
+                    <RotateCcw class="size-4" aria-hidden="true" />
                     Restore
                   </BaseButton>
                 </div>
@@ -211,8 +289,12 @@ const isSaving = computed(() => createMutation.isPending.value || updateMutation
         </table>
       </div>
 
-      <div class="flex flex-col gap-3 border-t p-5 sm:flex-row sm:items-center sm:justify-between">
-        <p class="text-sm text-gray-500">Halaman {{ currentPage }} dari {{ totalPages }}.</p>
+      <div
+        class="flex flex-col gap-3 border-t border-gray-100 p-5 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          Halaman {{ currentPage }} dari {{ totalPages }}.
+        </p>
         <div class="flex items-center gap-2">
           <BaseButton
             variant="secondary"
@@ -231,6 +313,17 @@ const isSaving = computed(() => createMutation.isPending.value || updateMutation
         </div>
       </div>
     </BaseCard>
+
+    <ConfirmDialog
+      :open="!!deleteTarget"
+      title="Hapus company?"
+      :message="`Company &quot;${deleteTarget?.name ?? ''}&quot; akan dihapus.`"
+      confirm-label="Hapus"
+      tone="danger"
+      :loading="deleteMutation.isPending.value"
+      @confirm="confirmDelete"
+      @cancel="deleteTarget = null"
+    />
 
     <BaseModal
       :open="isModalOpen"
