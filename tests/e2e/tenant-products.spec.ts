@@ -46,7 +46,12 @@ function summaryItem(feature_key: string, module: string) {
 
 async function stubSession(
   page: Page,
-  opts: { roles: string[]; permissions: string[]; summary?: unknown[] },
+  opts: {
+    roles: string[]
+    permissions: string[]
+    summary?: unknown[]
+    organizationType?: 'customer' | 'platform'
+  },
 ) {
   await page.route('**/api/v1/**', (route) => json(route, []))
   await page.route('**/api/v1/auth/me', (route) =>
@@ -62,7 +67,13 @@ async function stubSession(
     json(route, [
       {
         is_current: true,
-        organization: { id: 'org-1', name: 'Org', slug: 'org', type: 'customer', status: 'active' },
+        organization: {
+          id: 'org-1',
+          name: 'Org',
+          slug: 'org',
+          type: opts.organizationType ?? 'customer',
+          status: 'active',
+        },
       },
     ]),
   )
@@ -362,6 +373,8 @@ test.describe('d. super admin settlement', () => {
     await stubSession(page, {
       roles: ['super_admin'],
       permissions: ['settlement.manage'],
+      // Console /platform hanya terbuka bagi anggota organisasi platform.
+      organizationType: 'platform',
     })
     const balance = {
       organization_id: 'org-9',
