@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, type Ref } from 'vue'
+import { computed, type MaybeRef, type Ref } from 'vue'
 
 import {
   usersApi,
@@ -34,17 +34,19 @@ export function useUserDetailQuery(id: Ref<string>) {
   })
 }
 
-export function useRolesQuery() {
+export function useRolesQuery(options: { enabled?: MaybeRef<boolean> } = {}) {
   return useQuery({
     queryKey: userKeys.roles(),
     queryFn: () => usersApi.listRoles(),
+    enabled: options.enabled ?? true,
   })
 }
 
-export function usePermissionsQuery() {
+export function usePermissionsQuery(options: { enabled?: MaybeRef<boolean> } = {}) {
   return useQuery({
     queryKey: userKeys.permissions(),
     queryFn: () => usersApi.listPermissions(),
+    enabled: options.enabled ?? true,
   })
 }
 

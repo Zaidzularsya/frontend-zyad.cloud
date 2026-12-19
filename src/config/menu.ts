@@ -12,6 +12,9 @@ import {
   Flag,
   Globe,
   HardDrive,
+  Inbox,
+  Layers3,
+  LayoutTemplate,
   Landmark,
   LayoutDashboard,
   Magnet,
@@ -21,6 +24,7 @@ import {
   Receipt,
   RefreshCw,
   RotateCcw,
+  Send,
   Router as RouterIcon,
   Settings,
   ShieldCheck,
@@ -51,7 +55,7 @@ export interface MenuItem {
   // is hidden for the tenant.
   feature?: string | string[]
   // Which live counter the sidebar shows as a badge next to the label.
-  badge?: 'social-open-reports'
+  badge?: 'social-open-reports' | 'notification-failed' | 'payout-pending'
 }
 
 export interface MenuChildItem {
@@ -72,31 +76,34 @@ export interface MenuGroup {
 
 export const platformMenuGroups: MenuGroup[] = [
   {
-    label: 'Platform Control',
+    label: '',
     items: [
-      { label: 'Overview', route: 'platform-dashboard', icon: LayoutDashboard },
       {
-        label: 'Landing Page',
-        route: 'platform-landing-pages',
-        icon: Globe,
-        children: buildLandingManagementMenuItems('platform-landing-pages'),
+        label: 'Beranda',
+        route: 'platform-dashboard',
+        icon: LayoutDashboard,
+        permission: 'platform.console.access',
       },
-      { label: 'Members', route: 'platform-users', icon: ShieldCheck },
+    ],
+  },
+  {
+    label: 'Operasional',
+    items: [
       {
-        label: 'Fitur Platform',
-        route: 'platform-features',
-        icon: Package,
-        description: 'Daftar fitur & kuota yang bisa diberikan produk.',
-      },
-      {
-        label: 'Storage Quota',
-        route: 'platform-storage',
-        icon: HardDrive,
-        description: 'Atur batas kapasitas storage per tenant.',
-        permission: 'platform.organization.manage',
+        label: 'Tenant',
+        route: 'platform-tenants',
+        icon: Building2,
+        permission: 'platform.organization.read',
       },
       {
-        label: 'Moderasi Sosial',
+        label: 'Pengguna',
+        route: 'platform-users',
+        icon: ShieldCheck,
+        description: 'Semua akun di Zyad Cloud, lintas tenant.',
+        permission: 'user.read',
+      },
+      {
+        label: 'Moderasi Konten',
         route: 'platform-social-moderation',
         icon: Flag,
         description: 'Tinjau laporan konten sosial dan kelola karantina foto.',
@@ -104,88 +111,77 @@ export const platformMenuGroups: MenuGroup[] = [
         badge: 'social-open-reports',
       },
       {
-        label: 'Saldo & Setoran',
-        route: 'platform-settlements',
-        icon: Landmark,
-        description: 'Saldo pembayaran online per organisasi dan pencatatan setoran manual.',
-        permission: 'settlement.manage',
+        label: 'Riwayat Pengiriman',
+        route: 'platform-notification-logs',
+        icon: Bell,
+        permission: 'notification_log.read',
+        badge: 'notification-failed',
       },
       {
-        label: 'Settings',
-        icon: Settings,
-        children: [
-          {
-            label: 'Notification Templates',
-            route: 'platform-notifications',
-            icon: Bell,
-            description: 'Template & aturan pengiriman notifikasi sistem ke tenant.',
-            permission: 'notification_template.read',
-          },
-          {
-            label: 'Audit Logs',
-            route: 'platform-audit-logs',
-            icon: FileClock,
-            description: 'Riwayat aktivitas admin & perubahan data di seluruh platform.',
-            permission: 'audit.read',
-          },
-        ],
+        label: 'Audit Log',
+        route: 'platform-audit-logs',
+        icon: FileClock,
+        description: 'Riwayat aktivitas admin & perubahan data di seluruh platform.',
+        permission: 'audit.read',
       },
     ],
   },
   {
-    label: 'CRM',
+    label: 'Produk & Paket',
     items: [
-      { label: 'Leads', route: 'platform-crm-leads', icon: Magnet, permission: 'lead.read' },
       {
-        label: 'Contacts',
-        route: 'platform-crm-contacts',
-        icon: Users,
-        permission: 'contact.read',
+        label: 'Paket & Harga',
+        route: 'platform-crm-products',
+        icon: Package,
+        permission: 'catalog_product.update',
       },
       {
-        label: 'Companies',
+        label: 'Fitur & Kuota',
+        route: 'platform-features',
+        icon: Package,
+        description: 'Daftar fitur & kuota yang bisa diberikan produk.',
+        permission: 'platform.product.feature.read',
+      },
+      {
+        label: 'Galeri Template',
+        route: 'platform-landing-pages-page-templates',
+        icon: LayoutTemplate,
+        permission: 'landing.page_template.manage',
+      },
+    ],
+  },
+  {
+    label: 'Penjualan',
+    items: [
+      { label: 'Leads', route: 'platform-crm-leads', icon: Magnet, permission: 'lead.read' },
+      { label: 'Deal', route: 'platform-crm-deals', icon: Waypoints, permission: 'deal.read' },
+      { label: 'Kontak', route: 'platform-crm-contacts', icon: Users, permission: 'contact.read' },
+      {
+        label: 'Perusahaan',
         route: 'platform-crm-companies',
         icon: Building2,
         permission: 'company.read',
       },
-      { label: 'Deals', route: 'platform-crm-deals', icon: Waypoints, permission: 'deal.read' },
       {
-        label: 'Pipelines',
-        route: 'platform-crm-pipelines',
-        icon: Waypoints,
-        permission: 'pipeline.read',
-      },
-      {
-        label: 'Activities',
+        label: 'Aktivitas',
         route: 'platform-crm-activities',
         icon: FileClock,
         permission: 'activity.read',
       },
-    ],
-  },
-  {
-    label: 'Sales',
-    items: [
       {
-        label: 'Produk',
-        route: 'platform-crm-products',
-        icon: Package,
-        permission: 'catalog_product.read',
-      },
-      {
-        label: 'Quotations',
+        label: 'Quotation',
         route: 'platform-crm-quotations',
         icon: FileText,
         permission: 'quotation.read',
       },
       {
-        label: 'Sales Orders',
+        label: 'Sales Order',
         route: 'platform-sales-orders',
         icon: ClipboardList,
         permission: 'sales_order.read',
       },
       {
-        label: 'Contracts',
+        label: 'Kontrak',
         route: 'platform-contracts',
         icon: FileSignature,
         permission: 'contract.read',
@@ -193,52 +189,38 @@ export const platformMenuGroups: MenuGroup[] = [
     ],
   },
   {
-    label: 'Billing',
+    label: 'Keuangan',
     items: [
       {
-        label: 'Invoices',
+        label: 'Invoice',
         route: 'platform-billing-invoices',
         icon: Receipt,
         permission: 'invoice.read',
       },
       {
-        label: 'Payments',
+        label: 'Pembayaran',
         route: 'platform-billing-payments',
         icon: Wallet,
         permission: 'invoice.read',
       },
       {
-        label: 'Pengaturan Penagihan',
-        route: 'platform-billing-receivable-settings',
-        icon: Settings2,
+        label: 'Tagihan Berulang',
+        route: 'platform-billing-recurring',
+        icon: RefreshCw,
         permission: 'invoice.read',
       },
       {
-        label: 'Recurring Billing',
-        route: 'platform-billing-recurring',
-        icon: RefreshCw,
-        permission: 'contract.read',
+        label: 'Dana Tenant',
+        route: 'platform-settlements',
+        icon: Landmark,
+        description: 'Saldo pembayaran online per organisasi dan pencatatan setoran manual.',
+        // Backend /platform/settlements* mensyaratkan settlement.manage.
+        permission: 'settlement.manage',
+        badge: 'payout-pending',
       },
       {
-        label: 'Credit Notes',
-        route: 'platform-billing-credit-notes',
-        icon: FileMinus,
-        description: 'Belum tersedia — placeholder sampai modul backend Credit Notes dibangun.',
-      },
-      {
-        label: 'Refunds',
-        route: 'platform-billing-refunds',
-        icon: RotateCcw,
-        description: 'Belum tersedia — placeholder sampai modul backend Refunds dibangun.',
-      },
-    ],
-  },
-  {
-    label: 'Finance',
-    items: [
-      {
-        label: 'Finance',
-        route: 'platform-finance-dashboard',
+        label: 'Pembukuan',
+        // Tanpa route: induk ber-route tanpa permission tetap tampil walau semua child terfilter.
         icon: Calculator,
         description: 'Pembukuan double-entry PT Zyad Technovation.',
         children: buildFinanceMenuItems(),
@@ -246,36 +228,119 @@ export const platformMenuGroups: MenuGroup[] = [
     ],
   },
   {
-    label: 'Integrations',
+    label: 'Situs Zyad',
     items: [
       {
-        label: 'Integrations',
+        label: 'Halaman',
+        route: 'platform-landing-pages-pages',
+        icon: FileText,
+        permission: 'landing.page.read',
+      },
+      {
+        label: 'Konten',
+        route: 'platform-landing-pages-content',
+        icon: Layers3,
+        permission: 'landing.page.update',
+      },
+      {
+        label: 'Domain',
+        route: 'platform-landing-pages-domains',
+        icon: Globe,
+        permission: 'landing.domain.read',
+      },
+      {
+        label: 'Kiriman Formulir',
+        route: 'platform-landing-pages-submissions',
+        icon: Inbox,
+        permission: 'landing.submission.read',
+      },
+    ],
+  },
+  {
+    label: 'Pengaturan',
+    items: [
+      { label: 'Tim & Peran', route: 'platform-team', icon: UsersRound, permission: 'role.read' },
+      {
+        label: 'Kanal Notifikasi',
+        icon: Bell,
+        children: [
+          {
+            label: 'Email & Pengirim',
+            route: 'platform-mail-senders',
+            icon: Send,
+            permission: 'platform.mail.sender.read',
+          },
+          {
+            label: 'WhatsApp Sistem',
+            route: 'platform-whatsapp',
+            icon: MessageCircle,
+            permission: 'whatsapp.session.read',
+          },
+          {
+            label: 'Template Pesan',
+            route: 'platform-notification-templates',
+            icon: Mail,
+            permission: 'notification_template.read',
+          },
+        ],
+      },
+      {
+        label: 'Penjualan',
+        icon: Settings,
+        children: [
+          {
+            label: 'Pipeline',
+            route: 'platform-crm-pipelines',
+            icon: Waypoints,
+            permission: 'pipeline.update',
+          },
+          {
+            label: 'Pengaturan CRM',
+            route: 'platform-crm-settings',
+            icon: Settings2,
+            permission: 'crm_settings.update',
+          },
+          {
+            label: 'Area Layanan',
+            route: 'platform-service-areas',
+            icon: MapPin,
+            permission: 'service_area.manage',
+          },
+        ],
+      },
+      {
+        label: 'Penagihan',
+        route: 'platform-billing-receivable-settings',
+        icon: Settings2,
+        permission: 'receivable.settings',
+      },
+      {
+        label: 'Integrasi',
         route: 'platform-crm-integrations',
         icon: Plug,
         permission: 'integration.read',
       },
-      {
-        label: 'WhatsApp',
-        route: 'platform-whatsapp',
-        icon: MessageCircle,
-        permission: 'whatsapp.session.read',
-      },
-      {
-        label: 'Pengaturan CRM',
-        route: 'platform-crm-settings',
-        icon: Settings2,
-        permission: 'crm_settings.update',
-      },
-      { label: 'Area Layanan', route: 'platform-service-areas', icon: MapPin },
-      {
-        label: 'Akun Email',
-        route: 'platform-email-accounts',
-        icon: Mail,
-        permission: 'email.read',
-      },
     ],
   },
 ]
+
+// route name -> permission menu, dipakai router untuk meta.permissions agar URL langsung
+// mendapat Akses Ditolak untuk peran yang tidak melihat item menunya.
+function collectRoutePermissions(
+  nodes: readonly (MenuItem | MenuChildItem)[],
+  out: Record<string, Permission | Permission[]>,
+) {
+  for (const node of nodes) {
+    if (node.route && node.permission) out[node.route] = node.permission
+    if (node.children) collectRoutePermissions(node.children, out)
+  }
+}
+
+export const platformRoutePermissions: Record<string, Permission | Permission[]> = (() => {
+  const out: Record<string, Permission | Permission[]> = {}
+  for (const group of platformMenuGroups) collectRoutePermissions(group.items, out)
+  return out
+})()
 
 // Landing sub-pages follow landing.enabled, except Domains which is gated by domain.enabled
 // on the backend (organization domain service) and must stay reachable on its own, and

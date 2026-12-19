@@ -41,6 +41,7 @@ export interface AuditLogQuery {
   event?: string
   actor_user_id?: string
   target_user_id?: string
+  organization_id?: string
   search?: string
   created_from?: string
   created_to?: string

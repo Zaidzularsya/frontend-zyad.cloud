@@ -4,8 +4,10 @@ import { RouterLink } from 'vue-router'
 import { ChevronDown, FileText, ShieldQuestion, UserCircle2, X } from 'lucide-vue-next'
 
 import { platformMenuGroups, customerMenuGroups } from '@/config/menu'
+import { filterMenuByPermission } from '@/config/menu-filter'
 import type { MenuChildItem, MenuItem } from '@/config/menu'
 import type { LandingMenuTone } from '@/features/landing/builder/config/landing-menu'
+import { usePendingPayoutCountQuery } from '@/features/platform-console/api/dashboard.queries'
 import { useModerationSummaryQuery } from '@/features/social-moderation/api/moderation.queries'
 import { useHiddenFeatures } from '@/features/entitlements/composables/useHiddenFeatures'
 import { filterMenuByEntitlement } from '@/features/entitlements/utils/menu-filter'
@@ -15,6 +17,12 @@ import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
 import { useRoute } from 'vue-router'
+import { useSidebarGroups } from '@/features/platform-console/composables/useSidebarGroups'
+import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
+import {
+  dummySidebarBadgePending,
+  dummySidebarBadges,
+} from '@/features/platform-console/dummy/sidebar-badges'
 
 const app = useAppStore()
 const auth = useAuthStore()
@@ -35,9 +43,46 @@ const showFooter = computed(
 const moderationSummary = useModerationSummaryQuery(
   () => isPlatformMode.value && auth.can('platform.social.moderate'),
 )
+// Badge "Dana Tenant": rekening payout menunggu verifikasi (settlement.manage, mode platform).
+const pendingPayouts = usePendingPayoutCountQuery(() => isPlatformMode.value)
 function badgeCount(item: MenuItem): number {
   if (item.badge === 'social-open-reports') return moderationSummary.data.value?.open_reports ?? 0
+  if (item.badge === 'payout-pending') return pendingPayouts.data.value ?? 0
   return 0
+}
+function badgeLabel(item: MenuItem): string {
+  if (item.badge === 'social-open-reports') return `${badgeCount(item)} laporan terbuka`
+  if (item.badge === 'payout-pending') return `${badgeCount(item)} rekening menunggu verifikasi`
+  return String(badgeCount(item))
+}
+function samplePendingId(item: MenuItem): string {
+  return item.badge === 'notification-failed' ? dummySidebarBadgePending[item.badge] : ''
+}
+// Badge contoh (bukan data nyata): hanya bila flag dummy aktif.
+function sampleBadgeCount(item: MenuItem): number {
+  if (!isPlatformMode.value || !isConsoleDummyEnabled()) return 0
+  if (item.badge === 'notification-failed') return dummySidebarBadges[item.badge]
+  return 0
+}
+
+const sidebarGroups = useSidebarGroups()
+function groupHasActiveRoute(items: (MenuItem | MenuChildItem)[]): boolean {
+  return items.some(
+    (item) =>
+      item.route === route.name ||
+      (Array.isArray(item.children) && groupHasActiveRoute(item.children)),
+  )
+}
+// Hanya mode platform yang bisa dilipat; grup berisi route aktif selalu terbuka.
+function isGroupCollapsed(group: { label: string; items: MenuItem[] }): boolean {
+  return (
+    isPlatformMode.value &&
+    sidebarGroups.isCollapsed(group.label) &&
+    !groupHasActiveRoute(group.items)
+  )
+}
+function groupId(label: string) {
+  return `sidebar-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 }
 
 function hasChildren(
@@ -51,29 +96,7 @@ const visibleGroups = computed(() => {
     route.path.startsWith('/platform') ? platformMenuGroups : customerMenuGroups,
     isFeatureHidden,
   )
-  return groups
-    .map((group) => ({
-      ...group,
-      items: group.items
-        .map((item) =>
-          hasChildren(item)
-            ? {
-                ...item,
-                children: item.children.filter(
-                  (child) =>
-                    !child.permission ||
-                    hasPermission(auth.user?.permissions ?? [], child.permission),
-                ),
-              }
-            : item,
-        )
-        .filter((item) => {
-          const canView =
-            !item.permission || hasPermission(auth.user?.permissions ?? [], item.permission)
-          return canView && (item.route || hasChildren(item))
-        }),
-    }))
-    .filter((group) => group.items.length)
+  return filterMenuByPermission(groups, auth.user?.permissions ?? [])
 })
 
 function itemKey(item: MenuItem | MenuChildItem, parentKey = '') {
@@ -205,10 +228,28 @@ function closeMobileSidebar() {
 
     <nav class="scrollbar-soft flex-1 space-y-6 overflow-y-auto px-4 py-5 pb-6">
       <section v-for="group in visibleGroups" :key="group.label">
-        <p class="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
+        <button
+          v-if="group.label && isPlatformMode"
+          type="button"
+          class="mb-2 flex w-full items-center justify-between rounded-lg px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gray-500 outline-none hover:text-gray-900 focus-visible:ring-4 focus-visible:ring-indigo-100 dark:text-gray-400 dark:hover:text-white dark:focus-visible:ring-indigo-900"
+          :aria-expanded="!isGroupCollapsed(group)"
+          :aria-controls="groupId(group.label)"
+          @click="sidebarGroups.toggle(group.label)"
+        >
+          <span>{{ group.label }}</span>
+          <ChevronDown
+            class="size-4 shrink-0 transition-transform"
+            :class="isGroupCollapsed(group) ? '-rotate-90' : ''"
+            aria-hidden="true"
+          />
+        </button>
+        <p
+          v-else-if="group.label"
+          class="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400"
+        >
           {{ group.label }}
         </p>
-        <div class="space-y-1">
+        <div v-if="!isGroupCollapsed(group)" :id="groupId(group.label)" class="space-y-1">
           <div v-for="item in group.items" :key="item.label">
             <button
               v-if="item.children?.length"
@@ -242,9 +283,18 @@ function closeMobileSidebar() {
               <span
                 v-if="badgeCount(item) > 0"
                 class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white"
-                :aria-label="`${badgeCount(item)} laporan terbuka`"
+                :aria-label="badgeLabel(item)"
               >
                 {{ badgeCount(item) }}
+              </span>
+              <span
+                v-if="sampleBadgeCount(item) > 0"
+                class="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed border-amber-400 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:border-amber-500/60 dark:bg-amber-950/40 dark:text-amber-300"
+                :title="`Belum terhubung ke API (${samplePendingId(item)})`"
+                :aria-label="`${sampleBadgeCount(item)} perlu tindakan (data contoh)`"
+              >
+                {{ sampleBadgeCount(item) }}
+                <span class="font-medium" aria-hidden="true">contoh</span>
               </span>
             </RouterLink>
 

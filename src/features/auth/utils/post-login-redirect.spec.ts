@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { resolvePostLoginRedirect } from './post-login-redirect'
 
-function authWithRoles(roles: string[]) {
-  return { user: { roles } } as unknown as Parameters<typeof resolvePostLoginRedirect>[0]
+function authWithRoles(roles: string[], permissions: string[] = []) {
+  return { user: { roles, permissions } } as unknown as Parameters<
+    typeof resolvePostLoginRedirect
+  >[0]
 }
 
 describe('resolvePostLoginRedirect', () => {
@@ -10,6 +12,12 @@ describe('resolvePostLoginRedirect', () => {
     expect(resolvePostLoginRedirect(authWithRoles(['super_admin']), undefined)).toBe(
       '/platform/dashboard',
     )
+  })
+
+  it('pemegang platform.console.access tanpa role super_admin masuk /platform/dashboard', () => {
+    const auth = authWithRoles(['platform_sales'], ['platform.console.access'])
+    expect(resolvePostLoginRedirect(auth, undefined)).toBe('/platform/dashboard')
+    expect(resolvePostLoginRedirect(auth, '/app/crm')).toBe('/platform/dashboard')
   })
 
   it('defaults a regular user to /app/dashboard when there is no redirect query', () => {

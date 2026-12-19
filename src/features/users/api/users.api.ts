@@ -16,7 +16,7 @@ export interface UserListParams {
 export interface CreateUserPayload {
   name: string
   email: string
-  username: string
+  username?: string
   phone?: string
   password?: string
   status?: string

@@ -116,6 +116,34 @@ describe('InvoiceFormPage', () => {
     expect(router.currentRoute.value.path).toBe('/app/billing/invoices/inv-1')
   })
 
+  it('keeps the member-sender hint when there is no Tagihan platform sender', async () => {
+    const { w } = await mountForm('/app/billing/invoices/new')
+    expect(w.text()).toContain(
+      'Invoice dikirim lewat email dan WhatsApp milik anggota tim ini, bukan email platform.',
+    )
+    expect(w.text()).not.toContain('pengirim Tagihan platform')
+  })
+
+  it('says email comes from the Tagihan platform sender when one is active', async () => {
+    settingsGet.mockResolvedValue({
+      invoice_lead_days: 7,
+      payment_terms_days: 7,
+      default_channels: ['whatsapp'],
+      default_sender_user_id: null,
+      platform_email_sender: {
+        from_email: 'billing@example.test',
+        from_name: 'Zyad Billing',
+        reply_to_email: '',
+      },
+    })
+    const { w } = await mountForm('/app/billing/invoices/new')
+    const text = w.text().replace(/\s+/g, ' ')
+    expect(text).toContain(
+      'Email invoice dikirim dari pengirim Tagihan platform. Anggota tim ini dipakai sebagai pengirim WhatsApp.',
+    )
+    expect(text).not.toContain('bukan email platform')
+  })
+
   it('does not submit without a customer or items and says why', async () => {
     const { w } = await mountForm('/app/billing/invoices/new')
     await w.get('form').trigger('submit')
