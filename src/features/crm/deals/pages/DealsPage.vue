@@ -327,19 +327,22 @@ async function submitForm() {
 
     <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <label class="relative w-full max-w-sm">
-        <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+        <Search
+          class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400"
+          aria-hidden="true"
+        />
         <input
           v-model="search"
           type="search"
           placeholder="Cari judul deal..."
-          class="w-full rounded-lg border bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
+          class="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm outline-none transition-colors focus:border-brand-500 dark:border-gray-800 dark:bg-gray-950"
         />
       </label>
       <div v-if="pipelines.length > 1" class="flex items-center gap-2">
         <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Pipeline:</label>
         <select
           v-model="selectedPipelineId"
-          class="rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
+          class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-gray-800 dark:bg-gray-950"
         >
           <option v-for="pipeline in pipelines" :key="pipeline.id" :value="pipeline.id">
             {{ pipeline.name }}
@@ -348,32 +351,69 @@ async function submitForm() {
       </div>
     </div>
 
-    <div v-if="!selectedPipelineId" class="p-12 text-center text-sm text-gray-500">
-      <Waypoints class="mx-auto mb-3 size-8 text-gray-300" />
-      Belum ada pipeline. Buat pipeline terlebih dahulu di menu Pipelines.
-    </div>
-    <div v-else-if="dealsQuery.isPending.value" class="p-12 text-center text-sm text-gray-500">
-      Memuat data...
+    <BaseCard v-if="!selectedPipelineId" class="py-12 text-center text-sm text-gray-500">
+      <Waypoints class="mx-auto mb-3 size-8 text-gray-300 dark:text-gray-600" aria-hidden="true" />
+      <p class="font-medium text-gray-700 dark:text-gray-300">Belum ada pipeline.</p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+        Buat pipeline terlebih dahulu di menu Pipelines.
+      </p>
+    </BaseCard>
+    <div
+      v-else-if="dealsQuery.isPending.value"
+      class="flex gap-4 overflow-x-auto pb-4"
+      aria-busy="true"
+    >
+      <div
+        v-for="n in 3"
+        :key="n"
+        class="h-64 w-72 shrink-0 animate-pulse rounded-2xl border bg-gray-100/80 dark:border-gray-800 dark:bg-gray-900/60"
+      />
     </div>
     <div v-else class="flex gap-4 overflow-x-auto pb-4">
-      <div v-for="stage in stages" :key="stage.id" class="w-72 flex-shrink-0">
-        <BaseCard class="!p-0">
-          <div class="flex items-center justify-between border-b p-3">
-            <span class="text-sm font-semibold">{{ stage.name }}</span>
-            <span class="text-xs text-gray-500">{{ dealsForStage(stage.id).length }}</span>
+      <div v-for="stage in stages" :key="stage.id" class="w-76 shrink-0">
+        <BaseCard class="overflow-hidden !p-0">
+          <div
+            class="flex items-center justify-between border-b border-gray-100 bg-white px-3.5 py-3 dark:border-gray-800 dark:bg-gray-950"
+          >
+            <div class="flex min-w-0 items-center gap-2">
+              <span
+                class="size-2 shrink-0 rounded-full"
+                :class="{
+                  'bg-emerald-500': stage.is_won,
+                  'bg-red-500': stage.is_lost,
+                  'bg-brand-500': !stage.is_won && !stage.is_lost,
+                }"
+                aria-hidden="true"
+              />
+              <span class="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                {{ stage.name }}
+              </span>
+            </div>
+            <span
+              class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+            >
+              {{ dealsForStage(stage.id).length }}
+            </span>
           </div>
-          <div class="min-h-[200px] space-y-2 p-3">
+
+          <div class="min-h-[220px] space-y-2.5 bg-gray-50/60 p-3 dark:bg-gray-900/30">
+            <p
+              v-if="dealsForStage(stage.id).length === 0"
+              class="flex h-44 items-center justify-center rounded-xl border border-dashed border-gray-200 text-xs text-gray-400 dark:border-gray-800 dark:text-gray-500"
+            >
+              Belum ada deal
+            </p>
             <div
               v-for="deal in dealsForStage(stage.id)"
               :key="deal.id"
-              class="rounded-lg border p-3 text-sm shadow-sm dark:border-gray-800"
+              class="rounded-xl border border-gray-200/80 bg-white p-3.5 text-sm shadow-xs transition-colors dark:border-gray-800 dark:bg-gray-950"
               :class="
                 selectedIds.has(deal.id)
-                  ? 'border-brand-300 bg-brand-50/30 dark:border-brand-800'
-                  : ''
+                  ? 'border-brand-400 bg-brand-50/30 ring-1 ring-brand-400/40 dark:border-brand-700'
+                  : 'hover:border-gray-300 dark:hover:border-gray-700'
               "
             >
-              <div class="flex items-start gap-2">
+              <div class="flex items-start gap-2.5">
                 <input
                   type="checkbox"
                   class="mt-0.5 size-4 shrink-0 rounded border-gray-300 accent-brand-500"
@@ -383,33 +423,50 @@ async function submitForm() {
                 <div class="min-w-0 flex-1">
                   <RouterLink
                     :to="{ name: dealDetailRouteName, params: { id: deal.id } }"
-                    class="font-medium hover:underline"
+                    class="block truncate font-semibold text-gray-900 hover:text-brand-600 hover:underline dark:text-white dark:hover:text-brand-400"
                   >
                     {{ deal.title }}
                   </RouterLink>
-                  <p class="text-xs text-gray-500">{{ formatValue(deal) }}</p>
+                  <p
+                    class="mt-0.5 text-xs font-semibold tabular-nums text-gray-600 dark:text-gray-300"
+                  >
+                    {{ formatValue(deal) }}
+                  </p>
                 </div>
               </div>
-              <div class="mt-2 flex flex-wrap items-center gap-2">
+
+              <div
+                class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-gray-100 pt-2.5 dark:border-gray-800"
+              >
                 <select
-                  class="rounded border bg-white px-2 py-1 text-xs outline-none dark:bg-gray-950"
+                  class="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-700 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
                   :value="deal.stage_id"
                   @change="handleMoveStage(deal, ($event.target as HTMLSelectElement).value)"
                 >
                   <option v-for="s in stages" :key="s.id" :value="s.id">{{ s.name }}</option>
                 </select>
-                <button class="text-xs font-medium text-emerald-600" @click="handleCloseWon(deal)">
+                <button
+                  type="button"
+                  class="rounded-md border border-emerald-200 bg-emerald-50/80 px-2 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  @click="handleCloseWon(deal)"
+                >
                   Won
                 </button>
-                <button class="text-xs font-medium text-red-600" @click="handleCloseLost(deal)">
+                <button
+                  type="button"
+                  class="rounded-md border border-red-200 bg-red-50/80 px-2 py-1 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+                  @click="handleCloseLost(deal)"
+                >
                   Lost
                 </button>
                 <button
-                  class="ml-auto text-gray-400 hover:text-red-600"
+                  type="button"
+                  aria-label="Hapus deal"
                   title="Hapus deal"
+                  class="ml-auto inline-flex size-7 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                   @click="handleDelete(deal)"
                 >
-                  <Trash2 class="size-3.5" />
+                  <Trash2 class="size-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>

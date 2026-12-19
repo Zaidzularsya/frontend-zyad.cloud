@@ -58,4 +58,28 @@ describe('SessionsTab', () => {
     await flushPromises()
     expect(logoutMutateAsync).toHaveBeenCalledTimes(1)
   })
+
+  it('shows 5 sessions by default and toggles to scrollable full list', async () => {
+    sessions.value = Array.from({ length: 7 }, (_, i) => ({
+      ...base,
+      id: `s${i + 1}`,
+      deviceName: `Device ${i + 1}`,
+      isCurrent: i === 0,
+    }))
+    const wrapper = mount(SessionsTab)
+    expect(wrapper.findAll('li')).toHaveLength(5)
+    expect(wrapper.find('ul').classes()).not.toContain('overflow-y-auto')
+
+    const toggle = wrapper.findAll('button').find((b) => b.text().includes('Tampilkan semua'))!
+    await toggle.trigger('click')
+    expect(wrapper.findAll('li')).toHaveLength(7)
+    expect(wrapper.find('ul').classes()).toContain('overflow-y-auto')
+    expect(wrapper.find('ul').classes()).toContain('max-h-96')
+
+    const collapse = wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Tampilkan 5 terbaru'))!
+    await collapse.trigger('click')
+    expect(wrapper.findAll('li')).toHaveLength(5)
+  })
 })

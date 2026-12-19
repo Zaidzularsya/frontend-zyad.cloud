@@ -89,10 +89,40 @@ onBeforeRouteLeave((to) => {
         @cancel="onCancel"
         @dirty-change="dirty = $event"
       />
-      <ProfileView v-else :me="meQuery.data.value" :role-label="roleLabel" @edit="startEdit" />
+      <ProfileView
+        v-else
+        :me="meQuery.data.value"
+        :role-label="roleLabel"
+        :account-route="accountRoute"
+        @edit="startEdit"
+      />
     </template>
-    <p v-else-if="meQuery.isError.value" class="text-sm text-red-600">Gagal memuat profil.</p>
-    <p v-else class="text-sm text-gray-500">Memuat profil...</p>
+    <div
+      v-else-if="meQuery.isError.value"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50/70 p-4 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300"
+    >
+      <span>Gagal memuat profil. Periksa koneksi lalu coba lagi.</span>
+      <button
+        type="button"
+        class="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-800 dark:bg-gray-900 dark:text-red-300"
+        @click="meQuery.refetch?.()"
+      >
+        Muat ulang
+      </button>
+    </div>
+    <div v-else class="space-y-4" aria-busy="true" aria-label="Memuat profil...">
+      <div
+        class="h-48 animate-pulse rounded-2xl border bg-gray-100/80 dark:border-gray-800 dark:bg-gray-900/60"
+      />
+      <div class="grid gap-4 md:grid-cols-2">
+        <div
+          class="h-44 animate-pulse rounded-2xl border bg-gray-100/80 dark:border-gray-800 dark:bg-gray-900/60"
+        />
+        <div
+          class="h-44 animate-pulse rounded-2xl border bg-gray-100/80 dark:border-gray-800 dark:bg-gray-900/60"
+        />
+      </div>
+    </div>
 
     <ConfirmDialog
       :open="confirmOpen"

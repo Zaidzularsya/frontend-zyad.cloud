@@ -1,8 +1,19 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { Archive, Layers, Plus, RotateCcw, Star, Trash2, Waypoints } from 'lucide-vue-next'
+import {
+  Archive,
+  ChevronRight,
+  Layers,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  Star,
+  Trash2,
+  Waypoints,
+} from 'lucide-vue-next'
 
 import PageHeader from '@/components/common/PageHeader.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import QuotaActionButton from '@/features/entitlements/components/QuotaActionButton.vue'
 import QuotaLimitBanner from '@/features/entitlements/components/QuotaLimitBanner.vue'
 import {
@@ -137,9 +148,19 @@ async function submitStages() {
   }
 }
 
-async function handleDelete(pipeline: Pipeline) {
-  if (!confirm(`Hapus pipeline "${pipeline.name}"?`)) return
-  await deleteMutation.mutateAsync(pipeline.id)
+const deleteTarget = ref<Pipeline | null>(null)
+
+function handleDelete(pipeline: Pipeline) {
+  deleteTarget.value = pipeline
+}
+
+async function confirmDelete() {
+  if (!deleteTarget.value) return
+  try {
+    await deleteMutation.mutateAsync(deleteTarget.value.id)
+  } finally {
+    deleteTarget.value = null
+  }
 }
 
 async function handleRestore(pipeline: Pipeline) {
@@ -171,136 +192,214 @@ async function handleArchive(pipeline: Pipeline) {
     <div v-if="!pipelinesQuery.isPending.value" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <BaseCard class="!p-4">
         <div class="flex items-center gap-3">
-          <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-600">
-            <Waypoints class="size-5" />
+          <span
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-400"
+          >
+            <Waypoints class="size-5" aria-hidden="true" />
           </span>
-          <div>
-            <p class="text-sm text-gray-500">Total Pipeline</p>
-            <p class="text-2xl font-bold">{{ activePipelines.length }}</p>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Total Pipeline</p>
+            <p class="text-2xl font-bold text-gray-900 dark:text-white">
+              {{ activePipelines.length }}
+            </p>
           </div>
         </div>
       </BaseCard>
       <BaseCard class="!p-4">
         <div class="flex items-center gap-3">
           <span
-            class="grid size-11 place-items-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300"
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300"
           >
-            <Star class="size-5" />
+            <Star class="size-5" aria-hidden="true" />
           </span>
-          <div>
-            <p class="text-sm text-gray-500">Default Pipeline</p>
-            <p class="truncate text-2xl font-bold">{{ defaultPipelineName }}</p>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Default Pipeline</p>
+            <p class="truncate text-2xl font-bold text-gray-900 dark:text-white">
+              {{ defaultPipelineName }}
+            </p>
           </div>
         </div>
       </BaseCard>
       <BaseCard class="!p-4">
         <div class="flex items-center gap-3">
           <span
-            class="grid size-11 place-items-center rounded-2xl bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
           >
-            <Archive class="size-5" />
+            <Archive class="size-5" aria-hidden="true" />
           </span>
-          <div>
-            <p class="text-sm text-gray-500">Archived</p>
-            <p class="text-2xl font-bold">{{ archivedCount }}</p>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Archived</p>
+            <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ archivedCount }}</p>
           </div>
         </div>
       </BaseCard>
       <BaseCard class="!p-4">
         <div class="flex items-center gap-3">
           <span
-            class="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"
           >
-            <Layers class="size-5" />
+            <Layers class="size-5" aria-hidden="true" />
           </span>
-          <div>
-            <p class="text-sm text-gray-500">Total Stage</p>
-            <p class="text-2xl font-bold">{{ totalStages }}</p>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Total Stage</p>
+            <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ totalStages }}</p>
           </div>
         </div>
       </BaseCard>
     </div>
 
-    <div v-if="pipelinesQuery.isPending.value" class="p-12 text-center text-sm text-gray-500">
-      Memuat data...
+    <div v-if="pipelinesQuery.isPending.value" class="space-y-4" aria-busy="true">
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div
+          v-for="n in 4"
+          :key="n"
+          class="h-20 animate-pulse rounded-2xl border bg-gray-100/80 dark:border-gray-800 dark:bg-gray-900/60"
+        />
+      </div>
+      <div class="grid gap-4 md:grid-cols-2">
+        <div
+          v-for="n in 2"
+          :key="n"
+          class="h-44 animate-pulse rounded-2xl border bg-gray-100/80 dark:border-gray-800 dark:bg-gray-900/60"
+        />
+      </div>
     </div>
-    <div v-else-if="pipelinesQuery.isError.value" class="p-12 text-center">
-      <p class="font-semibold text-red-700">Data pipeline tidak dapat dimuat.</p>
-      <button class="mt-2 text-sm font-medium text-brand-600" @click="pipelinesQuery.refetch()">
+    <div
+      v-else-if="pipelinesQuery.isError.value"
+      class="rounded-2xl border border-red-200 bg-red-50/70 p-8 text-center dark:border-red-900/60 dark:bg-red-950/30"
+    >
+      <p class="font-semibold text-red-700 dark:text-red-300">Data pipeline tidak dapat dimuat.</p>
+      <button
+        type="button"
+        class="mt-2 text-sm font-medium text-brand-600 hover:underline dark:text-brand-400"
+        @click="pipelinesQuery.refetch()"
+      >
         Coba lagi
       </button>
     </div>
-    <div v-else-if="pipelines.length === 0" class="p-12 text-center text-sm text-gray-500">
-      <Waypoints class="mx-auto mb-3 size-8 text-gray-300" />
-      Belum ada pipeline.
-    </div>
+    <BaseCard v-else-if="pipelines.length === 0" class="py-12 text-center text-sm text-gray-500">
+      <Waypoints class="mx-auto mb-3 size-8 text-gray-300 dark:text-gray-600" aria-hidden="true" />
+      <p class="font-medium text-gray-700 dark:text-gray-300">Belum ada pipeline.</p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+        Buat pipeline pertama untuk mulai mengelola tahapan penjualan.
+      </p>
+    </BaseCard>
     <div v-else class="grid gap-4 md:grid-cols-2">
-      <BaseCard v-for="pipeline in pipelines" :key="pipeline.id" class="space-y-3">
-        <div class="flex items-start justify-between">
-          <div>
-            <h3 class="font-semibold">{{ pipeline.name }}</h3>
-            <div class="mt-1 flex gap-2">
+      <BaseCard
+        v-for="pipeline in pipelines"
+        :key="pipeline.id"
+        class="flex flex-col justify-between gap-4"
+      >
+        <div class="space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
               <span
-                v-if="pipeline.is_default"
-                class="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-600"
+                class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-400"
               >
-                Default
+                <Waypoints class="size-5" aria-hidden="true" />
               </span>
-              <span
-                v-if="pipeline.archived_at"
-                class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500"
-              >
-                Archived
-              </span>
-              <span
-                v-if="pipeline.deleted_at"
-                class="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600"
-              >
-                Deleted
-              </span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="truncate text-base font-semibold text-gray-900 dark:text-white">
+                    {{ pipeline.name }}
+                  </h3>
+                  <span
+                    v-if="pipeline.is_default"
+                    class="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200/70 ring-inset dark:bg-brand-950 dark:text-brand-300 dark:ring-brand-800"
+                  >
+                    Default
+                  </span>
+                  <span
+                    v-if="pipeline.archived_at"
+                    class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                  >
+                    Archived
+                  </span>
+                  <span
+                    v-if="pipeline.deleted_at"
+                    class="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/50 dark:text-red-300"
+                  >
+                    Deleted
+                  </span>
+                </div>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ pipeline.stages.length }} tahapan penjualan
+                </p>
+              </div>
             </div>
+          </div>
+
+          <div
+            class="flex flex-wrap items-center gap-1.5 rounded-xl border border-gray-100 bg-gray-50/70 p-3 dark:border-gray-800 dark:bg-gray-900/50"
+          >
+            <template v-for="(stage, idx) in pipeline.stages" :key="stage.id">
+              <span
+                class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium"
+                :class="{
+                  'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300':
+                    stage.is_won,
+                  'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300':
+                    stage.is_lost,
+                  'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200':
+                    !stage.is_won && !stage.is_lost,
+                }"
+              >
+                <span class="text-[10px] font-semibold opacity-60">{{ idx + 1 }}</span>
+                <span>{{ stage.name }}</span>
+              </span>
+              <ChevronRight
+                v-if="idx < pipeline.stages.length - 1"
+                class="size-3.5 shrink-0 text-gray-300 dark:text-gray-600"
+                aria-hidden="true"
+              />
+            </template>
           </div>
         </div>
 
-        <div class="flex flex-wrap gap-2">
-          <span
-            v-for="stage in pipeline.stages"
-            :key="stage.id"
-            class="rounded-full border px-2.5 py-1 text-xs font-medium"
-            :class="{
-              'border-emerald-200 bg-emerald-50 text-emerald-700': stage.is_won,
-              'border-red-200 bg-red-50 text-red-700': stage.is_lost,
-              'border-gray-200 bg-gray-50 text-gray-600': !stage.is_won && !stage.is_lost,
-            }"
-          >
-            {{ stage.name }}
-          </span>
-        </div>
-
-        <div class="flex flex-wrap gap-2 pt-2">
+        <div
+          class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3.5 dark:border-gray-800"
+        >
           <template v-if="!pipeline.deleted_at">
-            <BaseButton variant="outline" @click="openStageModal(pipeline)"
-              >Kelola Stage</BaseButton
-            >
+            <BaseButton variant="outline" @click="openStageModal(pipeline)">
+              <SlidersHorizontal class="size-4" aria-hidden="true" />
+              Kelola Stage
+            </BaseButton>
             <BaseButton
               v-if="!pipeline.archived_at"
               variant="secondary"
               @click="handleArchive(pipeline)"
             >
-              <Archive class="size-4" />
+              <Archive class="size-4" aria-hidden="true" />
               Archive
             </BaseButton>
-            <BaseButton variant="danger" @click="handleDelete(pipeline)">
-              <Trash2 class="size-4" />
-            </BaseButton>
+            <button
+              type="button"
+              aria-label="Hapus pipeline"
+              title="Hapus pipeline"
+              class="ml-auto inline-flex size-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:text-gray-400 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              @click="handleDelete(pipeline)"
+            >
+              <Trash2 class="size-4" aria-hidden="true" />
+            </button>
           </template>
           <BaseButton v-else variant="secondary" @click="handleRestore(pipeline)">
-            <RotateCcw class="size-4" />
+            <RotateCcw class="size-4" aria-hidden="true" />
             Restore
           </BaseButton>
         </div>
       </BaseCard>
     </div>
+
+    <ConfirmDialog
+      :open="!!deleteTarget"
+      title="Hapus pipeline?"
+      :message="`Pipeline &quot;${deleteTarget?.name ?? ''}&quot; akan dihapus.`"
+      confirm-label="Hapus"
+      tone="danger"
+      :loading="deleteMutation.isPending.value"
+      @confirm="confirmDelete"
+      @cancel="deleteTarget = null"
+    />
 
     <BaseModal :open="isCreateModalOpen" title="Pipeline Baru" @close="isCreateModalOpen = false">
       <form class="space-y-4" @submit.prevent="submitCreate">
