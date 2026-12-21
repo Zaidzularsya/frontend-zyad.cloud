@@ -93,105 +93,141 @@ async function onSubmit() {
 }
 
 const inputClass =
-  'h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100'
+  'min-h-11 w-full rounded-xl border border-gray-500 bg-white px-3 py-2 text-base text-gray-900 outline-none transition-colors placeholder:text-gray-500 focus:border-brand-500 focus-visible:ring-3 focus-visible:ring-brand-500/60 dark:border-gray-500 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-400 dark:focus:border-brand-400 dark:focus-visible:ring-brand-300/70'
+const errorClass = 'text-sm font-medium text-red-700 dark:text-red-300'
 </script>
 
 <template>
   <BaseModal
     :open="open"
     :title="mode === 'create' ? 'Simpan sebagai template' : 'Edit template'"
+    width-class="max-w-xl"
     @close="emit('close')"
   >
     <form class="flex flex-col gap-4" novalidate @submit.prevent="onSubmit">
-      <label class="flex flex-col gap-1 text-sm font-medium text-gray-700 dark:text-gray-200">
+      <label class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100">
         Nama
         <input
           v-model="form.name"
           name="name"
           type="text"
-          :class="inputClass"
+          :aria-invalid="!!errors.name"
+          :class="[inputClass, errors.name ? 'border-2 border-red-600 dark:border-red-400' : '']"
           @input="onNameInput"
         />
-        <span v-if="errors.name" class="text-xs font-normal text-red-600">{{ errors.name }}</span>
+        <span v-if="errors.name" :class="errorClass" role="alert">{{ errors.name }}</span>
       </label>
 
       <label
         v-if="mode === 'create'"
-        class="flex flex-col gap-1 text-sm font-medium text-gray-700 dark:text-gray-200"
+        class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100"
       >
         Slug
         <input
           v-model="form.slug"
           name="slug"
           type="text"
-          :class="inputClass"
+          :aria-invalid="!!errors.slug"
+          class="font-mono text-sm"
+          :class="[inputClass, errors.slug ? 'border-2 border-red-600 dark:border-red-400' : '']"
           @input="slugTouched = true"
         />
-        <span v-if="errors.slug" class="text-xs font-normal text-red-600">{{ errors.slug }}</span>
+        <span v-if="errors.slug" :class="errorClass" role="alert">{{ errors.slug }}</span>
       </label>
 
-      <label class="flex flex-col gap-1 text-sm font-medium text-gray-700 dark:text-gray-200">
-        Kategori
-        <select v-model="form.category" name="category" :class="inputClass">
-          <option v-for="c in PAGE_TEMPLATE_CATEGORIES" :key="c.code" :value="c.code">
-            {{ c.label }}
-          </option>
-        </select>
-      </label>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100">
+          Kategori
+          <select v-model="form.category" name="category" :class="inputClass">
+            <option v-for="c in PAGE_TEMPLATE_CATEGORIES" :key="c.code" :value="c.code">
+              {{ c.label }}
+            </option>
+          </select>
+        </label>
 
-      <label class="flex flex-col gap-1 text-sm font-medium text-gray-700 dark:text-gray-200">
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100">
+          Urutan
+          <input
+            v-model.number="form.sort_order"
+            name="sort_order"
+            type="number"
+            :aria-invalid="!!errors.sort_order"
+            class="tabular-nums"
+            :class="[
+              inputClass,
+              errors.sort_order ? 'border-2 border-red-600 dark:border-red-400' : '',
+            ]"
+          />
+          <span v-if="errors.sort_order" :class="errorClass" role="alert">
+            {{ errors.sort_order }}
+          </span>
+        </label>
+      </div>
+
+      <label class="flex flex-col gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100">
         Deskripsi
         <textarea
           v-model="form.description"
           name="description"
           rows="3"
-          :class="[inputClass, 'h-auto py-2']"
+          :aria-invalid="!!errors.description"
+          :class="[
+            inputClass,
+            'h-auto py-2',
+            errors.description ? 'border-2 border-red-600 dark:border-red-400' : '',
+          ]"
         ></textarea>
-        <span v-if="errors.description" class="text-xs font-normal text-red-600">
+        <span v-if="errors.description" :class="errorClass" role="alert">
           {{ errors.description }}
         </span>
       </label>
 
-      <label class="flex flex-col gap-1 text-sm font-medium text-gray-700 dark:text-gray-200">
-        Urutan
-        <input
-          v-model.number="form.sort_order"
-          name="sort_order"
-          type="number"
-          :class="inputClass"
-        />
-        <span v-if="errors.sort_order" class="text-xs font-normal text-red-600">
-          {{ errors.sort_order }}
-        </span>
-      </label>
-
-      <div v-if="mode === 'edit'" class="flex flex-col gap-1">
-        <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+      <div
+        v-if="mode === 'edit'"
+        class="rounded-xl border p-3.5 transition-colors"
+        :class="
+          initial?.locked || form.platform_only
+            ? 'border-brand-500 bg-brand-50/40 dark:border-brand-400 dark:bg-brand-950/30'
+            : 'border-gray-200 dark:border-gray-800'
+        "
+      >
+        <label class="flex min-h-11 cursor-pointer items-start gap-3">
           <input
             v-model="form.platform_only"
             name="platform_only"
             type="checkbox"
             :checked="initial?.locked || form.platform_only"
             :disabled="initial?.locked"
+            class="mt-0.5 size-5 shrink-0 accent-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
           />
-          Khusus platform
+          <span>
+            <b class="block text-sm font-semibold text-gray-950 dark:text-gray-50">
+              Khusus platform
+            </b>
+            <span class="block text-xs text-gray-600 dark:text-gray-400">
+              {{
+                initial?.locked
+                  ? 'Terkunci: template memakai Pricing Katalog.'
+                  : 'Template hanya tampil di editor organisasi platform, tidak di galeri tenant.'
+              }}
+            </span>
+          </span>
         </label>
-        <p v-if="initial?.locked" class="text-xs text-gray-500">
-          Terkunci: template memakai Pricing Katalog.
-        </p>
       </div>
 
       <p
         v-if="generalError"
-        class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+        class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200"
         role="alert"
       >
         {{ generalError }}
       </p>
 
-      <div class="flex justify-end gap-2">
-        <BaseButton type="button" variant="outline" @click="emit('close')">Batal</BaseButton>
-        <BaseButton type="submit" :disabled="saving">
+      <div class="flex justify-end gap-2.5 border-t border-gray-200 pt-4 dark:border-gray-800">
+        <BaseButton type="button" variant="outline" class="min-h-11" @click="emit('close')">
+          Batal
+        </BaseButton>
+        <BaseButton type="submit" class="min-h-11" :disabled="saving">
           {{ saving ? 'Menyimpan…' : mode === 'create' ? 'Simpan draft' : 'Simpan' }}
         </BaseButton>
       </div>

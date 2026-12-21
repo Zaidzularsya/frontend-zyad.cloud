@@ -28,12 +28,18 @@ const modalOpen = ref(false)
 const SOURCE: Record<string, string> = {
   contract: 'Kontrak',
   platform_override: 'Override platform',
+  tenant_contract: 'Kontrak dari tenant',
+  default: 'Paket gratis',
   free_plan: 'Paket gratis',
+  base: 'Akses dasar',
 }
 const SOURCE_TONE: Record<string, Tone> = {
   contract: 'info',
   platform_override: 'warning',
+  tenant_contract: 'info',
+  default: 'neutral',
   free_plan: 'neutral',
+  base: 'neutral',
 }
 const STATUS: Record<string, { tone: Tone; label: string }> = {
   active: { tone: 'success', label: 'Aktif' },

@@ -71,8 +71,8 @@ describe('ProductPublishingSection', () => {
     expect(emitted.features.map((r) => r.key)).toEqual(['crm', 'users'])
   })
 
-  it('stops adding at 30 rows', () => {
-    const many = Array.from({ length: 30 }, (_, i) => ({
+  it('stops adding at 60 rows', () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({
       key: `k${i}`,
       raw: true as string | boolean,
       displayLabel: '',

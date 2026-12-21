@@ -19,7 +19,7 @@ export interface FeatureRow {
   displayLabel: string
 }
 
-export const MAX_FEATURES = 30
+export const MAX_FEATURES = 60
 const LISTING_CODE = /^[a-z0-9][a-z0-9-]{0,49}$/
 
 export interface ProductForm {
@@ -112,28 +112,68 @@ export interface PlatformOptions {
   maxByKey?: Record<string, number>
 }
 
+export interface ProductFormError {
+  // Nama isian di form; 'features' untuk bagian fitur.
+  field: string
+  message: string
+}
+
 export function validateProductForm(f: ProductForm, opts: PlatformOptions = {}): string | null {
-  if (!f.name.trim()) return 'Nama produk wajib diisi.'
-  if (normalizeAmount(f.basePrice) === null) return 'Harga harus berupa angka.'
+  return firstProductError(f, opts)?.message ?? null
+}
+
+export function firstProductError(
+  f: ProductForm,
+  opts: PlatformOptions = {},
+): ProductFormError | null {
+  const at = (field: string, message: string): ProductFormError => ({ field, message })
+  if (!f.name.trim()) return at('name', 'Nama produk wajib diisi.')
+  if (normalizeAmount(f.basePrice) === null) return at('base_price', 'Harga harus berupa angka.')
   const tax = f.taxPercent.trim().replace(',', '.') || '0'
-  if (!PERCENT.test(tax) || Number(tax) > 100) return 'Pajak harus antara 0 dan 100.'
-  if (opts.platform) return validateListing(f) ?? validateFeatures(f, opts.featureDefs ?? [])
-  if (opts.listing) {
+  if (!PERCENT.test(tax) || Number(tax) > 100) {
+    return at('tax_percent', 'Pajak harus antara 0 dan 100.')
+  }
+  if (opts.platform || opts.listing) {
     const invalid = validateListing(f)
     if (invalid) return invalid
   }
-  if (opts.entitlements) return validateFeatures(f, opts.featureDefs ?? [], opts.maxByKey)
+  if (opts.platform || opts.entitlements) {
+    const invalid = validateFeatures(
+      f,
+      opts.featureDefs ?? [],
+      opts.platform ? undefined : opts.maxByKey,
+    )
+    if (invalid) return at('features', invalid)
+  }
   return null
 }
 
-function validateListing(f: ProductForm): string | null {
+export function listingCodeFrom(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, 50)
+    .replace(/-+$/, '')
+}
+
+function validateListing(f: ProductForm): ProductFormError | null {
   const code = f.listingCode.trim()
-  if (f.isPublic && !code) return 'Kode listing wajib bila tampil di pricing page.'
-  if (f.isPublic && !f.categoryId) return 'Kategori wajib bila tampil di pricing page.'
-  if (code && !LISTING_CODE.test(code)) {
-    return 'Kode listing hanya huruf kecil, angka, dan tanda -, maksimal 50 karakter.'
+  if (f.isPublic && !code) {
+    return { field: 'listing_code', message: 'Kode listing wajib bila tampil di halaman harga.' }
   }
-  if (!/^\d{1,6}$/.test(f.listingOrder.trim() || '0')) return 'Urutan harus bilangan bulat.'
+  if (f.isPublic && !f.categoryId) {
+    return { field: 'category', message: 'Kategori wajib bila tampil di halaman harga.' }
+  }
+  if (code && !LISTING_CODE.test(code)) {
+    return {
+      field: 'listing_code',
+      message: 'Kode listing hanya huruf kecil, angka, dan tanda -, maksimal 50 karakter.',
+    }
+  }
+  if (!/^\d{1,6}$/.test(f.listingOrder.trim() || '0')) {
+    return { field: 'listing_order', message: 'Urutan harus bilangan bulat.' }
+  }
   return null
 }
 

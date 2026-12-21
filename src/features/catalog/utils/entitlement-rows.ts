@@ -42,7 +42,7 @@ export interface RowChange {
 const LIMIT_ERROR = 'Batas harus bilangan bulat 0 atau lebih.'
 
 // Hanya baris yang di-set admin masuk ke payload: baris default (tidak disentuh) tidak
-// ditambahkan, supaya produk tetap di bawah batas 30 fitur backend. Batas integer kosong
+// ditambahkan, supaya produk tetap di bawah batas jumlah fitur backend. Batas integer kosong
 // berarti baris dihapus.
 export function applyRowChange(
   features: FeatureRow[],

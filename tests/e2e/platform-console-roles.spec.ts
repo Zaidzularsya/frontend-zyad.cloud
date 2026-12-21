@@ -10,7 +10,7 @@ const PASSWORD = process.env.E2E_STAFF_PASSWORD ?? ''
 
 const roles = [
   { email: 'staf.support@zyad.test', label: 'Support', groups: ['Operasional'] },
-  { email: 'staf.sales@zyad.test', label: 'Sales', groups: ['Penjualan'] },
+  { email: 'staf.sales@zyad.test', label: 'Sales', groups: ['Produk & Paket', 'Penjualan'] },
   { email: 'staf.finance@zyad.test', label: 'Finance', groups: ['Penjualan', 'Keuangan'] },
   { email: 'staf.marketing@zyad.test', label: 'Marketing', groups: ['Situs Zyad'] },
 ]

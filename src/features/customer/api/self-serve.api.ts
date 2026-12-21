@@ -49,6 +49,8 @@ export interface SubscriptionView {
   next_invoice_date: string
   overdue_days: number
   suspend_in_days: number | null
+  // Pelanggan tenant tanpa paket Zyad: memakai akses dasar, bukan paket Free.
+  base_access?: boolean
   features: SubscriptionFeature[]
   invoices: SubscriptionInvoice[]
 }

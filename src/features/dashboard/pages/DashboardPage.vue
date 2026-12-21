@@ -16,6 +16,7 @@ import {
   formatDay,
   invoiceStatusLabel,
   isPayable,
+  planName as subscriptionPlanName,
   statusBanner,
 } from '@/features/customer/utils/subscription-view'
 import { formatCurrency } from '@/lib/utils'
@@ -52,7 +53,7 @@ const sellerName = computed(() => {
 const planName = computed(() => {
   if (!view.value) return '—'
   if (sellerName.value) return `Paket ${sellerName.value}`
-  return view.value.product?.name ?? 'Paket Free'
+  return subscriptionPlanName(view.value)
 })
 const planStatus = computed(() =>
   view.value && !sellerName.value ? statusBanner(view.value).title : '',

@@ -86,7 +86,7 @@ describe('ProductEntitlementTable', () => {
 
   it('emits only the explicitly set rows and shows the counter', async () => {
     const w = mountWith()
-    expect(w.get('[data-testid="entitlement-counter"]').text()).toBe('0 / 30 fitur')
+    expect(w.get('[data-testid="entitlement-counter"]').text()).toBe('0 / 60 fitur')
     await row(w, 'crm').get('select[name="status"]').setValue('unlimited')
     const form = (w.emitted('update:modelValue') as ProductForm[][]).at(-1)![0]!
     expect(form.features).toEqual([{ key: 'crm', raw: true, displayLabel: '' }])
@@ -207,10 +207,10 @@ describe('ProductEntitlementTable', () => {
     )
   })
 
-  it('blocks adding beyond 30 features with a message', async () => {
+  it('blocks adding beyond 60 features with a message', async () => {
     const full: ProductForm = {
       ...emptyProductForm(),
-      features: Array.from({ length: 30 }, (_, i) => ({
+      features: Array.from({ length: 60 }, (_, i) => ({
         key: `old${i}`,
         raw: true,
         displayLabel: '',
@@ -218,9 +218,9 @@ describe('ProductEntitlementTable', () => {
     }
     const w = mountWith(full)
     await row(w, 'crm').get('select[name="status"]').setValue('unlimited')
-    expect(w.get('[role="alert"]').text()).toBe('Maksimal 30 fitur per produk.')
+    expect(w.get('[role="alert"]').text()).toBe('Maksimal 60 fitur per produk.')
     expect(w.emitted('update:modelValue')).toBeUndefined()
-    expect(w.get('[data-testid="entitlement-counter"]').text()).toBe('30 / 30 fitur')
+    expect(w.get('[data-testid="entitlement-counter"]').text()).toBe('60 / 60 fitur')
   })
 
   describe('display label', () => {

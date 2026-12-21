@@ -43,10 +43,10 @@ describe('platformMenuGroups per peran', () => {
     ).toEqual(['', 'Operasional'])
   })
 
-  it('Sales', () => {
-    expect(
-      titles(filterMenuByPermission(platformMenuGroups, withConsole('platform_sales'))),
-    ).toEqual(['', 'Penjualan'])
+  it('Sales: melihat Produk & Paket (Paket & Harga) dan Penjualan', () => {
+    const groups = filterMenuByPermission(platformMenuGroups, withConsole('platform_sales'))
+    expect(titles(groups)).toEqual(['', 'Produk & Paket', 'Penjualan'])
+    expect(groups[1]?.items.map((i) => i.label)).toEqual(['Paket & Harga'])
   })
 
   it('Finance: Penjualan hanya berisi Kontrak', () => {
@@ -87,6 +87,6 @@ describe('platformMenuGroups isi', () => {
   it('platformRoutePermissions diturunkan dari menu', () => {
     expect(platformRoutePermissions['platform-tenants']).toBe('platform.organization.read')
     expect(platformRoutePermissions['platform-users']).toBe('user.read')
-    expect(platformRoutePermissions['platform-crm-products']).toBe('catalog_product.update')
+    expect(platformRoutePermissions['platform-crm-products']).toBe('catalog_product.read')
   })
 })
