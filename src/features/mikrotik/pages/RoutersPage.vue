@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Plus } from 'lucide-vue-next'
 
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -22,6 +22,7 @@ import AllowlistHealthWarning from '@/features/mikrotik/components/AllowlistHeal
 import RowActionMenu, { type RowActionItem } from '@/features/mikrotik/components/RowActionMenu.vue'
 import RouterSecretCount from '@/features/mikrotik/components/RouterSecretCount.vue'
 import RouterFormModal from '@/features/mikrotik/components/RouterFormModal.vue'
+import RouterVpnScript from '@/features/mikrotik/components/RouterVpnScript.vue'
 import SetupPlanModal from '@/features/mikrotik/components/SetupPlanModal.vue'
 import type {
   Router,
@@ -37,6 +38,7 @@ import { useAuthStore } from '@/stores/auth.store'
 const auth = useAuthStore()
 const toast = useToast()
 const route = useRoute()
+const router = useRouter()
 
 const canCreate = computed(() => auth.can('mikrotik_router.create'))
 const canUpdate = computed(() => auth.can('mikrotik_router.update'))
@@ -178,6 +180,10 @@ function onSaved() {
   formOpen.value = false
   toast.success('Router disimpan.')
 }
+function onVpnDone() {
+  formOpen.value = false
+  void router.push({ name: 'mikrotik-accounts' })
+}
 
 // --- setup ---
 const setupTarget = ref<Router | null>(null)
@@ -295,8 +301,9 @@ const rotateVersion = ref<RouterOsVersion>('v7')
 const rotateProtocol = ref<VpnProtocol>('wireguard')
 const rotatePort = ref('8728')
 const rotatedResult = ref<VpnScriptResult | null>(null)
-const rotatedBox = ref<HTMLTextAreaElement | null>(null)
-const rotatedCopyStatus = ref<'idle' | 'copied' | 'manual'>('idle')
+const rotatedVersion = ref<RouterOsVersion>('v7')
+const rotatedConnected = ref(false)
+const confirmCloseRotated = ref(false)
 
 function openRotate(r: Router) {
   rotateTarget.value = r
@@ -314,44 +321,67 @@ async function confirmRotate() {
   if (!target || vpnScriptMutation.isPending.value) return
   try {
     const parsedPort = Number(rotatePort.value)
+    const version = rotateVersion.value
     const result = await vpnScriptMutation.mutateAsync({
       id: target.id,
       payload: {
-        version: rotateVersion.value,
-        protocol: rotateVersion.value === 'v6' ? 'openvpn' : rotateProtocol.value,
+        version,
+        protocol: version === 'v6' ? 'openvpn' : rotateProtocol.value,
         port: Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : undefined,
       },
     })
+    vpnScriptMutation.reset()
     rotateTarget.value = null
-    rotatedCopyStatus.value = 'idle'
+    rotatedVersion.value = version
+    rotatedConnected.value = false
+    confirmCloseRotated.value = false
     rotatedResult.value = result
   } catch (error) {
     toast.error(routerActionError(error))
   }
 }
 
-async function copyRotatedScript() {
-  const script = rotatedResult.value?.script
-  if (!script) return
+async function retryRotatedOpenVpn() {
+  const current = rotatedResult.value
+  if (!current || vpnScriptMutation.isPending.value) return
   try {
-    await navigator.clipboard.writeText(script)
-    rotatedCopyStatus.value = 'copied'
-  } catch {
-    rotatedBox.value?.focus()
-    rotatedBox.value?.select()
-    rotatedCopyStatus.value = 'manual'
+    const next = await vpnScriptMutation.mutateAsync({
+      id: current.router.id,
+      payload: { version: 'v7', protocol: 'openvpn', port: current.router.port },
+    })
+    vpnScriptMutation.reset()
+    rotatedResult.value = next
+    rotatedVersion.value = 'v7'
+    rotatedConnected.value = false
+    confirmCloseRotated.value = false
+  } catch (error) {
+    toast.error(routerActionError(error))
   }
+}
+
+function requestCloseRotated() {
+  if (rotatedResult.value && !rotatedConnected.value) {
+    confirmCloseRotated.value = true
+    return
+  }
+  closeRotatedScript()
 }
 
 function closeRotatedScript() {
   rotatedResult.value = null
-  rotatedCopyStatus.value = 'idle'
+  rotatedConnected.value = false
+  confirmCloseRotated.value = false
   vpnScriptMutation.reset()
+}
+
+function onRotatedDone() {
+  closeRotatedScript()
+  void router.push({ name: 'mikrotik-accounts' })
 }
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 max-w-full space-y-6">
     <PageHeader title="Router" description="Daftar router Mikrotik milik organisasi.">
       <BaseButton v-if="canCreate" @click="openCreate">
         <Plus class="size-4" aria-hidden="true" /> Tambah Router
@@ -382,7 +412,7 @@ function closeRotatedScript() {
       layanan, tetapi pengalihan otomatis ke halaman bayar tidak dijamin di semua perangkat.
     </p>
 
-    <BaseCard>
+    <BaseCard class="min-w-0 overflow-hidden">
       <p v-if="listQuery.isLoading.value" class="text-sm text-gray-500">Memuat...</p>
       <div v-else-if="listQuery.isError.value" class="flex items-center gap-3 text-sm" role="alert">
         <p class="text-red-600">Gagal memuat router. Coba lagi.</p>
@@ -408,26 +438,28 @@ function closeRotatedScript() {
               <td class="py-2 pr-4 font-medium">{{ r.name }}</td>
               <td class="py-2 pr-4 font-mono text-xs">{{ r.host }}:{{ r.port }}</td>
               <td class="py-2 pr-4">
-                <span
-                  class="rounded-full px-2 py-0.5 text-xs font-medium"
-                  :class="statusLabel(r).cls"
-                >
-                  {{ statusLabel(r).text }}
-                </span>
-                <BaseButton
-                  variant="outline"
-                  class="ml-2 !px-2 !py-1 !text-xs"
-                  :disabled="checkingId === r.id"
-                  @click="check(r)"
-                >
-                  {{ checkingId === r.id ? 'Mengecek...' : 'Cek koneksi' }}
-                </BaseButton>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span
+                    class="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium"
+                    :class="statusLabel(r).cls"
+                  >
+                    {{ statusLabel(r).text }}
+                  </span>
+                  <BaseButton
+                    variant="outline"
+                    class="!px-2 !py-1 !text-xs"
+                    :disabled="checkingId === r.id"
+                    @click="check(r)"
+                  >
+                    {{ checkingId === r.id ? 'Mengecek...' : 'Cek koneksi' }}
+                  </BaseButton>
+                </div>
               </td>
               <td class="py-2 pr-4">{{ r.routeros_version || '-' }}</td>
               <td class="py-2 pr-4">{{ r.api_type }}</td>
               <td class="py-2 pr-4">
                 <span
-                  class="rounded-full px-2 py-0.5 text-xs font-medium"
+                  class="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium"
                   :class="
                     r.isolir_ready
                       ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200'
@@ -476,6 +508,7 @@ function closeRotatedScript() {
       :router="editing"
       @close="formOpen = false"
       @saved="onSaved"
+      @vpn-done="onVpnDone"
     />
     <SetupPlanModal
       v-if="setupTarget"
@@ -563,37 +596,45 @@ function closeRotatedScript() {
 
     <BaseModal
       :open="Boolean(rotatedResult)"
-      title="Script VPN baru"
+      title="Tempel script di router"
       width-class="max-w-xl"
-      @close="closeRotatedScript"
+      @close="requestCloseRotated"
     >
       <div v-if="rotatedResult" class="space-y-4">
-        <p class="text-sm text-gray-600 dark:text-gray-300">
-          Tempel script ini di Winbox &gt; New Terminal untuk router
-          <span class="font-medium text-gray-900 dark:text-gray-100">{{
-            rotatedResult.router.name
-          }}</span
-          >. Script berisi kunci rahasia dan hanya ditampilkan sekali.
-        </p>
-        <textarea
-          ref="rotatedBox"
-          readonly
-          rows="7"
-          :value="rotatedResult.script"
-          aria-label="Script VPN baru"
-          class="w-full rounded-lg border border-gray-300 bg-gray-50 p-3 font-mono text-xs text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
+        <RouterVpnScript
+          :router-id="rotatedResult.router.id"
+          :script="rotatedResult.script"
+          :version="rotatedVersion"
+          :protocol="rotatedResult.router.vpn?.protocol"
+          :retrying="vpnScriptMutation.isPending.value"
+          @connected-change="(v) => (rotatedConnected = v)"
+          @retry-openvpn="retryRotatedOpenVpn"
+          @done="onRotatedDone"
         />
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs text-gray-600 dark:text-gray-300" role="status">
-            <template v-if="rotatedCopyStatus === 'copied'">Script disalin ke clipboard.</template>
-            <template v-else-if="rotatedCopyStatus === 'manual'">
-              Clipboard diblokir browser. Script sudah dipilih, tekan Ctrl+C untuk menyalin.
-            </template>
-          </span>
-          <div class="flex gap-2">
-            <BaseButton variant="secondary" @click="copyRotatedScript">Salin script</BaseButton>
-            <BaseButton @click="closeRotatedScript">Selesai</BaseButton>
+
+        <div
+          v-if="confirmCloseRotated"
+          class="space-y-3 rounded-lg border border-amber-300 bg-amber-100 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+          role="alertdialog"
+          aria-label="Konfirmasi tutup script"
+        >
+          <p class="font-medium">Tutup sebelum router tersambung?</p>
+          <p>
+            Script ini tidak bisa dilihat lagi setelah dialog ditutup. Anda masih bisa membuat
+            script baru dari menu router.
+          </p>
+          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <BaseButton variant="secondary" @click="confirmCloseRotated = false">
+              Kembali ke script
+            </BaseButton>
+            <BaseButton variant="danger" @click="closeRotatedScript">
+              Tutup dan hapus script
+            </BaseButton>
           </div>
+        </div>
+
+        <div v-else-if="!rotatedConnected" class="flex justify-end pt-1">
+          <BaseButton variant="outline" @click="requestCloseRotated">Tutup</BaseButton>
         </div>
       </div>
     </BaseModal>
