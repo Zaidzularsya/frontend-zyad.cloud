@@ -6,6 +6,7 @@ import { useTenantStore } from '@/stores/tenant.store'
 import {
   catalogApi,
   type CategoryPayload,
+  type PackagePayload,
   type ProductListParams,
   type ProductPayload,
 } from '@/features/catalog/api/catalog.api'
@@ -14,6 +15,7 @@ export const catalogKeys = {
   all: ['catalog'] as const,
   products: (params: ProductListParams) => [...catalogKeys.all, 'products', params] as const,
   product: (id: string) => [...catalogKeys.all, 'product', id] as const,
+  packages: () => [...catalogKeys.all, 'packages'] as const,
   categories: () => [...catalogKeys.all, 'categories'] as const,
   // Diskop per organisasi aktif: registry/tenant_max berbeda antar org dan izin.
   features: (orgId: string | null) => [...catalogKeys.all, 'features', orgId] as const,
@@ -25,6 +27,10 @@ export function useProductsQuery(params: Ref<ProductListParams>) {
     queryFn: () => catalogApi.products(params.value),
     placeholderData: keepPreviousData,
   })
+}
+
+export function usePackagesQuery() {
+  return useQuery({ queryKey: catalogKeys.packages(), queryFn: () => catalogApi.packages() })
 }
 
 export function useCategoriesQuery() {
@@ -85,6 +91,31 @@ export function useDeleteCategoryMutation() {
   const invalidate = useInvalidateCatalog()
   return useMutation({
     mutationFn: (id: string) => catalogApi.deleteCategory(id),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSavePackageMutation() {
+  const invalidate = useInvalidateCatalog()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: PackagePayload }) =>
+      catalogApi.savePackage(id, payload),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeletePackageMutation() {
+  const invalidate = useInvalidateCatalog()
+  return useMutation({
+    mutationFn: (id: string) => catalogApi.deletePackage(id),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRestorePackageMutation() {
+  const invalidate = useInvalidateCatalog()
+  return useMutation({
+    mutationFn: (productIds: string[]) => catalogApi.restorePackage(productIds),
     onSuccess: invalidate,
   })
 }
