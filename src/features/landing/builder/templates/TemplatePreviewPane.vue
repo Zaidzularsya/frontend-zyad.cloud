@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
-import { ArrowLeft } from 'lucide-vue-next'
+import { ArrowLeft, Monitor, Smartphone, Tablet } from 'lucide-vue-next'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import type { PageTemplateSummary } from '@/features/landing/shared/types/page-template.types'
@@ -65,7 +65,7 @@ onBeforeUnmount(() => resize?.disconnect())
         {{ template.name }}
       </h4>
       <div
-        class="inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-700"
+        class="inline-flex rounded-xl border border-gray-300 bg-gray-50 p-1 dark:border-gray-700 dark:bg-gray-950"
         role="group"
         aria-label="Perangkat preview"
       >
@@ -73,15 +73,18 @@ onBeforeUnmount(() => resize?.disconnect())
           v-for="d in DEVICES"
           :key="d.key"
           type="button"
-          class="rounded-md px-3 py-1.5 text-sm font-medium transition"
+          class="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-brand-500"
           :class="
             device === d.key
-              ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900'
-              : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
+              ? 'bg-white font-semibold text-brand-600 shadow-xs dark:bg-gray-800 dark:text-brand-300'
+              : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
           "
           :aria-pressed="device === d.key"
           @click="device = d.key"
         >
+          <Monitor v-if="d.key === 'desktop'" class="size-4" aria-hidden="true" />
+          <Tablet v-else-if="d.key === 'tablet'" class="size-4" aria-hidden="true" />
+          <Smartphone v-else class="size-4" aria-hidden="true" />
           {{ d.label }}
         </button>
       </div>

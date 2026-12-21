@@ -23,7 +23,7 @@ withDefaults(
         variant === 'primary',
       'border bg-white text-gray-700 hover:bg-gray-50 focus:ring-gray-100 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800':
         variant === 'secondary',
-      'border border-gray-300 bg-transparent text-gray-700 hover:bg-gray-50 focus:ring-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800':
+      'border border-gray-500 bg-transparent text-gray-800 hover:border-gray-600 hover:bg-gray-50 focus:ring-gray-100 dark:border-gray-500 dark:text-gray-100 dark:hover:border-gray-400 dark:hover:bg-gray-800':
         variant === 'outline',
       'bg-red-600 text-white hover:bg-red-700 focus:ring-red-100': variant === 'danger',
     }"

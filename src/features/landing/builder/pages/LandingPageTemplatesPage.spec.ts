@@ -64,7 +64,7 @@ const row = (over: Record<string, unknown>) => ({
 
 const CardStub = {
   name: 'TemplateCard',
-  props: ['template', 'chrome', 'queue', 'loadDetail', 'compact'],
+  props: ['template', 'chrome', 'queue', 'loadDetail', 'compact', 'frameless'],
   template: '<div class="card-stub" />',
 }
 const ConfirmStub = {
@@ -89,7 +89,7 @@ function mountPage() {
   })
 }
 
-const rowEl = (w: ReturnType<typeof mountPage>, id: string) => w.get(`tr[data-template-id="${id}"]`)
+const rowEl = (w: ReturnType<typeof mountPage>, id: string) => w.get(`[data-template-id="${id}"]`)
 const action = (w: ReturnType<typeof mountPage>, id: string, a: string) =>
   rowEl(w, id).find(`button[data-action="${a}"]`)
 
@@ -116,10 +116,17 @@ describe('LandingPageTemplatesPage', () => {
     expect(rowEl(w, 'draft').text()).toContain('Admin')
   })
 
-  it('filter status Arsip hanya menampilkan baris archived', async () => {
+  it('filter status Arsip hanya menampilkan template archived dan mendukung mode Tabel', async () => {
     const w = mountPage()
     await flushPromises()
-    await w.get('select[name="status-filter"]').setValue('archived')
+    expect(w.find('[data-test="template-gallery"]').exists()).toBe(true)
+    await w.get('button[data-status-filter="archived"]').trigger('click')
+    expect(w.findAll('[data-template-id]').map((r) => r.attributes('data-template-id'))).toEqual([
+      'arch',
+    ])
+
+    await w.get('[data-test="view-table"]').trigger('click')
+    expect(w.find('[data-test="template-table"]').exists()).toBe(true)
     expect(w.findAll('tr[data-template-id]').map((r) => r.attributes('data-template-id'))).toEqual([
       'arch',
     ])
