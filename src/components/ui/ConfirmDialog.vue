@@ -46,6 +46,7 @@ watch(
 <template>
   <BaseModal :open="open" :title="title" @close="$emit('cancel')">
     <p class="text-sm text-gray-600 dark:text-gray-300">{{ message }}</p>
+    <slot></slot>
     <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <BaseButton ref="cancelButton" variant="outline" :disabled="loading" @click="$emit('cancel')">
         {{ cancelLabel }}

@@ -18,6 +18,7 @@ const createMutation = useCreateRouterMutation()
 const updateMutation = useUpdateRouterMutation()
 
 const isEdit = computed(() => Boolean(props.router))
+const isVpnEdit = computed(() => Boolean(props.router?.vpn))
 const form = reactive({
   name: '',
   host: '',
@@ -76,8 +77,11 @@ async function submit() {
   }
   try {
     if (props.router) {
+      // Router VPN mengunci endpoint (host/port/TLS): tidak dikirim saat edit agar PATCH hanya mengubah nama/kredensial.
+      const payload: UpdateRouterPayload = isVpnEdit.value
+        ? { name: form.name.trim(), username: form.username.trim() }
+        : { ...base }
       // Password write-only: kosong berarti tidak diubah, jadi tidak dikirim sama sekali.
-      const payload: UpdateRouterPayload = { ...base }
       if (form.password !== '') payload.password = form.password
       emit('saved', await updateMutation.mutateAsync({ id: props.router.id, payload }))
     } else {
@@ -98,8 +102,16 @@ async function submit() {
   <BaseModal :open="open" :title="isEdit ? 'Ubah router' : 'Tambah router'" @close="$emit('close')">
     <form class="space-y-4" @submit.prevent="submit">
       <TextField v-model="form.name" name="name" label="Nama router" placeholder="Core-1" />
-      <div class="grid grid-cols-3 gap-3">
-        <div class="col-span-2">
+      <p
+        v-if="isVpnEdit"
+        class="rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-300"
+      >
+        Alamat tunnel, port API, dan sambungan VPN diatur otomatis. Gunakan menu
+        <span class="font-medium">Buat script baru</span> bila ingin mengganti port API atau
+        kredensial VPN.
+      </p>
+      <div v-if="!isVpnEdit" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="sm:col-span-2">
           <TextField v-model="form.host" name="host" label="Host / IP" placeholder="10.0.0.1" />
         </div>
         <TextField v-model="form.port" name="port" label="Port API" type="number" />
@@ -113,7 +125,7 @@ async function submit() {
         autocomplete="new-password"
         :placeholder="isEdit ? 'Kosongkan bila tidak diubah' : ''"
       />
-      <label class="flex items-center gap-2 text-sm">
+      <label v-if="!isVpnEdit" class="flex items-center gap-2 text-sm">
         <input
           v-model="form.use_tls"
           type="checkbox"
@@ -122,13 +134,16 @@ async function submit() {
         Gunakan TLS
       </label>
       <TextField
-        v-if="form.use_tls"
+        v-if="!isVpnEdit && form.use_tls"
         v-model="form.tls_fingerprint"
         name="tls_fingerprint"
         label="Fingerprint TLS (opsional)"
       />
 
-      <details class="rounded-lg border p-3 text-sm text-gray-600 dark:text-gray-300">
+      <details
+        v-if="!isVpnEdit"
+        class="rounded-lg border p-3 text-sm text-gray-600 dark:text-gray-300"
+      >
         <summary class="cursor-pointer font-medium">User API Mikrotik dengan hak minimum</summary>
         <div class="mt-2 space-y-2">
           <p>

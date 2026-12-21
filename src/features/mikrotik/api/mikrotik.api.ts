@@ -11,6 +11,7 @@ import type {
   ApplySetupPayload,
   ControlState,
   CreateRouterPayload,
+  CreateVpnRouterPayload,
   CustomerPolicy,
   CustomerStatus,
   ImportResult,
@@ -45,6 +46,9 @@ import type {
   TriggerItem,
   TriggerPreview,
   UpdateRouterPayload,
+  VpnConfig,
+  VpnScriptPayload,
+  VpnScriptResult,
 } from '@/features/mikrotik/types'
 
 type Envelope<T> = { success: boolean; data: T }
@@ -72,6 +76,20 @@ export const mikrotikApi = {
     remove: (id: string) => http.delete(`${BASE}/routers/${id}`).then(() => undefined),
     check: (id: string) =>
       http.post<Envelope<Router>>(`${BASE}/routers/${id}/check`).then((r) => r.data.data),
+  },
+
+  vpn: {
+    config: () => http.get<Envelope<VpnConfig>>(`${BASE}/vpn`).then((r) => r.data.data),
+    createRouter: (payload: CreateVpnRouterPayload) =>
+      http.post<Envelope<VpnScriptResult>>(`${BASE}/routers/vpn`, payload).then((r) => r.data.data),
+    script: (id: string, payload: VpnScriptPayload) =>
+      http
+        .post<Envelope<VpnScriptResult>>(`${BASE}/routers/${id}/vpn/script`, payload)
+        .then((r) => r.data.data),
+    cleanupScript: (id: string) =>
+      http
+        .get<Envelope<{ script: string }>>(`${BASE}/routers/${id}/vpn/cleanup-script`)
+        .then((r) => r.data.data.script),
   },
 
   setup: {

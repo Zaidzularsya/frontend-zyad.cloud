@@ -129,6 +129,10 @@ const ROUTER_ACTION_ERRORS: Record<string, string> = {
   INTERNAL_ERROR: 'Terjadi kesalahan di server. Coba lagi nanti.',
   MIKROTIK_SETUP_CONFLICT:
     'Ada objek di router yang bentrok dengan setup. Jalankan Bersihkan lalu terapkan ulang, atau periksa urutan rule firewall.',
+  MIKROTIK_VPN_DISABLED: 'Fitur router tanpa IP publik (VPN) belum diaktifkan di platform ini.',
+  MIKROTIK_NOT_VPN_ROUTER: 'Router ini tidak memakai VPN, jadi tidak punya script VPN.',
+  MIKROTIK_VPN_ADDRESS_EXHAUSTED:
+    'Alamat VPN untuk protokol ini sudah habis. Coba protokol lain atau hubungi admin platform.',
 }
 
 // Pesan yang bisa dibaca untuk galat aksi router (simpan/hapus/cek/setup).

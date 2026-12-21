@@ -125,3 +125,42 @@ describe('mikrotikApi.routers summary/stats', () => {
     expect(mocked.get).toHaveBeenCalledWith('/app/mikrotik/routers/r1/stats')
   })
 })
+
+describe('mikrotikApi.vpn', () => {
+  it('config memanggil GET /app/mikrotik/vpn', async () => {
+    mocked.get.mockResolvedValue({ data: { data: { enabled: true } } })
+    await expect(mikrotikApi.vpn.config()).resolves.toEqual({ enabled: true })
+    expect(mocked.get).toHaveBeenCalledWith('/app/mikrotik/vpn')
+  })
+
+  it('createRouter memanggil POST /app/mikrotik/routers/vpn', async () => {
+    const result = { router: { id: 'r1' }, script: ':put ok' }
+    mocked.post.mockResolvedValue({ data: { data: result } })
+    await expect(
+      mikrotikApi.vpn.createRouter({ name: 'Core-1', version: 'v7', port: 8728 }),
+    ).resolves.toEqual(result)
+    expect(mocked.post).toHaveBeenCalledWith('/app/mikrotik/routers/vpn', {
+      name: 'Core-1',
+      version: 'v7',
+      port: 8728,
+    })
+  })
+
+  it('script memanggil POST /app/mikrotik/routers/:id/vpn/script', async () => {
+    const result = { router: { id: 'r1' }, script: ':put rotated' }
+    mocked.post.mockResolvedValue({ data: { data: result } })
+    await expect(
+      mikrotikApi.vpn.script('r1', { version: 'v7', protocol: 'openvpn' }),
+    ).resolves.toEqual(result)
+    expect(mocked.post).toHaveBeenCalledWith('/app/mikrotik/routers/r1/vpn/script', {
+      version: 'v7',
+      protocol: 'openvpn',
+    })
+  })
+
+  it('cleanupScript memanggil GET /app/mikrotik/routers/:id/vpn/cleanup-script', async () => {
+    mocked.get.mockResolvedValue({ data: { data: { script: ':put clean' } } })
+    await expect(mikrotikApi.vpn.cleanupScript('r1')).resolves.toBe(':put clean')
+    expect(mocked.get).toHaveBeenCalledWith('/app/mikrotik/routers/r1/vpn/cleanup-script')
+  })
+})

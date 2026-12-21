@@ -160,4 +160,35 @@ describe('RouterFormModal', () => {
     expect(document.body.textContent).not.toContain('Sidik jari sertifikat berbeda')
     expect(document.body.textContent).toContain('Isi ke kolom Fingerprint')
   })
+
+  it('hides host, port, and TLS fields and omits them from PATCH when editing a VPN router', async () => {
+    mountForm(
+      routerFixture({
+        id: 'r-vpn',
+        name: 'Router Cabang',
+        host: '198.18.64.10',
+        port: 8728,
+        use_tls: false,
+        vpn: { protocol: 'wireguard', connected: true },
+      }),
+    )
+    await flushPromises()
+    expect(document.body.querySelector('input[name="host"]')).toBeNull()
+    expect(document.body.querySelector('input[name="port"]')).toBeNull()
+    expect(document.body.querySelector('input[type="checkbox"]')).toBeNull()
+    expect(document.body.querySelector('input[name="tls_fingerprint"]')).toBeNull()
+
+    const nameInput = document.body.querySelector('input[name="name"]') as HTMLInputElement
+    nameInput.value = 'Router Cabang Baru'
+    nameInput.dispatchEvent(new Event('input'))
+    document.body.querySelector('form')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+
+    const payload = vi.mocked(mikrotikApi.routers.update).mock.calls[0]?.[1]
+    expect(payload).toEqual({ name: 'Router Cabang Baru', username: 'zyad' })
+    expect(payload).not.toHaveProperty('host')
+    expect(payload).not.toHaveProperty('port')
+    expect(payload).not.toHaveProperty('use_tls')
+    expect(payload).not.toHaveProperty('tls_fingerprint')
+  })
 })
