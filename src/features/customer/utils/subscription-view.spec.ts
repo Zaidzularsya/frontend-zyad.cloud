@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import type { SubscriptionView } from '@/features/customer/api/self-serve.api'
 
-import { formatDay, invoiceStatusLabel, isPayable, statusBanner } from './subscription-view'
+import {
+  formatDay,
+  invoiceStatusLabel,
+  isPayable,
+  planName,
+  statusBanner,
+} from './subscription-view'
 
 const base: SubscriptionView = {
   status: 'active',
@@ -59,6 +65,19 @@ describe('statusBanner', () => {
       title: 'Paket Free',
       text: 'Pilih paket untuk membuka fitur lengkap.',
     })
+  })
+})
+
+describe('akses dasar', () => {
+  const basic: SubscriptionView = { ...base, status: 'free', base_access: true }
+
+  it('pelanggan tenant tanpa paket tidak disebut memakai Free', () => {
+    expect(planName(basic)).toBe('Akses dasar')
+    expect(statusBanner(basic).title).toBe('Akses dasar')
+    expect(planName({ ...basic, base_access: false })).toBe('Paket Free')
+    expect(
+      planName({ ...basic, product: { name: 'Bisnis', sku: 'B', frequency: 'monthly' } }),
+    ).toBe('Bisnis')
   })
 })
 

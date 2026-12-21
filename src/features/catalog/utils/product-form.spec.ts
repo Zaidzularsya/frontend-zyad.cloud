@@ -78,10 +78,10 @@ describe('product-form', () => {
 
     it('requires a listing code and a category when public', () => {
       expect(validateProductForm({ ...base, isPublic: true, categoryId: 'c1' }, platform)).toBe(
-        'Kode listing wajib bila tampil di pricing page.',
+        'Kode listing wajib bila tampil di halaman harga.',
       )
       expect(validateProductForm({ ...base, isPublic: true, listingCode: 'free' }, platform)).toBe(
-        'Kategori wajib bila tampil di pricing page.',
+        'Kategori wajib bila tampil di halaman harga.',
       )
     })
 

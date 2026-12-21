@@ -4,7 +4,7 @@ import { CircleAlert, CircleCheck, Clock, Info } from 'lucide-vue-next'
 
 import { FREQUENCIES } from '@/features/catalog/utils/pricing'
 import type { SubscriptionView } from '@/features/customer/api/self-serve.api'
-import { formatDay, statusBanner } from '@/features/customer/utils/subscription-view'
+import { formatDay, planName, statusBanner } from '@/features/customer/utils/subscription-view'
 import { useAuthStore } from '@/stores/auth.store'
 
 const props = defineProps<{
@@ -61,7 +61,7 @@ const resetText = computed(() => {
       <div class="min-w-0">
         <p class="text-xs font-medium uppercase tracking-wide">Paket Anda</p>
         <p class="mt-1 truncate text-2xl font-semibold" data-testid="subscription-product">
-          {{ view.product?.name ?? 'Free' }}
+          {{ view.product || view.base_access ? planName(view) : 'Free' }}
         </p>
         <p v-if="frequency || view.contract_number" class="mt-1 text-sm">
           <span v-if="frequency">{{ frequency }}</span>

@@ -26,6 +26,10 @@ export function invoiceStatusLabel(status: string): string {
   return INVOICE_STATUS_LABELS[status] ?? status
 }
 
+export function planName(v: SubscriptionView): string {
+  return v.product?.name ?? (v.base_access ? 'Akses dasar' : 'Paket Free')
+}
+
 export function statusBanner(v: SubscriptionView): {
   tone: BannerTone
   title: string
@@ -59,6 +63,13 @@ export function statusBanner(v: SubscriptionView): {
       }
     }
     default:
+      if (v.base_access) {
+        return {
+          tone: 'info',
+          title: 'Akses dasar',
+          text: 'Fitur dasar tetap bisa dipakai tanpa paket. Pilih paket bila butuh kuota lebih besar.',
+        }
+      }
       return { tone: 'info', title: 'Paket Free', text: 'Pilih paket untuk membuka fitur lengkap.' }
   }
 }

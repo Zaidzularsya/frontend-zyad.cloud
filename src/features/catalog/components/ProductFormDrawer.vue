@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { useConfirm } from '@/components/ui/useConfirm'
 import { useAuthStore } from '@/stores/auth.store'
 
 import type { CatalogCategory, CatalogProduct } from '@/features/catalog/api/catalog.api'
@@ -12,14 +14,16 @@ import {
 } from '@/features/catalog/api/catalog.queries'
 import ProductEntitlementTable from '@/features/catalog/components/ProductEntitlementTable.vue'
 import ProductPublishingSection from '@/features/catalog/components/ProductPublishingSection.vue'
+import ProductFeatureFields from '@/features/catalog/components/ProductFeatureFields.vue'
 import { catalogErrorMessage, errorCode } from '@/features/catalog/utils/errors'
+import { FREQUENCIES } from '@/features/catalog/utils/pricing'
 import {
   buildProductPayload,
-  validateFeatures,
   emptyProductForm,
+  firstProductError,
   productToForm,
-  validateProductForm,
   type ProductForm,
+  type ProductFormError,
 } from '@/features/catalog/utils/product-form'
 
 const props = defineProps<{
@@ -27,7 +31,7 @@ const props = defineProps<{
   product: CatalogProduct | null
   categories: CatalogCategory[]
   // 'platform' = katalog org platform: Publikasi + tabel fitur penuh. 'workspace' = katalog
-  // tenant: Publikasi (katalog publik tenant) + fitur hanya lewat Advanced berizin.
+  // tenant: Publikasi (katalog publik tenant) + pilihan fitur hanya bila berizin.
   mode?: 'platform' | 'workspace'
 }>()
 
@@ -36,12 +40,29 @@ const emit = defineEmits<{
   (e: 'saved'): void
 }>()
 
-import { FREQUENCIES } from '@/features/catalog/utils/pricing'
-
+const KINDS = [
+  {
+    value: 'admin' as const,
+    label: 'Administratif',
+    description:
+      'Harga dan penagihan saja, misalnya internet, jasa, atau sewa. Pelanggan mendapat akses dasar.',
+  },
+  {
+    value: 'features' as const,
+    label: 'Dengan fitur',
+    description: 'Pelanggan juga mendapat fitur Zyad Cloud yang Anda pilih.',
+  },
+]
 const UNITS = ['pcs', 'unit', 'paket', 'bulan', 'tahun', 'jam', 'hari', 'meter']
 
 const form = ref<ProductForm>(emptyProductForm())
+const fieldError = ref<ProductFormError | null>(null)
 const errorMessage = ref('')
+// Administratif = harga dan penagihan saja. Diturunkan dari ada tidaknya fitur, tidak disimpan sendiri.
+const kind = ref<'admin' | 'features'>('admin')
+const saved = ref('')
+const root = ref<HTMLFormElement | null>(null)
+const { dialog, ask, answer } = useConfirm()
 const saveMutation = useSaveProductMutation()
 const isPlatform = computed(() => props.mode === 'platform')
 const canPublish = computed(() => isPlatform.value || props.mode === 'workspace')
@@ -64,8 +85,8 @@ const maxByKey = computed(() => {
   for (const d of featureDefs.value) if (d.tenant_max !== undefined) map[d.key] = d.tenant_max
   return map
 })
-const advancedOpen = ref(false)
-const listingError = ref('')
+
+const snapshot = () => JSON.stringify([kind.value, form.value])
 
 watch(
   () => props.open,
@@ -74,44 +95,82 @@ watch(
     form.value = props.product
       ? productToForm(props.product, featureDefs.value)
       : emptyProductForm()
+    kind.value = form.value.features.length > 0 ? 'features' : 'admin'
     errorMessage.value = ''
-    listingError.value = ''
-    advancedOpen.value = Boolean(props.product?.needs_update) && canTenantEntitlements.value
+    fieldError.value = null
+    saved.value = snapshot()
   },
 )
 
-// Registry fitur bisa tiba setelah drawer dibuka; baris yang sudah dimuat perlu nilai bertipe.
+// Registry fitur bisa tiba setelah form dibuka; baris yang sudah dimuat perlu nilai bertipe.
+// Isian lain yang sudah diketik tidak disentuh.
 watch(featureDefs, (defs) => {
-  if (props.open && props.product && entitlementsEnabled.value)
-    form.value = productToForm(props.product, defs)
+  if (!props.open || !props.product || !entitlementsEnabled.value) return
+  const untouched = saved.value === snapshot()
+  form.value = { ...form.value, features: productToForm(props.product, defs).features }
+  if (untouched) saved.value = snapshot()
 })
 
+async function requestClose() {
+  // Escape juga sampai ke sini saat dialog konfirmasi terbuka; dialog yang menanganinya.
+  if (dialog.open || saveMutation.isPending.value) return
+  if (snapshot() !== saved.value) {
+    const ok = await ask({
+      title: 'Buang perubahan?',
+      message: 'Isian yang belum disimpan akan hilang.',
+      confirmLabel: 'Buang perubahan',
+      cancelLabel: 'Lanjut mengisi',
+      tone: 'danger',
+    })
+    if (!ok) return
+  }
+  emit('close')
+}
+
+async function showFieldError(error: ProductFormError) {
+  fieldError.value = error
+  await nextTick()
+  const target = root.value?.querySelector<HTMLElement>(
+    error.field === 'features' ? '#product-features input' : `[name="${error.field}"]`,
+  )
+  target?.focus()
+}
+
+const errorOf = (field: string) =>
+  fieldError.value?.field === field ? fieldError.value.message : ''
+
 async function submit() {
+  if (saveMutation.isPending.value) return
+  const administrative = canTenantEntitlements.value && kind.value === 'admin'
   const platformOpts = {
     platform: isPlatform.value,
     listing: props.mode === 'workspace',
     // Tanpa defs yang berhasil dimuat, features tidak dikirim (data stale bisa menimpa/403).
-    entitlements: canTenantEntitlements.value && featuresQuery.isSuccess.value,
+    // Administratif selalu mengirim daftar kosong.
+    entitlements: administrative || (canTenantEntitlements.value && featuresQuery.isSuccess.value),
     featureDefs: featureDefs.value,
     maxByKey: maxByKey.value,
   }
-  const invalid = validateProductForm(form.value, platformOpts)
+  const value: ProductForm = administrative
+    ? { ...form.value, features: [], incompleteQuota: [] }
+    : form.value
+  errorMessage.value = ''
+  fieldError.value = null
+  let invalid = firstProductError(value, platformOpts)
+  if (!invalid && platformOpts.entitlements && !administrative && value.features.length === 0) {
+    invalid = {
+      field: 'features',
+      message: 'Pilih minimal satu fitur, atau ganti jenisnya ke Administratif.',
+    }
+  }
   if (invalid) {
-    // Jangan sembunyikan error fitur di balik collapse yang tertutup.
-    if (
-      platformOpts.entitlements &&
-      validateFeatures(form.value, featureDefs.value, maxByKey.value)
-    )
-      advancedOpen.value = true
-    errorMessage.value = invalid
+    await showFieldError(invalid)
     return
   }
-  errorMessage.value = ''
-  listingError.value = ''
   try {
     await saveMutation.mutateAsync({
       id: props.product?.id,
-      payload: buildProductPayload(form.value, {
+      payload: buildProductPayload(value, {
         editing: Boolean(props.product),
         ...platformOpts,
       }),
@@ -119,21 +178,61 @@ async function submit() {
     emit('saved')
   } catch (error) {
     const message = catalogErrorMessage(error)
-    if (errorCode(error) === 'PRODUCT_LISTING_EXISTS') listingError.value = message
+    if (errorCode(error) === 'PRODUCT_LISTING_EXISTS')
+      await showFieldError({ field: 'listing_code', message })
     else errorMessage.value = message
   }
 }
 
 const inputClass =
-  'w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950'
+  'min-h-11 w-full rounded-lg border border-gray-500 bg-white px-3 py-2 text-base outline-none placeholder:text-gray-600 focus-visible:ring-3 focus-visible:ring-brand-500/60 aria-invalid:border-2 aria-invalid:border-red-600 dark:bg-gray-950 dark:placeholder:text-gray-400 dark:focus-visible:ring-brand-300/70 dark:aria-invalid:border-red-400'
+const errorClass = 'block text-sm text-red-700 dark:text-red-300'
 </script>
 
 <template>
-  <BaseModal :open="open" :title="product ? 'Ubah produk' : 'Tambah produk'" @close="emit('close')">
-    <form class="space-y-4" @submit.prevent="submit">
+  <BaseModal :open="open" :title="product ? 'Ubah produk' : 'Tambah produk'" @close="requestClose">
+    <form ref="root" novalidate class="space-y-4" @submit.prevent="submit">
+      <fieldset v-if="canTenantEntitlements" class="space-y-1">
+        <legend class="mb-1 font-semibold">Apa yang Anda jual?</legend>
+        <label
+          v-for="option in KINDS"
+          :key="option.value"
+          class="flex min-h-11 cursor-pointer items-start gap-3 py-2"
+        >
+          <input
+            v-model="kind"
+            type="radio"
+            name="kind"
+            :value="option.value"
+            class="mt-0.5 size-5 shrink-0 accent-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+          />
+          <span>
+            <b class="block font-semibold">{{ option.label }}</b>
+            <span class="text-sm text-gray-600 dark:text-gray-400">{{ option.description }}</span>
+          </span>
+        </label>
+        <ProductFeatureFields
+          v-if="kind === 'features'"
+          id="product-features"
+          v-model="form"
+          :defs="featureDefs"
+          :max-by-key="maxByKey"
+          :failed="featuresQuery.isError.value"
+          :error="errorOf('features')"
+          @retry="featuresQuery.refetch()"
+        />
+      </fieldset>
+
       <label class="block space-y-1 text-sm">
         <span class="font-medium">Nama <span class="text-red-600">*</span></span>
-        <input v-model="form.name" name="name" :class="inputClass" maxlength="200" required />
+        <input
+          v-model="form.name"
+          name="name"
+          :class="inputClass"
+          maxlength="200"
+          :aria-invalid="!!errorOf('name')"
+        />
+        <span v-if="errorOf('name')" :class="errorClass" role="alert">{{ errorOf('name') }}</span>
       </label>
 
       <div class="grid gap-4 sm:grid-cols-2">
@@ -143,12 +242,20 @@ const inputClass =
         </label>
         <label class="block space-y-1 text-sm">
           <span class="font-medium">Kategori</span>
-          <select v-model="form.categoryId" name="category" :class="inputClass">
+          <select
+            v-model="form.categoryId"
+            name="category"
+            :class="inputClass"
+            :aria-invalid="!!errorOf('category')"
+          >
             <option value="">Tanpa kategori</option>
             <option v-for="category in categories" :key="category.id" :value="category.id">
               {{ category.name }}
             </option>
           </select>
+          <span v-if="errorOf('category')" :class="errorClass" role="alert">
+            {{ errorOf('category') }}
+          </span>
         </label>
       </div>
 
@@ -174,7 +281,11 @@ const inputClass =
             inputmode="decimal"
             placeholder="350.000"
             :class="inputClass"
+            :aria-invalid="!!errorOf('base_price')"
           />
+          <span v-if="errorOf('base_price')" :class="errorClass" role="alert">
+            {{ errorOf('base_price') }}
+          </span>
         </label>
         <label class="block space-y-1 text-sm">
           <span class="font-medium">Pajak %</span>
@@ -183,7 +294,11 @@ const inputClass =
             name="tax_percent"
             inputmode="decimal"
             :class="inputClass"
+            :aria-invalid="!!errorOf('tax_percent')"
           />
+          <span v-if="errorOf('tax_percent')" :class="errorClass" role="alert">
+            {{ errorOf('tax_percent') }}
+          </span>
           <span class="block text-xs text-gray-500">PPN umumnya 11 atau 12</span>
         </label>
       </div>
@@ -235,46 +350,13 @@ const inputClass =
         v-if="canPublish"
         v-model="form"
         :defs="featureDefs"
-        :listing-error="listingError"
+        :listing-error="errorOf('listing_code') || errorOf('listing_order')"
         :show-features="false"
       />
       <ProductEntitlementTable v-if="isPlatform" v-model="form" :defs="featureDefs" />
-      <section v-if="canTenantEntitlements" class="rounded-lg border">
-        <button
-          type="button"
-          data-testid="advanced-toggle"
-          class="flex w-full items-center justify-between px-3 py-2 text-sm font-medium"
-          :aria-expanded="advancedOpen"
-          @click="advancedOpen = !advancedOpen"
-        >
-          Advanced
-          <span class="text-xs text-gray-500">{{ advancedOpen ? 'Tutup' : 'Buka' }}</span>
-        </button>
-        <div v-if="advancedOpen" class="border-t p-3">
-          <div
-            v-if="featuresQuery.isError.value"
-            data-testid="features-error"
-            class="flex items-center justify-between gap-2 text-sm text-red-600"
-            role="alert"
-          >
-            <span>Daftar fitur gagal dimuat. Pengaturan fitur tidak akan disimpan.</span>
-            <button
-              type="button"
-              data-testid="features-retry"
-              class="rounded-lg border px-2 py-1 text-xs"
-              @click="featuresQuery.refetch()"
-            >
-              Coba lagi
-            </button>
-          </div>
-          <ProductEntitlementTable
-            v-else
-            v-model="form"
-            :defs="featureDefs"
-            :max-by-key="maxByKey"
-          />
-        </div>
-      </section>
+      <p v-if="isPlatform && errorOf('features')" :class="errorClass" role="alert">
+        {{ errorOf('features') }}
+      </p>
 
       <label class="block space-y-1 text-sm">
         <span class="font-medium">Deskripsi</span>
@@ -295,11 +377,14 @@ const inputClass =
       <p v-if="errorMessage" class="text-sm text-red-600" role="alert">{{ errorMessage }}</p>
 
       <div class="flex justify-end gap-3 pt-2">
-        <BaseButton type="button" variant="secondary" @click="emit('close')">Batal</BaseButton>
-        <BaseButton type="submit" :disabled="saveMutation.isPending.value">
+        <BaseButton type="button" variant="secondary" class="min-h-11" @click="requestClose"
+          >Batal</BaseButton
+        >
+        <BaseButton type="submit" class="min-h-11" :disabled="saveMutation.isPending.value">
           {{ saveMutation.isPending.value ? 'Menyimpan...' : 'Simpan' }}
         </BaseButton>
       </div>
     </form>
   </BaseModal>
+  <ConfirmDialog v-bind="dialog" @confirm="answer(true)" @cancel="answer(false)" />
 </template>

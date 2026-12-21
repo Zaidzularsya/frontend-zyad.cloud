@@ -98,19 +98,19 @@ describe('applyRowChange', () => {
     expect(applyRowChange(none, int, 'quota', '1.5').features).toBe(none)
   })
 
-  it('blocks adding beyond the 30 feature cap', () => {
-    const full: FeatureRow[] = Array.from({ length: 30 }, (_, i) => ({
+  it('blocks adding beyond the 60 feature cap', () => {
+    const full: FeatureRow[] = Array.from({ length: 60 }, (_, i) => ({
       key: `k${i}`,
       raw: true,
       displayLabel: '',
     }))
     const r = applyRowChange(full, bool, 'unlimited')
-    expect(r.error).toBe('Maksimal 30 fitur per produk.')
+    expect(r.error).toBe('Maksimal 60 fitur per produk.')
     expect(r.features).toBe(full)
     // Mengubah baris yang sudah ada tetap boleh.
     const edit = applyRowChange(full, { ...bool, key: 'k3' }, 'hidden')
     expect(edit.error).toBeUndefined()
-    expect(edit.features).toHaveLength(30)
+    expect(edit.features).toHaveLength(60)
   })
 })
 

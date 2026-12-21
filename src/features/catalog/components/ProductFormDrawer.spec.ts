@@ -86,53 +86,113 @@ describe('ProductFormDrawer entitlement section', () => {
     can.mockReset()
   })
 
-  it('tenant with permission sees Advanced collapsed by default and only offerable boolean/integer features when opened', async () => {
-    can.mockImplementation((p: string) => p === 'catalog_product.manage_entitlements')
-    const w = mountDrawer('workspace')
+  async function pickKind(kind: 'admin' | 'features') {
+    const radio = body().querySelector(`input[name="kind"][value="${kind}"]`) as HTMLInputElement
+    radio.checked = true
+    radio.dispatchEvent(new Event('change'))
     await flushPromises()
-    const toggle = body().querySelector('[data-testid="advanced-toggle"]') as HTMLButtonElement
-    expect(toggle).not.toBeNull()
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(body().querySelector('[data-testid="entitlement-row"]')).toBeNull()
-
-    toggle.click()
+  }
+  const limit = () => body().querySelector('#feature-lead') as HTMLInputElement
+  const kind = () =>
+    (body().querySelector('input[name="kind"]:checked') as HTMLInputElement | null)?.value
+  const press = async (label: string) => {
+    ;[...body().querySelectorAll('button')].find((b) => b.textContent!.trim() === label)!.click()
     await flushPromises()
-    const keys = [...body().querySelectorAll('[data-testid="entitlement-row"]')].map((r) =>
-      r.getAttribute('data-key'),
-    )
-    expect(keys).toEqual(['lead', 'crm'])
-    w.unmount()
-  })
+  }
 
-  it('blocks submit with "Maksimum 10" when limit is 11', async () => {
+  it('asks an allowed tenant what the product is, administrative first', async () => {
     can.mockReturnValue(true)
     const w = mountDrawer('workspace')
     await flushPromises()
-    ;(body().querySelector('[data-testid="advanced-toggle"]') as HTMLButtonElement).click()
-    await flushPromises()
-    const status = body().querySelector(
-      '[data-key="lead"] select[name="status"]',
-    ) as HTMLSelectElement
-    status.value = 'quota'
-    status.dispatchEvent(new Event('change'))
-    await flushPromises()
-    const limit = body().querySelector('[data-key="lead"] input[name="limit"]') as HTMLInputElement
-    limit.value = '11'
-    limit.dispatchEvent(new Event('change'))
-    await flushPromises()
-    expect(body().textContent).toContain('Maksimum 10')
-
+    expect(kind()).toBe('admin')
+    expect(body().textContent).toContain('Pelanggan mendapat akses dasar.')
+    expect(limit()).toBeNull()
     await fillAndSubmit()
-    expect(createProduct).not.toHaveBeenCalled()
-    expect(body().querySelector('[role="alert"]')!.textContent).toContain('Maksimum 10')
+    expect(createProduct.mock.calls[0]!.at(-1)).toHaveProperty('features', [])
     w.unmount()
   })
 
-  it('tenant without permission has no Advanced and sends no features key', async () => {
+  it('offers only boolean and integer features and sends what was filled', async () => {
+    can.mockReturnValue(true)
+    const w = mountDrawer('workspace')
+    await flushPromises()
+    await pickKind('features')
+    expect(body().querySelector('#feature-crm')).not.toBeNull()
+    expect(body().querySelector('#feature-fee')).toBeNull()
+    limit().value = '5'
+    limit().dispatchEvent(new Event('input'))
+    await fillAndSubmit()
+    expect(createProduct.mock.calls[0]!.at(-1).features).toMatchObject([
+      { feature_key: 'lead', value: 5 },
+    ])
+    w.unmount()
+  })
+
+  it('drops the features when an existing product becomes administrative', async () => {
+    can.mockReturnValue(true)
+    const w = mountDrawer('workspace', storedProduct)
+    await flushPromises()
+    expect(kind()).toBe('features')
+    await pickKind('admin')
+    await fillAndSubmit()
+    expect(createProduct.mock.calls[0]!.at(-1)).toHaveProperty('features', [])
+    w.unmount()
+  })
+
+  it('refuses a product with features that has none, and a limit above the maximum', async () => {
+    can.mockReturnValue(true)
+    const w = mountDrawer('workspace')
+    await flushPromises()
+    await pickKind('features')
+    await fillAndSubmit()
+    expect(body().querySelector('[role="alert"]')!.textContent).toContain(
+      'Pilih minimal satu fitur',
+    )
+    limit().value = '11'
+    limit().dispatchEvent(new Event('input'))
+    await fillAndSubmit()
+    expect(createProduct).not.toHaveBeenCalled()
+    expect(body().textContent).toContain('Maksimum 10')
+    w.unmount()
+  })
+
+  it('names the wrong field next to it and focuses it', async () => {
     can.mockReturnValue(false)
     const w = mountDrawer('workspace')
     await flushPromises()
-    expect(body().querySelector('[data-testid="advanced-toggle"]')).toBeNull()
+    const price = body().querySelector('input[name="base_price"]') as HTMLInputElement
+    price.value = 'abc'
+    price.dispatchEvent(new Event('input'))
+    await fillAndSubmit()
+    expect(price.getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(price)
+    expect(price.closest('label')!.textContent).toContain('Harga harus berupa angka.')
+    w.unmount()
+  })
+
+  it('asks before closing a changed form', async () => {
+    can.mockReturnValue(false)
+    const w = mountDrawer('workspace')
+    await flushPromises()
+    await press('Batal')
+    expect(w.emitted('close')).toHaveLength(1)
+
+    const name = body().querySelector('input[name="name"]') as HTMLInputElement
+    name.value = 'Internet'
+    name.dispatchEvent(new Event('input'))
+    await flushPromises()
+    await press('Batal')
+    expect(w.emitted('close')).toHaveLength(1)
+    await press('Buang perubahan')
+    expect(w.emitted('close')).toHaveLength(2)
+    w.unmount()
+  })
+
+  it('tenant without permission is not asked for a kind and sends no features key', async () => {
+    can.mockReturnValue(false)
+    const w = mountDrawer('workspace')
+    await flushPromises()
+    expect(body().querySelector('input[name="kind"]')).toBeNull()
     expect(features).not.toHaveBeenCalled()
     await fillAndSubmit()
     expect(createProduct).toHaveBeenCalledTimes(1)
@@ -141,11 +201,11 @@ describe('ProductFormDrawer entitlement section', () => {
     w.unmount()
   })
 
-  it('platform mode still shows the entitlement table without Advanced and sends features', async () => {
+  it('platform mode still shows the entitlement table and sends features', async () => {
     can.mockReturnValue(false)
     const w = mountDrawer('platform')
     await flushPromises()
-    expect(body().querySelector('[data-testid="advanced-toggle"]')).toBeNull()
+    expect(body().querySelector('input[name="kind"]')).toBeNull()
     expect(body().querySelector('[data-testid="entitlement-row"]')).not.toBeNull()
     await fillAndSubmit()
     expect(createProduct).toHaveBeenCalledTimes(1)
@@ -165,7 +225,7 @@ describe('ProductFormDrawer entitlement section', () => {
     w.unmount()
   })
 
-  it('needs_update product with a no-longer-offerable feature: opens Advanced, blocks submit, Hapus drops the stale key', async () => {
+  it('lets a product with a retired feature drop it before saving', async () => {
     can.mockReturnValue(true)
     const w = mountDrawer('workspace', {
       ...storedProduct,
@@ -176,57 +236,23 @@ describe('ProductFormDrawer entitlement section', () => {
       ],
     })
     await flushPromises()
-    expect(
-      body().querySelector('[data-testid="advanced-toggle"]')!.getAttribute('aria-expanded'),
-    ).toBe('true')
-    expect(body().querySelector('[data-testid="orphan-row"][data-key="gone"]')).not.toBeNull()
-
     await fillAndSubmit()
     expect(createProduct).not.toHaveBeenCalled()
-    ;(body().querySelector('[data-testid="orphan-row"] button') as HTMLButtonElement).click()
+    ;(body().querySelector('[aria-label="Hapus fitur gone"]') as HTMLButtonElement).click()
     await flushPromises()
     await fillAndSubmit()
-    expect(createProduct).toHaveBeenCalledTimes(1)
-    const keys = (
-      createProduct.mock.calls[0]!.at(-1) as { features: { feature_key: string }[] }
-    ).features.map((f) => f.feature_key)
-    expect(keys).toEqual(['lead'])
+    expect(createProduct.mock.calls[0]!.at(-1).features).toMatchObject([{ feature_key: 'lead' }])
     w.unmount()
   })
 
-  it('over-max stored value blocks submit and auto-opens Advanced', async () => {
+  it('features fetch error shows a retry', async () => {
     can.mockReturnValue(true)
-    const w = mountDrawer('workspace', {
-      ...storedProduct,
-      features: [{ feature_key: 'lead', value: 11, position: 0 }],
-    })
-    await flushPromises()
-    expect(
-      body().querySelector('[data-testid="advanced-toggle"]')!.getAttribute('aria-expanded'),
-    ).toBe('false')
-    await fillAndSubmit()
-    expect(createProduct).not.toHaveBeenCalled()
-    expect(body().querySelector('[role="alert"]')!.textContent).toContain('Maksimum 10')
-    expect(
-      body().querySelector('[data-testid="advanced-toggle"]')!.getAttribute('aria-expanded'),
-    ).toBe('true')
-    w.unmount()
-  })
-
-  it('features fetch error shows inline error with retry and still saves without features', async () => {
-    can.mockReturnValue(true)
-    features.mockRejectedValue(new Error('boom'))
+    features.mockRejectedValueOnce(new Error('boom'))
     const w = mountDrawer('workspace', storedProduct)
     await flushPromises()
-    ;(body().querySelector('[data-testid="advanced-toggle"]') as HTMLButtonElement).click()
-    await flushPromises()
-    expect(body().querySelector('[data-testid="features-error"]')).not.toBeNull()
-
-    features.mockResolvedValue(tenantFeatures)
-    ;(body().querySelector('[data-testid="features-retry"]') as HTMLButtonElement).click()
-    await flushPromises()
-    expect(body().querySelector('[data-testid="features-error"]')).toBeNull()
-    expect(body().querySelector('[data-testid="entitlement-row"]')).not.toBeNull()
+    expect(body().textContent).toContain('Daftar fitur gagal dimuat')
+    await press('Coba lagi')
+    expect(limit().value).toBe('5')
     w.unmount()
   })
 
@@ -272,6 +298,8 @@ describe('ProductFormDrawer publishing (tenant)', () => {
     const w = mountDrawer('workspace', null, categories)
     await flushPromises()
     expect(body().querySelector('input[name="is_public"]')).not.toBeNull()
+    expect(body().querySelector('input[name="listing_code"]')).toBeNull()
+    await togglePublic(true)
     expect(body().querySelector('input[name="listing_code"]')).not.toBeNull()
     expect(body().querySelector('input[name="listing_order"]')).not.toBeNull()
     expect(body().querySelector('[data-testid="feature-row"]')).toBeNull()
@@ -296,6 +324,17 @@ describe('ProductFormDrawer publishing (tenant)', () => {
       listing_order: 2,
     })
     expect(payload).not.toHaveProperty('features')
+    w.unmount()
+  })
+
+  it('fills the listing code from the name', async () => {
+    const w = mountDrawer('workspace', null, categories)
+    await flushPromises()
+    await setInput('name', 'WiFi 20 Mbps')
+    await togglePublic(true)
+    expect((body().querySelector('[name="listing_code"]') as HTMLInputElement).value).toBe(
+      'wifi-20-mbps',
+    )
     w.unmount()
   })
 
