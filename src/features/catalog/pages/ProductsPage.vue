@@ -141,7 +141,7 @@ function formatTax(value: string) {
     <RouterLink
       v-if="props.mode === 'platform'"
       :to="{ name: 'platform-crm-products' }"
-      class="inline-flex min-h-11 items-center text-sm font-semibold text-brand-500 underline underline-offset-4 dark:text-brand-300"
+      class="inline-flex min-h-11 items-center rounded text-sm font-semibold text-brand-500 underline underline-offset-4 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:text-brand-300 dark:hover:text-brand-200"
     >
       Kembali ke daftar paket
     </RouterLink>

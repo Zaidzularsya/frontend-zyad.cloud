@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { ArrowLeft, ChevronDown } from 'lucide-vue-next'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -40,6 +41,7 @@ const save = useSavePackageMutation()
 
 const id = String(route.params.id ?? '')
 const form = ref<PackageForm | null>(null)
+const initialName = ref('')
 const sourceId = ref('')
 const saved = ref('')
 const missing = ref(false)
@@ -53,6 +55,7 @@ const beforeFix = ref('')
 const heading = ref<HTMLElement | null>(null)
 
 const packages = computed(() => query.data.value?.packages ?? [])
+const comparablePackages = computed(() => packages.value.filter((p) => p.id !== id))
 const base = computed(() => baseValues(query.data.value?.base_sets ?? []))
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
@@ -68,6 +71,7 @@ watch(
         return
       }
       form.value = packageToForm(own)
+      initialName.value = own.name
       const others = data.packages.filter((p) => p.id !== id)
       sourceId.value = (others.find((p) => p.system === 'free') ?? others[0])?.id ?? ''
     } else {
@@ -95,14 +99,42 @@ const otherLimits = computed(() => limits.value.filter((l) => !l.main))
 const issues = computed(() =>
   form.value ? packageIssues(form.value, packages.value, base.value) : [],
 )
+const limitErrors = computed(() => {
+  const map: Record<string, string> = {}
+  if (!tried.value) return map
+  for (const issue of issues.value) {
+    if (issue.blocking && !map[issue.field]) map[issue.field] = issue.message
+  }
+  return map
+})
+const annualSavings = computed(() => {
+  if (!form.value?.monthly || !form.value.sellAnnual || !form.value.annual) return 0
+  if (form.value.annual >= form.value.monthly * 12) return 0
+  return Math.round((1 - form.value.annual / (form.value.monthly * 12)) * 100)
+})
 const dirty = computed(() => form.value !== null && JSON.stringify(form.value) !== saved.value)
 const taxes = computed(() => [...new Set([0, 11, 12, form.value?.tax ?? 0])].sort((a, b) => a - b))
 
-// Di layar pendek atau HP daftar pemeriksaan ada di bawah lipatan; baris aksi membawanya ke sana.
+// Di layar pendek (mis. 768 px) atau HP daftar pemeriksaan ada di bawah lipatan; baris aksi membawanya ke sana.
 function showChecks() {
   const list = document.getElementById('pkg-checks')
-  list?.scrollIntoView({ block: 'center' })
-  list?.querySelector('button')?.focus({ preventScroll: true })
+  if (!list) return
+  const aside = list.closest('aside')
+  const isSticky = aside && getComputedStyle(aside).position === 'sticky'
+  if (isSticky && aside.parentElement) {
+    const parentRect = aside.parentElement.getBoundingClientRect()
+    const asideRect = aside.getBoundingClientRect()
+    const listRect = list.getBoundingClientRect()
+    const gridBottom = window.scrollY + parentRect.bottom
+    const fromBottom = asideRect.bottom - listRect.bottom
+    const safeBottom = window.innerHeight - 96
+    const showBottomY = gridBottom - fromBottom - safeBottom
+    const showTopY = gridBottom - (asideRect.bottom - listRect.top) - 96
+    window.scrollTo({ top: Math.max(0, Math.min(showBottomY, showTopY)), behavior: 'smooth' })
+  } else {
+    list.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
+  list.querySelector('button')?.focus({ preventScroll: true })
 }
 
 function fieldError(field: string): string {
@@ -175,21 +207,23 @@ function undoFix() {
 async function changeSource(event: Event) {
   if (!form.value) return
   const select = event.target as HTMLSelectElement
-  const next = packages.value.find((p) => p.id === select.value)
-  if (!next) return
+  const nextId = select.value
+  const next = nextId ? packages.value.find((p) => p.id === nextId) : undefined
+  if (nextId && !next) return
+  const nextName = next?.name ?? 'Akses dasar'
   const contents = (f: PackageForm) => JSON.stringify([f.limits, f.extras, f.texts])
   if (contents(form.value) !== contents(emptyPackage(source.value))) {
     select.value = sourceId.value
     const ok = await ask({
       title: 'Ganti isi paket?',
-      message: `Batas dan fitur yang sudah Anda ubah akan diganti dengan isi ${next.name}. Nama dan harga tetap.`,
+      message: `Batas dan fitur yang sudah Anda ubah akan diganti dengan isi ${nextName}. Nama dan harga tetap.`,
       confirmLabel: 'Ganti isi',
     })
     if (!ok) return
   }
   const { limits, extras, texts, rest } = emptyPackage(next)
   Object.assign(form.value, { limits, extras, texts, rest })
-  sourceId.value = next.id
+  sourceId.value = next?.id ?? ''
   beforeFix.value = ''
 }
 
@@ -197,9 +231,9 @@ async function submit(publish: boolean) {
   if (!form.value || saving.value) return
   tried.value = true
   serverError.value = ''
-  // Draf cukup punya nama; penerbitan butuh semua yang wajib.
+  // Draf boleh tanpa harga bulanan, tetapi tetap menolak isian yang pasti ditolak backend.
   const stop = issues.value.find(
-    (i) => i.blocking && (publish || isBase.value || i.field === 'name'),
+    (i) => i.blocking && (publish || isBase.value || i.field !== 'price'),
   )
   if (stop) {
     await openField(stop.field)
@@ -260,64 +294,120 @@ function retry() {
 }
 
 const field =
-  'min-h-11 w-full rounded-lg border bg-white px-3 py-2 text-base outline-none placeholder:text-gray-600 focus-visible:ring-3 focus-visible:ring-brand-500/60 dark:bg-gray-900 dark:placeholder:text-gray-400 dark:focus-visible:ring-brand-300/70'
+  'min-h-11 w-full rounded-xl border bg-white px-3 py-2 text-base outline-none transition-colors placeholder:text-gray-500 focus-visible:ring-3 focus-visible:ring-brand-500/60 dark:bg-gray-950 dark:placeholder:text-gray-400 dark:focus-visible:ring-brand-300/70'
 const border = (invalid: boolean) =>
-  invalid ? 'border-2 border-red-600 dark:border-red-400' : 'border-gray-500'
+  invalid
+    ? 'border-2 border-red-600 dark:border-red-400'
+    : 'border-gray-500 focus:border-brand-500 dark:border-gray-500 dark:focus:border-brand-400'
 const muted = 'text-gray-600 dark:text-gray-400'
-const section = 'border-t border-gray-300 py-7 dark:border-gray-700'
+const cardSection =
+  'rounded-2xl border border-gray-200/90 bg-white p-5 shadow-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900'
 const link =
-  'inline-flex min-h-11 items-center rounded font-semibold text-brand-500 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-brand-300'
+  'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-brand-500 underline underline-offset-4 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-brand-300 dark:hover:text-brand-200'
 </script>
 
 <template>
   <div class="mx-auto max-w-6xl">
     <RouterLink :to="{ name: 'platform-crm-products' }" :class="link">
+      <ArrowLeft class="size-4 shrink-0" aria-hidden="true" />
       Kembali ke daftar paket
     </RouterLink>
 
-    <div v-if="missing" class="py-10">
+    <div
+      v-if="missing"
+      class="mt-4 rounded-2xl border border-gray-200 bg-white p-8 dark:border-gray-800 dark:bg-gray-900"
+    >
       <h1 class="text-2xl font-bold tracking-tight">Paket tidak ditemukan</h1>
       <p class="mt-1" :class="muted">
         Paket ini mungkin sudah dihapus. Pilih paket lain dari daftar.
       </p>
     </div>
-    <div v-else-if="query.isError.value || features.isError.value" class="py-10" role="alert">
-      <h1 class="text-2xl font-bold tracking-tight">Form paket gagal dimuat</h1>
+
+    <div
+      v-else-if="query.isError.value || features.isError.value"
+      class="mt-4 rounded-2xl border border-red-200 bg-white p-8 dark:border-red-900/60 dark:bg-gray-900"
+      role="alert"
+    >
+      <h1 class="text-2xl font-bold tracking-tight text-red-800 dark:text-red-300">
+        Form paket gagal dimuat
+      </h1>
       <p class="mt-1 mb-4" :class="muted">Server tidak menjawab. Belum ada yang berubah.</p>
       <BaseButton variant="outline" class="min-h-11" @click="retry">Muat ulang</BaseButton>
     </div>
-    <div v-else-if="!form" class="py-10" role="status">
+
+    <div
+      v-else-if="!form"
+      class="mt-4 rounded-2xl border border-gray-200 bg-white p-8 dark:border-gray-800 dark:bg-gray-900"
+      role="status"
+    >
       <h1 class="text-2xl font-bold tracking-tight">Memuat form paket</h1>
       <p class="mt-1" :class="muted">Mengambil isi paket dan daftar fitur.</p>
     </div>
 
     <template v-else>
-      <h1 ref="heading" tabindex="-1" class="text-2xl font-bold tracking-tight outline-none">
-        {{ id ? `Ubah ${JSON.parse(saved).name}` : 'Buat paket' }}
-      </h1>
-      <p v-if="id" class="mt-1 max-w-prose" :class="muted">
-        {{
-          isBase
-            ? 'Perubahan langsung berlaku untuk semua workspace yang memakai akses dasar ini. Paket yang mengatur angkanya sendiri tidak berubah.'
-            : 'Perubahan berlaku untuk pembelian baru. Pelanggan lama tetap memakai isi paket saat mereka membeli.'
-        }}
-      </p>
+      <header class="mt-2 mb-6">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1
+            ref="heading"
+            tabindex="-1"
+            class="text-2xl font-bold tracking-tight text-gray-950 outline-none dark:text-gray-50"
+          >
+            {{ id ? `Ubah ${initialName}` : 'Buat paket' }}
+          </h1>
+          <span
+            v-if="isBase"
+            class="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-950/70 dark:text-brand-300"
+          >
+            Akses dasar
+          </span>
+          <span
+            v-else-if="form.isPublic"
+            class="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800 dark:bg-teal-950/70 dark:text-teal-300"
+          >
+            <span class="size-1.5 rounded-full bg-teal-500" aria-hidden="true" />
+            Tayang
+          </span>
+          <span
+            v-else
+            class="inline-flex items-center gap-1.5 rounded-full bg-gray-200/80 px-2.5 py-0.5 text-xs font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+          >
+            <span class="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />
+            Draf
+          </span>
+        </div>
+
+        <p
+          v-if="id"
+          class="mt-3 max-w-3xl rounded-xl border border-brand-200/80 bg-brand-50/60 px-4 py-2.5 text-sm text-brand-950 dark:border-brand-900/70 dark:bg-brand-950/40 dark:text-brand-200"
+        >
+          {{
+            isBase
+              ? 'Perubahan langsung berlaku untuk semua workspace yang memakai akses dasar ini. Paket yang mengatur angkanya sendiri tidak berubah.'
+              : 'Perubahan berlaku untuk pembelian baru. Pelanggan lama tetap memakai isi paket saat mereka membeli.'
+          }}
+        </p>
+      </header>
 
       <div
-        class="grid items-start gap-x-12"
-        :class="isBase ? 'max-w-2xl' : 'xl:grid-cols-[minmax(0,1fr)_21rem]'"
+        class="grid items-start gap-7 pb-8"
+        :class="isBase ? 'max-w-2xl' : 'xl:grid-cols-[minmax(0,1fr)_22rem]'"
       >
-        <form novalidate @submit.prevent>
-          <section class="space-y-4 pt-5 pb-7">
+        <form novalidate class="space-y-5" @submit.prevent>
+          <section :class="cardSection" class="space-y-4">
+            <h2 class="text-base font-bold tracking-tight text-gray-950 dark:text-gray-50">
+              {{ isBase ? 'Identitas akses dasar' : 'Identitas paket' }}
+            </h2>
+
             <label v-if="!id && packages.length" class="block">
-              <span class="mb-1.5 block font-semibold">Salin isi dari</span>
+              <span class="mb-1.5 block text-sm font-semibold">Salin isi dari</span>
               <select :value="sourceId" :class="[field, border(false)]" @change="changeSource">
-                <option v-if="!sourceId" value="">Akses dasar</option>
+                <option value="">Akses dasar</option>
                 <option v-for="p in packages" :key="p.id" :value="p.id">{{ p.name }}</option>
               </select>
             </label>
+
             <div>
-              <label for="pkg-name" class="mb-1.5 block font-semibold">
+              <label for="pkg-name" class="mb-1.5 block text-sm font-semibold">
                 {{ isBase ? 'Nama' : 'Nama paket' }}
               </label>
               <input
@@ -332,38 +422,46 @@ const link =
               />
               <p
                 id="pkg-name-error"
-                class="mt-1.5 text-sm text-red-700 empty:hidden dark:text-red-300"
+                class="mt-1.5 text-sm font-medium text-red-700 empty:hidden dark:text-red-300"
               >
                 {{ fieldError('name') }}
               </p>
             </div>
+
             <label v-if="!isBase" class="block">
-              <span class="mb-1.5 block font-semibold">Cocok untuk siapa</span>
+              <span class="mb-1.5 block text-sm font-semibold">Cocok untuk siapa</span>
               <textarea
                 v-model="form.description"
                 maxlength="160"
-                rows="2"
+                rows="3"
                 placeholder="Satu kalimat, tampil di bawah nama paket"
                 :class="[field, border(false)]"
               />
             </label>
           </section>
 
-          <section v-if="form.system === 'free'" :class="section">
-            <h2 class="text-lg font-semibold">Harga</h2>
-            <p :class="muted">
+          <section v-if="form.system === 'free'" :class="cardSection">
+            <h2 class="text-base font-bold tracking-tight text-gray-950 dark:text-gray-50">
+              Harga
+            </h2>
+            <p class="mt-1.5 text-sm" :class="muted">
               Paket ini gratis dan diberikan ke semua akun baru, jadi harganya tidak bisa diubah.
             </p>
           </section>
-          <section v-else-if="!isBase" :class="section">
-            <h2 class="text-lg font-semibold">Harga</h2>
+
+          <section v-else-if="!isBase" :class="cardSection">
+            <h2 class="text-base font-bold tracking-tight text-gray-950 dark:text-gray-50">
+              Harga & periode
+            </h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
-                <label for="pkg-price" class="mb-1.5 block font-semibold">
+                <label for="pkg-price" class="mb-1.5 block text-sm font-semibold">
                   Per bulan, sebelum pajak
                 </label>
                 <div class="relative">
-                  <span class="absolute top-1/2 left-3 -translate-y-1/2" :class="muted">Rp</span>
+                  <span class="absolute top-1/2 left-3 -translate-y-1/2 text-sm" :class="muted">
+                    Rp
+                  </span>
                   <input
                     id="pkg-price"
                     :value="money(form.monthly)"
@@ -378,13 +476,13 @@ const link =
                 </div>
                 <p
                   id="pkg-price-error"
-                  class="mt-1.5 text-sm text-red-700 empty:hidden dark:text-red-300"
+                  class="mt-1.5 text-sm font-medium text-red-700 empty:hidden dark:text-red-300"
                 >
                   {{ fieldError('price') }}
                 </p>
               </div>
               <label class="block">
-                <span class="mb-1.5 block font-semibold">Pajak</span>
+                <span class="mb-1.5 block text-sm font-semibold">Pajak</span>
                 <select v-model.number="form.tax" :class="[field, border(false)]">
                   <option v-for="t in taxes" :key="t" :value="t">
                     {{ t ? `${t}%` : 'Tanpa pajak' }}
@@ -392,121 +490,202 @@ const link =
                 </select>
               </label>
             </div>
-            <p id="pkg-total" class="mt-3 tabular-nums">
+
+            <p
+              id="pkg-total"
+              class="mt-4 rounded-xl bg-gray-50 px-3.5 py-2.5 text-sm tabular-nums dark:bg-gray-950/70"
+            >
               <template v-if="form.monthly">
-                Pembeli membayar <b>{{ formatRupiah(withTax(form.monthly, form.tax)) }}</b> per
-                bulan.
+                Pembeli membayar
+                <b class="font-semibold text-gray-950 dark:text-gray-50">{{
+                  formatRupiah(withTax(form.monthly, form.tax))
+                }}</b>
+                per bulan{{ form.tax > 0 ? ` (termasuk pajak ${form.tax}%)` : ' (tanpa pajak)' }}.
               </template>
               <span v-else :class="muted">Harga akhir muncul setelah Anda mengisi harga.</span>
             </p>
-            <label class="mt-2 flex min-h-11 cursor-pointer items-center gap-3">
-              <input
-                type="checkbox"
-                :checked="form.sellAnnual"
-                class="size-5.5 shrink-0 accent-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-                @change="toggleAnnual"
-              />
-              <b class="font-semibold">Jual juga per tahun</b>
-            </label>
-            <div v-if="form.sellAnnual" class="mt-1 sm:w-1/2 sm:pr-2">
-              <label for="pkg-annual" class="mb-1.5 block font-semibold">
-                Per tahun, sebelum pajak
-              </label>
-              <div class="relative">
-                <span class="absolute top-1/2 left-3 -translate-y-1/2" :class="muted">Rp</span>
+
+            <div
+              class="mt-4 rounded-xl border p-3.5 transition-colors"
+              :class="
+                form.sellAnnual
+                  ? 'border-brand-300 bg-brand-50/40 dark:border-brand-800 dark:bg-brand-950/30'
+                  : 'border-gray-200 dark:border-gray-800'
+              "
+            >
+              <label class="flex min-h-11 cursor-pointer items-center gap-3">
                 <input
-                  id="pkg-annual"
-                  :value="money(form.annual)"
-                  inputmode="numeric"
-                  autocomplete="off"
-                  :aria-invalid="!!fieldError('annual')"
-                  aria-describedby="pkg-annual-error"
-                  class="!pl-10 tabular-nums"
-                  :class="[field, border(!!fieldError('annual'))]"
-                  @input="setMoney('annual', $event)"
+                  type="checkbox"
+                  :checked="form.sellAnnual"
+                  class="size-5 shrink-0 accent-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                  @change="toggleAnnual"
                 />
+                <b class="text-sm font-semibold">Jual juga per tahun</b>
+              </label>
+              <div v-if="form.sellAnnual" class="mt-2 sm:w-2/3">
+                <label for="pkg-annual" class="mb-1.5 block text-sm font-semibold">
+                  Per tahun, sebelum pajak
+                </label>
+                <div class="relative">
+                  <span class="absolute top-1/2 left-3 -translate-y-1/2 text-sm" :class="muted">
+                    Rp
+                  </span>
+                  <input
+                    id="pkg-annual"
+                    :value="money(form.annual)"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    :aria-invalid="!!fieldError('annual')"
+                    aria-describedby="pkg-annual-error"
+                    class="!pl-10 tabular-nums"
+                    :class="[field, border(!!fieldError('annual'))]"
+                    @input="setMoney('annual', $event)"
+                  />
+                </div>
+                <p
+                  id="pkg-annual-error"
+                  class="mt-1.5 text-sm font-medium text-red-700 empty:hidden dark:text-red-300"
+                >
+                  {{ fieldError('annual') }}
+                </p>
+                <p
+                  v-if="form.annual"
+                  class="mt-2 text-xs tabular-nums text-gray-600 dark:text-gray-400"
+                >
+                  Pembeli membayar
+                  <b class="font-semibold text-gray-900 dark:text-gray-100">{{
+                    formatRupiah(withTax(form.annual, form.tax))
+                  }}</b>
+                  per tahun.
+                  <span
+                    v-if="annualSavings > 0"
+                    class="ml-1 inline-flex rounded-full bg-teal-50 px-2 py-0.5 font-semibold text-teal-800 dark:bg-teal-950 dark:text-teal-300"
+                  >
+                    Hemat {{ annualSavings }}%
+                  </span>
+                </p>
               </div>
-              <p
-                id="pkg-annual-error"
-                class="mt-1.5 text-sm text-red-700 empty:hidden dark:text-red-300"
-              >
-                {{ fieldError('annual') }}
-              </p>
             </div>
           </section>
 
-          <section :class="section">
-            <h2 class="text-lg font-semibold">Batas pemakaian</h2>
-            <p class="mt-0.5 mb-4 max-w-prose" :class="muted">
-              <template v-if="isBase">
-                Angka yang didapat setiap workspace. Isian yang boleh kosong berarti tanpa batas.
-              </template>
-              <template v-else>
-                CRM, landing page, tagihan, dan WhatsApp selalu didapat. Di sini Anda mengatur
-                seberapa banyak. Kosongkan isian untuk memakai angka yang tertulis samar.
-              </template>
-            </p>
+          <section :class="cardSection">
+            <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold tracking-tight text-gray-950 dark:text-gray-50">
+                  Batas pemakaian
+                </h2>
+                <p class="mt-1 max-w-prose text-sm" :class="muted">
+                  <template v-if="isBase">
+                    Angka yang didapat setiap workspace. Isian yang boleh kosong berarti tanpa
+                    batas.
+                  </template>
+                  <template v-else>
+                    CRM, landing page, tagihan, dan WhatsApp selalu didapat. Di sini Anda mengatur
+                    seberapa banyak. Kosongkan isian untuk memakai angka yang tertulis samar.
+                  </template>
+                </p>
+              </div>
+              <label
+                v-if="id && !isBase && comparablePackages.length"
+                class="flex items-center gap-2 text-sm"
+              >
+                <span class="shrink-0 font-medium" :class="muted">Bandingkan:</span>
+                <select
+                  v-model="sourceId"
+                  aria-label="Paket pembanding"
+                  class="min-h-11 rounded-xl border border-gray-500 bg-white px-2.5 py-1.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-brand-500/60 dark:border-gray-500 dark:bg-gray-950"
+                >
+                  <option value="">Akses dasar</option>
+                  <option v-for="p in comparablePackages" :key="p.id" :value="p.id">
+                    {{ p.name }}
+                  </option>
+                </select>
+              </label>
+            </div>
+
             <PackageLimitsTable
               :limits="isBase ? limits : mainLimits"
               :form="form"
               :base="base"
               :compare="compare"
+              :errors="limitErrors"
               @change="setLimit"
             />
+
             <details
               v-if="!isBase"
-              class="mt-2"
+              class="mt-3 border-t border-gray-200/80 pt-2 dark:border-gray-800"
               :open="moreOpen"
               @toggle="moreOpen = ($event.target as HTMLDetailsElement).open"
             >
-              <summary class="cursor-pointer" :class="link">
+              <summary class="cursor-pointer list-none" :class="link">
+                <ChevronDown
+                  class="size-4 shrink-0 transition-transform"
+                  :class="{ 'rotate-180': moreOpen }"
+                  aria-hidden="true"
+                />
                 {{ moreOpen ? 'Tutup' : 'Atur' }} {{ otherLimits.length }} batas lainnya
               </summary>
-              <PackageLimitsTable
-                :limits="otherLimits"
-                :form="form"
-                :base="base"
-                :compare="compare"
-                @change="setLimit"
-              />
+              <div class="mt-3">
+                <PackageLimitsTable
+                  :limits="otherLimits"
+                  :form="form"
+                  :base="base"
+                  :compare="compare"
+                  :errors="limitErrors"
+                  @change="setLimit"
+                />
+              </div>
             </details>
           </section>
 
-          <section v-if="!isBase" :class="section">
-            <h2 class="text-lg font-semibold">Fitur tambahan</h2>
-            <p class="mt-0.5 mb-2" :class="muted">
+          <section v-if="!isBase" :class="cardSection">
+            <h2 class="text-base font-bold tracking-tight text-gray-950 dark:text-gray-50">
+              Fitur tambahan
+            </h2>
+            <p class="mt-1 mb-4 text-sm" :class="muted">
               Tidak termasuk akses dasar. Centang kalau paket ini memberikannya.
             </p>
-            <label
-              v-for="extra in EXTRAS"
-              :key="extra.key"
-              class="flex min-h-11 cursor-pointer items-start gap-3 py-2.5"
-            >
-              <input
-                :id="extra.key"
-                type="checkbox"
-                :checked="!!form.extras[extra.key]"
-                class="mt-0.5 size-5.5 shrink-0 accent-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-                @change="setExtra(extra.key, $event)"
-              />
-              <span>
-                <b class="block font-semibold">{{ extra.name }}</b>
-                <span class="text-sm" :class="muted">{{ extra.description }}</span>
-              </span>
-            </label>
+            <div class="space-y-2.5">
+              <label
+                v-for="extra in EXTRAS"
+                :key="extra.key"
+                class="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors"
+                :class="
+                  form.extras[extra.key]
+                    ? 'border-brand-500 bg-brand-50/50 dark:border-brand-400 dark:bg-brand-950/40'
+                    : 'border-gray-200 hover:border-gray-300 dark:border-gray-800 dark:hover:border-gray-700'
+                "
+              >
+                <input
+                  :id="extra.key"
+                  type="checkbox"
+                  :checked="!!form.extras[extra.key]"
+                  class="mt-0.5 size-5 shrink-0 accent-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                  @change="setExtra(extra.key, $event)"
+                />
+                <span>
+                  <b class="block text-sm font-semibold text-gray-950 dark:text-gray-50">
+                    {{ extra.name }}
+                  </b>
+                  <span class="block text-sm" :class="muted">{{ extra.description }}</span>
+                </span>
+              </label>
+            </div>
           </section>
         </form>
 
-        <aside
-          v-if="!isBase"
-          aria-label="Pratinjau"
-          class="pt-5 pb-7 xl:sticky xl:top-20 xl:max-h-[calc(100vh-10rem)] xl:overflow-y-auto"
-        >
-          <p class="mb-1.5 font-semibold">Yang dilihat pembeli</p>
-          <PackageCardPreview :form="form" :base="base" @text="setText" />
+        <aside v-if="!isBase" aria-label="Pratinjau" class="space-y-5 xl:sticky xl:top-22">
+          <div>
+            <p
+              class="mb-2 text-xs font-semibold tracking-wider text-gray-500 uppercase dark:text-gray-400"
+            >
+              Yang dilihat pembeli
+            </p>
+            <PackageCardPreview :form="form" :base="base" @text="setText" />
+          </div>
           <PackageChecks
             id="pkg-checks"
-            class="mt-5"
             :issues="issues"
             :undoable="!!beforeFix"
             @open="openField"
@@ -514,6 +693,7 @@ const link =
             @undo="undoFix"
           />
         </aside>
+
         <PackageChecks
           v-else-if="issues.length"
           id="pkg-checks"
@@ -524,7 +704,7 @@ const link =
       </div>
 
       <div
-        class="sticky bottom-0 z-20 -mx-4 mt-4 -mb-4 border-t border-gray-300 bg-white px-4 py-3 sm:-mx-6 sm:-mb-6 sm:px-6 lg:-mx-8 lg:-mb-8 lg:px-8 dark:border-gray-700 dark:bg-gray-950"
+        class="sticky bottom-3 z-20 mt-6 rounded-2xl border border-gray-200 bg-white/95 px-4 py-3 shadow-lg shadow-gray-900/10 backdrop-blur sm:px-5 dark:border-gray-700 dark:bg-gray-900/95 dark:shadow-black/40"
       >
         <p
           v-if="serverError"
@@ -533,9 +713,15 @@ const link =
         >
           Belum tersimpan. {{ serverError }}
         </p>
-        <div class="flex flex-wrap items-center gap-x-2.5">
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <div class="mr-auto flex flex-wrap items-center gap-x-3 text-sm max-sm:w-full">
-            <button v-if="issues.length" type="button" :class="link" @click="showChecks">
+            <button
+              v-if="issues.length"
+              type="button"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-amber-800 underline underline-offset-4 hover:text-amber-900 focus-visible:outline-2 focus-visible:outline-amber-600 dark:text-amber-300 dark:hover:text-amber-200"
+              @click="showChecks"
+            >
+              <span class="size-2 rounded-full bg-amber-500" aria-hidden="true" />
               {{ issues.length }} hal perlu dicek
             </button>
             <span v-if="dirty" class="max-sm:hidden" :class="muted">

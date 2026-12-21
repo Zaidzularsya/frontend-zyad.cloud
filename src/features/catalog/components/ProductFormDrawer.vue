@@ -86,6 +86,12 @@ const maxByKey = computed(() => {
   return map
 })
 
+const modalWidth = computed(() =>
+  isPlatform.value || (canTenantEntitlements.value && kind.value === 'features')
+    ? 'max-w-2xl'
+    : 'max-w-xl',
+)
+
 const snapshot = () => JSON.stringify([kind.value, form.value])
 
 watch(
@@ -130,9 +136,12 @@ async function requestClose() {
 async function showFieldError(error: ProductFormError) {
   fieldError.value = error
   await nextTick()
-  const target = root.value?.querySelector<HTMLElement>(
-    error.field === 'features' ? '#product-features input' : `[name="${error.field}"]`,
-  )
+  const target =
+    error.field === 'features'
+      ? (root.value?.querySelector<HTMLElement>('#product-features [aria-invalid="true"]') ??
+        root.value?.querySelector<HTMLElement>('#product-features input') ??
+        root.value?.querySelector<HTMLElement>('#product-features button'))
+      : root.value?.querySelector<HTMLElement>(`[name="${error.field}"]`)
   target?.focus()
 }
 
@@ -187,83 +196,114 @@ async function submit() {
 }
 
 const inputClass =
-  'min-h-11 w-full rounded-lg border border-gray-500 bg-white px-3 py-2 text-base outline-none placeholder:text-gray-600 focus-visible:ring-3 focus-visible:ring-brand-500/60 aria-invalid:border-2 aria-invalid:border-red-600 dark:bg-gray-950 dark:placeholder:text-gray-400 dark:focus-visible:ring-brand-300/70 dark:aria-invalid:border-red-400'
-const errorClass = 'block text-sm text-red-700 dark:text-red-300'
+  'min-h-11 w-full rounded-xl border border-gray-500 bg-white px-3 py-2 text-base outline-none transition-colors placeholder:text-gray-500 focus:border-brand-500 focus-visible:ring-3 focus-visible:ring-brand-500/60 aria-invalid:border-2 aria-invalid:border-red-600 dark:border-gray-500 dark:bg-gray-950 dark:placeholder:text-gray-400 dark:focus:border-brand-400 dark:focus-visible:ring-brand-300/70 dark:aria-invalid:border-red-400'
+const errorClass = 'block text-sm font-medium text-red-700 dark:text-red-300'
+const helperClass = 'block text-xs text-gray-600 dark:text-gray-400'
+const choiceClass = 'flex min-h-11 cursor-pointer items-center gap-2.5 text-sm'
+const radioInputClass =
+  'size-5 shrink-0 accent-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
 </script>
 
 <template>
-  <BaseModal :open="open" :title="product ? 'Ubah produk' : 'Tambah produk'" @close="requestClose">
-    <form ref="root" novalidate class="space-y-4" @submit.prevent="submit">
-      <fieldset v-if="canTenantEntitlements" class="space-y-1">
-        <legend class="mb-1 font-semibold">Apa yang Anda jual?</legend>
-        <label
-          v-for="option in KINDS"
-          :key="option.value"
-          class="flex min-h-11 cursor-pointer items-start gap-3 py-2"
-        >
-          <input
-            v-model="kind"
-            type="radio"
-            name="kind"
-            :value="option.value"
-            class="mt-0.5 size-5 shrink-0 accent-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-          />
-          <span>
-            <b class="block font-semibold">{{ option.label }}</b>
-            <span class="text-sm text-gray-600 dark:text-gray-400">{{ option.description }}</span>
-          </span>
-        </label>
+  <BaseModal
+    :open="open"
+    :title="product ? 'Ubah produk' : 'Tambah produk'"
+    :width-class="modalWidth"
+    @close="requestClose"
+  >
+    <form ref="root" novalidate class="space-y-5" @submit.prevent="submit">
+      <fieldset v-if="canTenantEntitlements" class="space-y-2.5">
+        <legend class="mb-1 text-sm font-semibold text-gray-950 dark:text-gray-50">
+          Apa yang Anda jual?
+        </legend>
+        <div class="grid gap-2.5 sm:grid-cols-2">
+          <label
+            v-for="option in KINDS"
+            :key="option.value"
+            class="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors"
+            :class="
+              kind === option.value
+                ? 'border-brand-500 bg-brand-50/50 dark:border-brand-400 dark:bg-brand-950/40'
+                : 'border-gray-200 hover:border-gray-300 dark:border-gray-800 dark:hover:border-gray-700'
+            "
+          >
+            <input
+              v-model="kind"
+              type="radio"
+              name="kind"
+              :value="option.value"
+              class="mt-0.5"
+              :class="radioInputClass"
+            />
+            <span>
+              <b class="block text-sm font-semibold text-gray-950 dark:text-gray-50">
+                {{ option.label }}
+              </b>
+              <span class="mt-0.5 block text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+                {{ option.description }}
+              </span>
+            </span>
+          </label>
+        </div>
+
         <ProductFeatureFields
           v-if="kind === 'features'"
           id="product-features"
           v-model="form"
           :defs="featureDefs"
           :max-by-key="maxByKey"
+          :loading="featuresQuery.isPending.value"
           :failed="featuresQuery.isError.value"
           :error="errorOf('features')"
           @retry="featuresQuery.refetch()"
         />
       </fieldset>
 
-      <label class="block space-y-1 text-sm">
-        <span class="font-medium">Nama <span class="text-red-600">*</span></span>
+      <label class="block space-y-1.5 text-sm">
+        <span class="font-semibold"
+          >Nama <span class="text-red-600 dark:text-red-400">*</span></span
+        >
         <input
           v-model="form.name"
           name="name"
           :class="inputClass"
           maxlength="200"
           :aria-invalid="!!errorOf('name')"
+          :aria-describedby="errorOf('name') ? 'prod-name-error' : undefined"
         />
-        <span v-if="errorOf('name')" :class="errorClass" role="alert">{{ errorOf('name') }}</span>
+        <span v-if="errorOf('name')" id="prod-name-error" :class="errorClass" role="alert">
+          {{ errorOf('name') }}
+        </span>
       </label>
 
       <div class="grid gap-4 sm:grid-cols-2">
-        <label class="block space-y-1 text-sm">
-          <span class="font-medium">SKU</span>
+        <label class="block space-y-1.5 text-sm">
+          <span class="font-semibold">SKU</span>
           <input v-model="form.sku" name="sku" :class="inputClass" maxlength="64" />
         </label>
-        <label class="block space-y-1 text-sm">
-          <span class="font-medium">Kategori</span>
+        <label class="block space-y-1.5 text-sm">
+          <span class="font-semibold">Kategori</span>
           <select
             v-model="form.categoryId"
             name="category"
             :class="inputClass"
             :aria-invalid="!!errorOf('category')"
+            :aria-describedby="errorOf('category') ? 'prod-cat-error' : undefined"
           >
             <option value="">Tanpa kategori</option>
             <option v-for="category in categories" :key="category.id" :value="category.id">
               {{ category.name }}
             </option>
           </select>
-          <span v-if="errorOf('category')" :class="errorClass" role="alert">
+          <span v-if="errorOf('category')" id="prod-cat-error" :class="errorClass" role="alert">
             {{ errorOf('category') }}
           </span>
         </label>
       </div>
 
       <div class="grid gap-4 sm:grid-cols-3">
-        <label class="block space-y-1 text-sm">
-          <span class="font-medium">Satuan</span>
+        <label class="block space-y-1.5 text-sm">
+          <span class="font-semibold">Satuan</span>
           <input
             v-model="form.unit"
             name="unit"
@@ -275,75 +315,95 @@ const errorClass = 'block text-sm text-red-700 dark:text-red-300'
             <option v-for="unit in UNITS" :key="unit" :value="unit" />
           </datalist>
         </label>
-        <label class="block space-y-1 text-sm">
-          <span class="font-medium">Harga dasar</span>
+        <label class="block space-y-1.5 text-sm">
+          <span class="font-semibold">Harga dasar</span>
           <input
             v-model="form.basePrice"
             name="base_price"
             inputmode="decimal"
             placeholder="350.000"
+            class="tabular-nums"
             :class="inputClass"
             :aria-invalid="!!errorOf('base_price')"
+            :aria-describedby="errorOf('base_price') ? 'prod-price-error' : undefined"
           />
-          <span v-if="errorOf('base_price')" :class="errorClass" role="alert">
+          <span v-if="errorOf('base_price')" id="prod-price-error" :class="errorClass" role="alert">
             {{ errorOf('base_price') }}
           </span>
         </label>
-        <label class="block space-y-1 text-sm">
-          <span class="font-medium">Pajak %</span>
+        <label class="block space-y-1.5 text-sm">
+          <span class="font-semibold">Pajak %</span>
           <input
             v-model="form.taxPercent"
             name="tax_percent"
             inputmode="decimal"
+            class="tabular-nums"
             :class="inputClass"
             :aria-invalid="!!errorOf('tax_percent')"
+            :aria-describedby="errorOf('tax_percent') ? 'prod-tax-error' : undefined"
           />
-          <span v-if="errorOf('tax_percent')" :class="errorClass" role="alert">
+          <span v-if="errorOf('tax_percent')" id="prod-tax-error" :class="errorClass" role="alert">
             {{ errorOf('tax_percent') }}
           </span>
-          <span class="block text-xs text-gray-500">PPN umumnya 11 atau 12</span>
+          <span :class="helperClass">PPN umumnya 11 atau 12</span>
         </label>
       </div>
 
-      <fieldset class="space-y-3 rounded-lg border p-3">
-        <legend class="px-1 text-sm font-medium">Penagihan</legend>
-        <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <label class="flex items-center gap-2">
-            <input v-model="form.chargeType" type="radio" name="charge_type" value="one_time" />
+      <fieldset class="space-y-2 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+        <legend class="px-1 text-sm font-semibold text-gray-950 dark:text-gray-50">
+          Penagihan
+        </legend>
+        <div class="flex flex-wrap gap-x-6 gap-y-1">
+          <label :class="choiceClass">
+            <input
+              v-model="form.chargeType"
+              type="radio"
+              name="charge_type"
+              value="one_time"
+              :class="radioInputClass"
+            />
             Sekali bayar
           </label>
-          <label class="flex items-center gap-2">
-            <input v-model="form.chargeType" type="radio" name="charge_type" value="recurring" />
+          <label :class="choiceClass">
+            <input
+              v-model="form.chargeType"
+              type="radio"
+              name="charge_type"
+              value="recurring"
+              :class="radioInputClass"
+            />
             Berulang
           </label>
         </div>
-        <label v-if="form.chargeType === 'recurring'" class="block space-y-1 text-sm">
-          <span class="font-medium">Frekuensi</span>
+        <label v-if="form.chargeType === 'recurring'" class="block space-y-1.5 pb-1 text-sm">
+          <span class="font-semibold">Frekuensi</span>
           <select v-model="form.frequency" name="billing_frequency" :class="inputClass">
             <option v-for="f in FREQUENCIES" :key="f.value" :value="f.value">{{ f.label }}</option>
           </select>
         </label>
-        <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <label class="flex items-center gap-2">
+        <div class="flex flex-wrap gap-x-6 gap-y-1">
+          <label :class="choiceClass">
             <input
               v-model="form.paymentTiming"
               type="radio"
               name="payment_timing"
               value="prepaid"
+              :class="radioInputClass"
             />
             Prabayar
           </label>
-          <label class="flex items-center gap-2">
+          <label :class="choiceClass">
             <input
               v-model="form.paymentTiming"
               type="radio"
               name="payment_timing"
               value="postpaid"
+              :class="radioInputClass"
             />
             Pascabayar
           </label>
         </div>
-        <p class="text-xs text-gray-500">
+        <p :class="helperClass">
           Pascabayar: ditagih setelah layanan diterima atau di akhir periode.
         </p>
       </fieldset>
@@ -360,8 +420,8 @@ const errorClass = 'block text-sm text-red-700 dark:text-red-300'
         {{ errorOf('features') }}
       </p>
 
-      <label class="block space-y-1 text-sm">
-        <span class="font-medium">Deskripsi</span>
+      <label class="block space-y-1.5 text-sm">
+        <span class="font-semibold">Deskripsi</span>
         <textarea
           v-model="form.description"
           name="description"
@@ -371,17 +431,17 @@ const errorClass = 'block text-sm text-red-700 dark:text-red-300'
         />
       </label>
 
-      <label class="flex items-center gap-2 text-sm">
-        <input v-model="form.isActive" type="checkbox" name="is_active" class="size-4" />
+      <label :class="choiceClass">
+        <input v-model="form.isActive" type="checkbox" name="is_active" :class="radioInputClass" />
         Aktif (bisa dipilih di penawaran)
       </label>
 
-      <p v-if="errorMessage" class="text-sm text-red-600" role="alert">{{ errorMessage }}</p>
+      <p v-if="errorMessage" :class="errorClass" role="alert">{{ errorMessage }}</p>
 
-      <div class="flex justify-end gap-3 pt-2">
-        <BaseButton type="button" variant="secondary" class="min-h-11" @click="requestClose"
-          >Batal</BaseButton
-        >
+      <div class="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-800">
+        <BaseButton type="button" variant="outline" class="min-h-11" @click="requestClose">
+          Batal
+        </BaseButton>
         <BaseButton type="submit" class="min-h-11" :disabled="saveMutation.isPending.value">
           {{ saveMutation.isPending.value ? 'Menyimpan...' : 'Simpan' }}
         </BaseButton>

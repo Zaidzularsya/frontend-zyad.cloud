@@ -26,7 +26,7 @@ const props = withDefaults(
 const emit = defineEmits<{ (e: 'update:modelValue', value: ProductForm): void }>()
 
 const inputClass =
-  'min-h-11 w-full rounded-lg border border-gray-500 bg-white px-3 py-2 text-base outline-none placeholder:text-gray-600 focus-visible:ring-3 focus-visible:ring-brand-500/60 dark:bg-gray-950 dark:placeholder:text-gray-400 dark:focus-visible:ring-brand-300/70'
+  'min-h-11 w-full rounded-xl border border-gray-500 bg-white px-3 py-2 text-base outline-none transition-colors placeholder:text-gray-500 focus:border-brand-500 focus-visible:ring-3 focus-visible:ring-brand-500/60 dark:border-gray-500 dark:bg-gray-950 dark:placeholder:text-gray-400 dark:focus:border-brand-400 dark:focus-visible:ring-brand-300/70'
 
 const defByKey = computed(() => new Map(props.defs.map((d) => [d.key, d])))
 const usedKeys = computed(() => new Set(props.modelValue.features.map((r) => r.key)))
@@ -77,16 +77,16 @@ function removeRow(index: number) {
 </script>
 
 <template>
-  <fieldset class="space-y-4 rounded-lg border p-3">
-    <legend class="px-1 text-sm font-medium">
+  <fieldset class="space-y-4 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+    <legend class="px-1 text-sm font-semibold text-gray-950 dark:text-gray-50">
       {{ showFeatures ? 'Halaman harga dan fitur' : 'Halaman harga' }}
     </legend>
 
-    <label class="flex items-center gap-2 text-sm">
+    <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
       <input
         type="checkbox"
         name="is_public"
-        class="size-4"
+        class="size-5 shrink-0 accent-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
         :checked="modelValue.isPublic"
         @change="setPublic(($event.target as HTMLInputElement).checked)"
       />
@@ -107,7 +107,7 @@ function removeRow(index: number) {
           :value="modelValue.listingCode"
           @input="patch({ listingCode: ($event.target as HTMLInputElement).value })"
         />
-        <span class="block text-xs text-gray-500">
+        <span class="block text-xs text-gray-600 dark:text-gray-400">
           Terisi dari nama. Produk dengan kode yang sama tampil sebagai satu kartu, misalnya harga
           bulanan dan tahunan.
         </span>

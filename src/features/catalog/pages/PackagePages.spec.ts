@@ -104,7 +104,8 @@ describe('PackagesPage', () => {
     await open('/p')
     expect(text()).toContain('Rp 44.800')
     expect(text()).toContain('Gratis')
-    expect(text()).toContain('2 user, 100 kontak')
+    expect(text()).toContain('2 user')
+    expect(text()).toContain('100 kontak')
     expect(wrapper.find('[aria-label="Hapus Free"]').exists()).toBe(false)
   })
 
@@ -231,5 +232,29 @@ describe('PackageEditorPage', () => {
   it('says so when the package no longer exists', async () => {
     await open('/p/hilang/edit')
     expect(text()).toContain('Paket tidak ditemukan')
+  })
+
+  it('omits tax wording when tax is 0% and blocks draft with empty annual price', async () => {
+    await open('/p/new?from=small')
+    await wrapper.get('#pkg-name').setValue('Starter')
+    const selects = wrapper.findAll('select')
+    await selects[1]!.setValue('0')
+    await wrapper.get('#pkg-price').setValue('50000')
+    expect(wrapper.get('aside').text()).not.toContain('termasuk pajak')
+
+    await wrapper.get('input[type="checkbox"]').setValue(true)
+    await click('Simpan draf')
+    expect(api.savePackage).not.toHaveBeenCalled()
+    expect(document.activeElement!.id).toBe('pkg-annual')
+    expect(wrapper.get('#pkg-annual-error').text()).toContain('Isi harga per tahun')
+  })
+
+  it('shows inline error on required base-access limits', async () => {
+    await open('/p/bt/edit')
+    await wrapper.get('[id="users.max_users"]').setValue('')
+    await click('Simpan perubahan')
+    expect(api.savePackage).not.toHaveBeenCalled()
+    expect(document.activeElement!.id).toBe('users.max_users')
+    expect(wrapper.get('[id="users.max_users-error"]').text()).toContain('Akses dasar')
   })
 })
