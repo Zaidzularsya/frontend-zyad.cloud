@@ -256,6 +256,18 @@ describe('ProductFormDrawer entitlement section', () => {
     w.unmount()
   })
 
+  it('does not save a product with features while the feature list is missing', async () => {
+    can.mockReturnValue(true)
+    features.mockRejectedValue(new Error('boom'))
+    const w = mountDrawer('workspace')
+    await flushPromises()
+    await pickKind('features')
+    await fillAndSubmit()
+    expect(createProduct).not.toHaveBeenCalled()
+    expect(body().textContent).toContain('Daftar fitur belum dimuat')
+    w.unmount()
+  })
+
   it('features fetch error does not block saving other fields and sends no features', async () => {
     can.mockReturnValue(true)
     features.mockRejectedValue(new Error('boom'))

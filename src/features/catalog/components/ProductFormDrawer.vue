@@ -157,10 +157,12 @@ async function submit() {
   errorMessage.value = ''
   fieldError.value = null
   let invalid = firstProductError(value, platformOpts)
-  if (!invalid && platformOpts.entitlements && !administrative && value.features.length === 0) {
+  if (!invalid && canTenantEntitlements.value && !administrative && value.features.length === 0) {
     invalid = {
       field: 'features',
-      message: 'Pilih minimal satu fitur, atau ganti jenisnya ke Administratif.',
+      message: featuresQuery.isSuccess.value
+        ? 'Pilih minimal satu fitur, atau ganti jenisnya ke Administratif.'
+        : 'Daftar fitur belum dimuat. Coba lagi, atau ganti jenisnya ke Administratif.',
     }
   }
   if (invalid) {

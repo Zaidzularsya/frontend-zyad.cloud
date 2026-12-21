@@ -49,7 +49,7 @@ const buttonClass =
 <template>
   <div class="ml-8 border-t border-gray-300 pt-2 dark:border-gray-700">
     <div v-if="failed" role="alert" :class="errorClass">
-      Daftar fitur gagal dimuat. Fitur produk ini tidak akan diubah.
+      Daftar fitur gagal dimuat.
       <button type="button" :class="buttonClass" @click="emit('retry')">Coba lagi</button>
     </div>
     <template v-else>
@@ -99,7 +99,7 @@ const buttonClass =
           Hapus
         </button>
       </div>
-      <p v-if="error" role="alert" :class="errorClass">{{ error }}</p>
     </template>
+    <p v-if="error" role="alert" :class="errorClass">{{ error }}</p>
   </div>
 </template>
