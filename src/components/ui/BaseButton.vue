@@ -17,7 +17,7 @@ withDefaults(
   <button
     :type="type"
     :disabled="disabled"
-    class="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold shadow-sm outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60"
+    class="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold shadow-sm outline-none focus:ring-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 focus-visible:outline-solid dark:focus-visible:outline-brand-300 disabled:cursor-not-allowed disabled:opacity-60"
     :class="{
       'bg-brand-500 text-white hover:bg-brand-600 focus:ring-brand-100 dark:focus:ring-brand-900':
         variant === 'primary',

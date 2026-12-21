@@ -30,6 +30,19 @@ const { toasts, dismiss } = useToast()
         />
         <p class="flex-1">{{ toast.message }}</p>
         <button
+          v-if="toast.action"
+          type="button"
+          class="-my-1 rounded px-1 py-1 font-semibold text-brand-500 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-brand-300"
+          @click="
+            () => {
+              dismiss(toast.id)
+              toast.action?.run()
+            }
+          "
+        >
+          {{ toast.action.label }}
+        </button>
+        <button
           type="button"
           class="-m-1 rounded p-1 text-gray-400 hover:text-gray-600 focus-visible:outline-2 focus-visible:outline-brand-500 dark:hover:text-gray-200"
           aria-label="Tutup notifikasi"

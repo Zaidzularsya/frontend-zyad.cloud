@@ -81,6 +81,7 @@ watch([search, categoryFilter, statusFilter], () => {
 })
 
 const params = computed<ProductListParams>(() => ({
+  exclude_packages: props.mode === 'platform' ? true : undefined,
   page: page.value,
   per_page: PER_PAGE,
   q: search.value || undefined,
@@ -137,7 +138,21 @@ function formatTax(value: string) {
 
 <template>
   <div class="space-y-6">
-    <PageHeader title="Produk" description="Katalog produk & layanan untuk penawaran.">
+    <RouterLink
+      v-if="props.mode === 'platform'"
+      :to="{ name: 'platform-crm-products' }"
+      class="inline-flex min-h-11 items-center text-sm font-semibold text-brand-500 underline underline-offset-4 dark:text-brand-300"
+    >
+      Kembali ke daftar paket
+    </RouterLink>
+    <PageHeader
+      :title="props.mode === 'platform' ? 'Produk lain' : 'Produk'"
+      :description="
+        props.mode === 'platform'
+          ? 'Produk dan layanan di luar paket, untuk penawaran dan invoice.'
+          : 'Katalog produk & layanan untuk penawaran.'
+      "
+    >
       <div class="flex gap-2">
         <BaseButton v-if="canUpdate" variant="outline" @click="categoryDialogOpen = true">
           <Tags class="size-4" />

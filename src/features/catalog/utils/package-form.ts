@@ -232,6 +232,22 @@ export function effectiveLimit(form: PackageForm, key: string, base: BaseValues)
   return LIMITS.find((l) => l.key === key)?.fallback ?? Infinity
 }
 
+const LIMIT_MODULES: Record<string, string> = {
+  crm: 'crm.enabled',
+  landing: 'landing.enabled',
+  receivable: 'receivable.enabled',
+  domain: 'domain.enabled',
+}
+
+// Set akses dasar tanpa suatu modul tidak memakai batas modul itu, jadi isiannya tidak ditawarkan.
+export function editableLimits(form: PackageForm): LimitDef[] {
+  if (!isBaseSet(form.system)) return LIMITS
+  return LIMITS.filter((l) => {
+    const module = LIMIT_MODULES[l.key.split('.')[0]!]
+    return !module || form.rest.some((f) => f.feature_key === module && f.value === true)
+  })
+}
+
 export function shownLimit(def: LimitDef, value: number): string {
   if (value === Infinity) return 'Tanpa batas'
   if (!def.size) return value.toLocaleString('id-ID')
@@ -308,7 +324,7 @@ export function packageIssues(
       'Isi harga per tahun, atau matikan penjualan tahunan.',
     )
   }
-  for (const l of LIMITS) {
+  for (const l of editableLimits(form)) {
     if (form.limits[l.key] === 0) block(l.key, `${l.name} diisi 0`, 'Isi minimal 1.')
     else if (isBaseSet(form.system) && l.required && form.limits[l.key] === undefined) {
       block(l.key, `${l.name} belum diisi`, 'Akses dasar harus punya angka untuk batas ini.')

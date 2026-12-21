@@ -16,6 +16,18 @@ describe('useToast', () => {
     expect(toast.toasts.value.some((item) => item.id === id)).toBe(false)
   })
 
+  it('stays 8 seconds when it offers an action', () => {
+    const toast = useToast()
+    const run = vi.fn()
+    toast.success('Dihapus', { label: 'Urungkan', run })
+    const shown = toast.toasts.value.at(-1)!
+    expect(shown.action?.label).toBe('Urungkan')
+    vi.advanceTimersByTime(7999)
+    expect(toast.toasts.value.some((item) => item.id === shown.id)).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(toast.toasts.value.some((item) => item.id === shown.id)).toBe(false)
+  })
+
   it('can be dismissed early', () => {
     const toast = useToast()
     toast.error('Gagal')

@@ -48,7 +48,7 @@ const isNew = computed(() => !route.params.id)
 // Prefix menu (tenant /app/billing atau platform) diambil dari path saat ini.
 const base = computed(() => route.path.replace(/\/invoices\/(new|[^/]+\/edit)$/, ''))
 const productsPath = computed(() =>
-  route.path.startsWith('/platform') ? '/platform/crm/products' : '/app/crm/products',
+  route.path.startsWith('/platform') ? '/platform/crm/products/lainnya' : '/app/crm/products',
 )
 
 const invoiceQuery = useInvoiceQuery(computed(() => (isNew.value ? undefined : routeId.value)))

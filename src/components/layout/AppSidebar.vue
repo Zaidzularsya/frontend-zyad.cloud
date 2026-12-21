@@ -71,6 +71,8 @@ function groupHasActiveRoute(items: (MenuItem | MenuChildItem)[]): boolean {
   return items.some(
     (item) =>
       item.route === route.name ||
+      // Halaman turunan (form, detail) menunjuk menu induknya lewat meta.
+      (item.route !== undefined && item.route === route.meta?.menu) ||
       (Array.isArray(item.children) && groupHasActiveRoute(item.children)),
   )
 }
@@ -136,6 +138,7 @@ function toggleMenu(key: string) {
 function isActive(item: MenuItem | MenuChildItem): boolean {
   return (
     item.route === route.name ||
+    (item.route !== undefined && item.route === route.meta?.menu) ||
     (hasChildren(item) && item.children.some((child) => child.route === route.name))
   )
 }

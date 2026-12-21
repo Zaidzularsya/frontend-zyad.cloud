@@ -218,7 +218,11 @@ describe('packageIssues', () => {
 
   it('requires the numbers of a base access set, without a price', () => {
     const list = packageIssues(
-      form({ system: 'base_tenant', monthly_price: '0', values: { 'users.max_users': 2 } }),
+      form({
+        system: 'base_tenant',
+        monthly_price: '0',
+        values: { 'users.max_users': 2, 'crm.enabled': true, 'landing.enabled': true },
+      }),
       [],
       base,
     )
