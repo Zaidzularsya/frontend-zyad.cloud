@@ -4,7 +4,12 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 
 const summary = vi.hoisted(() => vi.fn())
 const push = vi.hoisted(() => vi.fn())
-const domains = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn() }))
+const domains = vi.hoisted(() => ({
+  list: vi.fn(),
+  create: vi.fn(),
+  dnsTargets: vi.fn(),
+  checkSsl: vi.fn(),
+}))
 const landing = vi.hoisted(() => ({
   getAvailableDomains: vi.fn(),
   getAllDomainBindings: vi.fn(),
@@ -73,6 +78,12 @@ describe('DomainManagementPage quota', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     domains.list.mockResolvedValue([existing])
+    domains.dnsTargets.mockResolvedValue({
+      cname_target: 'domains.example.test',
+      a_target: '203.0.113.10',
+      tls_enabled: true,
+    })
+    domains.checkSsl.mockResolvedValue({ ...existing, ssl_status: 'active' })
     landing.getAvailableDomains.mockResolvedValue({ data: [] })
     landing.getAllDomainBindings.mockResolvedValue({ data: [] })
     landing.getPages.mockResolvedValue({ data: [] })
@@ -132,6 +143,11 @@ describe('DomainManagementPage custom domain option', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     domains.list.mockResolvedValue([])
+    domains.dnsTargets.mockResolvedValue({
+      cname_target: 'domains.example.test',
+      a_target: '203.0.113.10',
+      tls_enabled: true,
+    })
     landing.getAvailableDomains.mockResolvedValue({ data: [] })
     landing.getAllDomainBindings.mockResolvedValue({ data: [] })
     landing.getPages.mockResolvedValue({ data: [] })
@@ -203,5 +219,23 @@ describe('DomainManagementPage custom domain option', () => {
     await openDrawer(w)
     expect(w.get('form').find('option[value="custom"]').exists()).toBe(true)
     expect(w.get('form').find('input[placeholder="tokoanda.com"]').exists()).toBe(true)
+  })
+
+  it('shows dynamic DNS targets and triggers SSL check from the DNS drawer', async () => {
+    summary.mockResolvedValue([...quota(false), customDomainFeature('unlimited')])
+    domains.list.mockResolvedValue([{ ...existing, ssl_status: 'pending' }])
+    domains.checkSsl.mockResolvedValue({ ...existing, ssl_status: 'active' })
+    const { w } = await mountPage()
+    const dnsBtn = w.find('button[title="DNS instruction"]')
+    await dnsBtn.trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('domains.example.test')
+    expect(w.text()).toContain('203.0.113.10')
+    expect(w.text()).not.toContain('SERVER_PUBLIC_IP')
+    const sslBtn = w.findAll('button').find((b) => b.text().includes('Cek & Aktifkan SSL'))
+    expect(sslBtn).toBeDefined()
+    await sslBtn!.trigger('click')
+    await flushPromises()
+    expect(domains.checkSsl).toHaveBeenCalledWith('d1')
   })
 })

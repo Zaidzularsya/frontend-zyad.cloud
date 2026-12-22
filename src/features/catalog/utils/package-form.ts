@@ -105,14 +105,12 @@ export const EXTRAS: ExtraDef[] = [
     name: 'MikroTik dan isolir otomatis',
     description: 'Kelola router dan isolir pelanggan PPPoE yang menunggak.',
     text: 'MikroTik dan isolir otomatis',
-    warning: 'Router tanpa IP publik belum bisa tersambung sendiri.',
   },
   {
     key: CUSTOM_DOMAIN,
     name: 'Domain sendiri',
     description: 'Tenant memakai domain miliknya untuk landing page.',
     text: 'Pakai domain sendiri',
-    warning: 'Domain sendiri belum bisa melayani pengunjung.',
   },
   {
     key: PAGE_ACTIVATION,
