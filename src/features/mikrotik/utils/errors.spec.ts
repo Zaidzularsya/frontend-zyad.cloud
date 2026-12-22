@@ -78,6 +78,9 @@ describe('routerActionError', () => {
     'MIKROTIK_SETUP_MARK_FAILED',
     'MIKROTIK_SETUP_STATE_NOT_SAVED',
     'MIKROTIK_SETUP_FAILED',
+    'MIKROTIK_VPN_DISABLED',
+    'MIKROTIK_NOT_VPN_ROUTER',
+    'MIKROTIK_VPN_ADDRESS_EXHAUSTED',
     'VALIDATION_ERROR',
     'INTERNAL_ERROR',
   ])('maps %s to Indonesian text', (code) => {

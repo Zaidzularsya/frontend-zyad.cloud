@@ -22,6 +22,13 @@ vi.mock('@/features/mikrotik/api/mikrotik.api', () => ({
     },
     setup: { preview: vi.fn(), apply: vi.fn(), cleanup: vi.fn(), allowlistHealth: vi.fn() },
     secrets: { list: vi.fn() },
+    vpn: {
+      config: vi.fn(),
+      createRouter: vi.fn(),
+      enable: vi.fn(),
+      script: vi.fn(),
+      cleanupScript: vi.fn(),
+    },
   },
 }))
 
@@ -103,6 +110,23 @@ describe('RoutersPage', () => {
     vi.mocked(mikrotikApi.setup.allowlistHealth)
       .mockReset()
       .mockResolvedValue({ total: 4, unresolved: 0 })
+    vi.mocked(mikrotikApi.vpn.config).mockReset().mockResolvedValue({ enabled: false })
+    vi.mocked(mikrotikApi.vpn.enable)
+      .mockReset()
+      .mockResolvedValue({
+        router: routerFixture({
+          id: 'r1',
+          host: '198.18.0.10',
+          vpn: { protocol: 'openvpn', connected: false },
+        }),
+        script: ':put migrated-script',
+      })
+    vi.mocked(mikrotikApi.vpn.script)
+      .mockReset()
+      .mockResolvedValue({
+        router: routerFixture({ id: 'r1', vpn: { protocol: 'wireguard', connected: false } }),
+        script: ':put new-script',
+      })
   })
 
   it('shows all actions with every permission and the secret count', async () => {
@@ -339,6 +363,236 @@ describe('RoutersPage', () => {
       await mountPage(ALL)
       const text = document.body.textContent ?? ''
       for (const host of ['doku.com', 'zyad.cloud', 'aliyuncs']) expect(text).not.toContain(host)
+    })
+  })
+
+  describe('router VPN', () => {
+    it('shows Terhubung when VPN is connected and API check is ok', async () => {
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [
+          routerFixture({
+            id: 'r-vpn',
+            name: 'VPN-1',
+            last_check_status: 'ok',
+            vpn: {
+              protocol: 'wireguard',
+              connected: true,
+              last_connected_at: '2026-12-21T10:00:00Z',
+            },
+          }),
+        ],
+        meta: { total: 1 },
+      } as never)
+      await mountPage(ALL)
+      expect(document.body.textContent).toContain('Terhubung')
+    })
+
+    it('shows Menunggu script when VPN has never connected', async () => {
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [
+          routerFixture({
+            id: 'r-vpn',
+            name: 'VPN-1',
+            last_check_status: '',
+            vpn: { protocol: 'wireguard', connected: false },
+          }),
+        ],
+        meta: { total: 1 },
+      } as never)
+      await mountPage(ALL)
+      expect(document.body.textContent).toContain('Menunggu script')
+    })
+
+    it('shows Terputus sejak <waktu> when VPN connected before and disconnected', async () => {
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [
+          routerFixture({
+            id: 'r-vpn',
+            name: 'VPN-1',
+            last_check_status: 'ok',
+            vpn: {
+              protocol: 'openvpn',
+              connected: false,
+              last_seen_at: new Date(Date.now() - 5 * 60_000).toISOString(),
+              last_connected_at: new Date(Date.now() - 10 * 60_000).toISOString(),
+            },
+          }),
+        ],
+        meta: { total: 1 },
+      } as never)
+      await mountPage(ALL)
+      expect(document.body.textContent).toContain('Terputus sejak')
+    })
+
+    it('shows API error label instead of Terputus when VPN is connected but API check failed', async () => {
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [
+          routerFixture({
+            id: 'r-vpn',
+            name: 'VPN-1',
+            last_check_status: 'auth_failed',
+            vpn: {
+              protocol: 'wireguard',
+              connected: true,
+              last_connected_at: '2026-12-21T10:00:00Z',
+            },
+          }),
+        ],
+        meta: { total: 1 },
+      } as never)
+      await mountPage(ALL)
+      const rowText = document.body.querySelector('tr[data-router="r-vpn"]')?.textContent ?? ''
+      expect(rowText).toContain('Kredensial ditolak')
+      expect(rowText).not.toContain('Terputus')
+      expect(rowText).not.toContain('Terhubung')
+    })
+
+    it('shows Buat script baru only for VPN routers with update permission and warns before rotating', async () => {
+      const vpnRouter = routerFixture({
+        id: 'r-vpn',
+        name: 'VPN-1',
+        vpn: { protocol: 'wireguard', connected: true },
+      })
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [R1, vpnRouter],
+        meta: { total: 2 },
+      } as never)
+      await mountPage(ALL)
+
+      // Regular router does not have "Buat script baru"
+      document.body
+        .querySelector<HTMLButtonElement>('button[aria-label="Aksi lain untuk Core-1"]')
+        ?.click()
+      await flushPromises()
+      expect(menuLabels()).not.toContain('Buat script baru')
+
+      // Close and open VPN router menu
+      await menuAction('Buat script baru', 'VPN-1')
+      expect(document.body.textContent).toContain(
+        'Sambungan router ini putus sampai script baru ditempel.',
+      )
+      expect(mikrotikApi.vpn.script).not.toHaveBeenCalled()
+    })
+
+    it('hides Buat script baru without mikrotik_router.update permission', async () => {
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [
+          routerFixture({
+            id: 'r-vpn',
+            name: 'VPN-1',
+            vpn: { protocol: 'wireguard', connected: true },
+          }),
+        ],
+        meta: { total: 1 },
+      } as never)
+      await mountPage(ALL.filter((p) => p !== 'mikrotik_router.update'))
+      document.body
+        .querySelector<HTMLButtonElement>('button[aria-label="Aksi lain untuk VPN-1"]')
+        ?.click()
+      await flushPromises()
+      expect(menuLabels()).not.toContain('Buat script baru')
+    })
+
+    it('migrates a regular v6 router to OpenVPN via Pindah ke VPN and shows the script', async () => {
+      vi.mocked(mikrotikApi.vpn.config).mockResolvedValue({ enabled: true })
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [
+          routerFixture({
+            id: 'r-v6',
+            name: 'VoucherMikrotik',
+            host: '10.0.9.3',
+            port: 8728,
+            api_type: 'binary',
+            use_tls: false,
+            routeros_version: '6.49.10 (long-term)',
+            vpn: null,
+          }),
+        ],
+        meta: { total: 1 },
+      } as never)
+      vi.mocked(mikrotikApi.routers.get).mockResolvedValue(
+        routerFixture({
+          id: 'r-v6',
+          host: '198.18.0.10',
+          vpn: { protocol: 'openvpn', connected: false },
+        }),
+      )
+      await mountPage(ALL)
+
+      await menuAction('Pindah ke VPN', 'VoucherMikrotik')
+      expect(document.body.textContent).toContain('Pindah router ke VPN')
+      expect(document.body.textContent).toContain('secret pelanggan dan setup isolir')
+      const v6Radio = document.body.querySelector<HTMLInputElement>(
+        'input[name="rotate_version"][value="v6"]',
+      )
+      expect(v6Radio?.checked).toBe(true)
+
+      find('Buat script VPN')?.click()
+      await flushPromises()
+
+      expect(mikrotikApi.vpn.enable).toHaveBeenCalledWith('r-v6', {
+        version: 'v6',
+        protocol: 'openvpn',
+        port: 8728,
+      })
+      const scriptBox = document.body.querySelector<HTMLTextAreaElement>(
+        'textarea[aria-label="Script VPN RouterOS"]',
+      )
+      expect(scriptBox?.value).toBe(':put migrated-script')
+    })
+
+    it('shows cleanup script in delete dialog for VPN router, and not for regular router', async () => {
+      const vpnRouter = routerFixture({
+        id: 'r-vpn',
+        name: 'VPN-1',
+        routeros_version: '7.8',
+        vpn: { protocol: 'wireguard', connected: true },
+      })
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [R1, vpnRouter],
+        meta: { total: 2 },
+      } as never)
+      await mountPage(ALL)
+
+      await menuAction('Hapus', 'Core-1')
+      expect(document.body.querySelector('textarea[aria-label="Script pembersih VPN"]')).toBeNull()
+      find('Batal')?.click()
+      await flushPromises()
+
+      await menuAction('Hapus', 'VPN-1')
+      const cleanupBox = document.body.querySelector<HTMLTextAreaElement>(
+        'textarea[aria-label="Script pembersih VPN"]',
+      )
+      expect(cleanupBox).not.toBeNull()
+      expect(cleanupBox?.value).toContain('zyad-vpn')
+      expect(cleanupBox?.value).toContain('/interface wireguard')
+    })
+
+    it('lets user switch delete cleanup script to v7 for an unchecked OpenVPN router (F1)', async () => {
+      const uncheckedOvpn = routerFixture({
+        id: 'r-ovpn-new',
+        name: 'VPN-OVPN',
+        routeros_version: '',
+        vpn: { protocol: 'openvpn', connected: false },
+      })
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [uncheckedOvpn],
+        meta: { total: 1 },
+      } as never)
+      await mountPage(ALL)
+
+      await menuAction('Hapus', 'VPN-OVPN')
+      const v7Radio = document.body.querySelector<HTMLInputElement>(
+        'input[name="delete_cleanup_version"][value="v7"]',
+      )
+      expect(v7Radio).not.toBeNull()
+      v7Radio!.click()
+      await flushPromises()
+      const cleanupBox = document.body.querySelector<HTMLTextAreaElement>(
+        'textarea[aria-label="Script pembersih VPN"]',
+      )
+      expect(cleanupBox?.value).toContain('RouterOS v7')
+      expect(cleanupBox?.value).toContain('/interface wireguard')
     })
   })
 })

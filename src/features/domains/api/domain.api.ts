@@ -44,6 +44,12 @@ export interface OrganizationDomainChallenge {
   record_value: string
 }
 
+export interface DomainDNSTargets {
+  cname_target: string
+  a_target: string
+  tls_enabled: boolean
+}
+
 export interface OrganizationDomainListParams {
   search?: string
   type?: OrganizationDomainType | ''
@@ -62,6 +68,9 @@ export const organizationDomainService = {
   list(params?: OrganizationDomainListParams) {
     return apiClient.get<OrganizationDomain[]>('/organization/domains', { params })
   },
+  dnsTargets() {
+    return apiClient.get<DomainDNSTargets>('/organization/domains/dns-targets')
+  },
   create(payload: CreateOrganizationDomainPayload) {
     return apiClient.post<OrganizationDomainChallenge, CreateOrganizationDomainPayload>(
       '/organization/domains',
@@ -70,6 +79,9 @@ export const organizationDomainService = {
   },
   verify(id: string) {
     return apiClient.post<OrganizationDomain>(`/organization/domains/${id}/verify`)
+  },
+  checkSsl(id: string) {
+    return apiClient.post<OrganizationDomain>(`/organization/domains/${id}/ssl/check`)
   },
   regenerateChallenge(id: string) {
     return apiClient.post<OrganizationDomainChallenge>(`/organization/domains/${id}/challenge`)

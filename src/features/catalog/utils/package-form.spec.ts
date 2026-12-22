@@ -189,9 +189,16 @@ describe('packageIssues', () => {
     )
     issue!.fix!.apply(edited)
     expect(effectiveLimit(edited, 'users.max_users', base)).toBe(100)
-    expect(heads(packageIssues(edited, [small], base))).toEqual([
-      'MikroTik dan isolir otomatis belum siap dijual',
-    ])
+    expect(heads(packageIssues(edited, [small], base))).toEqual([])
+  })
+
+  it('does not warn that MikroTik or custom domain are not ready to sell', () => {
+    expect(heads(packageIssues(form({ values: { 'mikrotik.enabled': true } }), [], base))).toEqual(
+      [],
+    )
+    expect(
+      heads(packageIssues(form({ values: { 'landing.custom_domain': true } }), [], base)),
+    ).toEqual([])
   })
 
   it('ignores drafts and pricier packages in the comparison', () => {

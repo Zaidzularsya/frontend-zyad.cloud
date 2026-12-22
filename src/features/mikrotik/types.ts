@@ -5,6 +5,35 @@ export type CustomerIsolationState = 'isolated' | 'normal' | 'none'
 export type TaskStatus = 'pending' | 'running' | 'done' | 'failed' | 'cancelled'
 export type SuggestionFilter = 'suggested' | 'needs_decision'
 
+export type VpnProtocol = 'openvpn' | 'wireguard'
+export type RouterOsVersion = 'v6' | 'v7'
+
+export interface RouterVpn {
+  protocol: VpnProtocol
+  connected: boolean
+  last_seen_at?: string
+  last_connected_at?: string
+}
+
+export interface VpnConfig {
+  enabled: boolean
+}
+
+export interface VpnScriptPayload {
+  version: RouterOsVersion
+  protocol?: VpnProtocol
+  port?: number
+}
+
+export interface CreateVpnRouterPayload extends VpnScriptPayload {
+  name: string
+}
+
+export interface VpnScriptResult {
+  router: Router
+  script: string
+}
+
 export interface Router {
   id: string
   name: string
@@ -24,6 +53,7 @@ export interface Router {
   last_check_at?: string
   last_check_status?: string
   routeros_version?: string
+  vpn?: RouterVpn | null
   created_at: string
   updated_at: string
 }

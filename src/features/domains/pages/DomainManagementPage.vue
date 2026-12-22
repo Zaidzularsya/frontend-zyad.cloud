@@ -19,6 +19,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import {
   organizationDomainService,
+  type DomainDNSTargets,
   type OrganizationDomain,
   type OrganizationDomainChallenge,
   type OrganizationDomainSslStatus,
@@ -62,6 +63,11 @@ const addDrawerOpen = ref(false)
 const dnsDrawerOpen = ref(false)
 const selectedDomain = ref<OrganizationDomain | null>(null)
 const latestChallenge = ref<OrganizationDomainChallenge | null>(null)
+const dnsTargets = ref<DomainDNSTargets>({
+  cname_target: `domains.${platformHost}`,
+  a_target: '',
+  tls_enabled: false,
+})
 const confirmAction = ref<{
   title: string
   message: string
@@ -301,11 +307,21 @@ async function loadLandingBindingData() {
   }
 }
 
+async function loadDnsTargets() {
+  if (typeof organizationDomainService.dnsTargets !== 'function') return
+  try {
+    const targets = await organizationDomainService.dnsTargets()
+    if (targets) dnsTargets.value = targets
+  } catch {
+    // Fallback ke domains.<platformHost> bila endpoint belum tersedia.
+  }
+}
+
 async function refreshData() {
   if (isPlatform.value) {
-    await loadPlatformDomains()
+    await Promise.all([loadPlatformDomains(), loadDnsTargets()])
   } else {
-    await Promise.all([loadWorkspaceDomains(), loadLandingBindingData()])
+    await Promise.all([loadWorkspaceDomains(), loadLandingBindingData(), loadDnsTargets()])
   }
 }
 
@@ -445,9 +461,29 @@ async function verifyDomain(domain: OrganizationDomain) {
   errorMessage.value = ''
   successMessage.value = ''
   try {
-    await organizationDomainService.verify(domain.id)
+    const updated = await organizationDomainService.verify(domain.id)
+    if (selectedDomain.value?.id === domain.id) selectedDomain.value = updated
     await refreshData()
     successMessage.value = 'DNS verification berhasil diproses.'
+  } catch (error) {
+    errorMessage.value = extractError(error)
+  } finally {
+    isSaving.value = false
+  }
+}
+
+async function checkDomainSsl(domain: OrganizationDomain) {
+  isSaving.value = true
+  errorMessage.value = ''
+  successMessage.value = ''
+  try {
+    const updated = await organizationDomainService.checkSsl(domain.id)
+    if (selectedDomain.value?.id === domain.id) selectedDomain.value = updated
+    await refreshData()
+    successMessage.value =
+      updated.ssl_status === 'active'
+        ? `SSL aktif untuk ${domain.canonical_host}.`
+        : updated.ssl_error || 'SSL belum aktif. Pastikan DNS A/CNAME sudah mengarah ke server.'
   } catch (error) {
     errorMessage.value = extractError(error)
   } finally {
@@ -1036,21 +1072,36 @@ onMounted(refreshData)
 
           <div class="rounded-lg border p-4 dark:border-gray-800">
             <h3 class="font-semibold">Routing</h3>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Untuk subdomain (mis. <code>www.tokoanda.com</code>) gunakan CNAME; untuk domain utama
+              (mis. <code>tokoanda.com</code>) gunakan A record. Sertifikat HTTPS terbit otomatis
+              setelah DNS mengarah ke server dan kepemilikan TXT terverifikasi.
+            </p>
             <div class="mt-3 space-y-3 text-sm">
-              <div class="flex items-center justify-between gap-3">
-                <span>CNAME www</span>
+              <div v-if="dnsTargets.cname_target" class="flex items-center justify-between gap-3">
+                <span>CNAME</span>
                 <div class="flex items-center gap-2">
-                  <code>cname.zyad.cloud</code>
-                  <button class="rounded border p-1" @click="copyText('cname.zyad.cloud')">
+                  <code>{{ dnsTargets.cname_target }}</code>
+                  <button
+                    type="button"
+                    class="rounded border p-1"
+                    aria-label="Salin target CNAME"
+                    @click="copyText(dnsTargets.cname_target)"
+                  >
                     <Clipboard class="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
-              <div class="flex items-center justify-between gap-3">
+              <div v-if="dnsTargets.a_target" class="flex items-center justify-between gap-3">
                 <span>A @</span>
                 <div class="flex items-center gap-2">
-                  <code>SERVER_PUBLIC_IP</code>
-                  <button class="rounded border p-1" @click="copyText('SERVER_PUBLIC_IP')">
+                  <code>{{ dnsTargets.a_target }}</code>
+                  <button
+                    type="button"
+                    class="rounded border p-1"
+                    aria-label="Salin alamat IP A record"
+                    @click="copyText(dnsTargets.a_target)"
+                  >
                     <Clipboard class="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -1058,9 +1109,27 @@ onMounted(refreshData)
             </div>
           </div>
 
+          <div
+            v-if="selectedDomain.type === 'custom' && selectedDomain.ssl_error"
+            class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+            role="status"
+          >
+            Status SSL terakhir: {{ selectedDomain.ssl_error }}
+          </div>
+
           <BaseButton class="w-full" :disabled="isSaving" @click="verifyDomain(selectedDomain)">
             <RefreshCw class="h-4 w-4" />
             Verify DNS
+          </BaseButton>
+          <BaseButton
+            v-if="selectedDomain.type === 'custom' && selectedDomain.status === 'active'"
+            class="w-full"
+            variant="secondary"
+            :disabled="isSaving"
+            @click="checkDomainSsl(selectedDomain)"
+          >
+            <ShieldCheck class="h-4 w-4" />
+            Cek & Aktifkan SSL
           </BaseButton>
           <BaseButton
             v-if="
