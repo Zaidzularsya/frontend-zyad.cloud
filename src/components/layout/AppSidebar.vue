@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { ChevronDown, FileText, ShieldQuestion, UserCircle2, X } from 'lucide-vue-next'
 
 import { platformMenuGroups, customerMenuGroups } from '@/config/menu'
@@ -8,7 +8,14 @@ import { filterMenuByPermission } from '@/config/menu-filter'
 import type { MenuChildItem, MenuItem } from '@/config/menu'
 import type { LandingMenuTone } from '@/features/landing/builder/config/landing-menu'
 import { usePendingPayoutCountQuery } from '@/features/platform-console/api/dashboard.queries'
+import { cappedCount } from '@/features/platform-console/dashboard-format'
 import { useModerationSummaryQuery } from '@/features/social-moderation/api/moderation.queries'
+import {
+  useTenantMikrotikTaskSummaryQuery,
+  useTenantNewSubmissionsCountQuery,
+  useTenantReceivableOverviewQuery,
+  useTenantRoutersQuery,
+} from '@/features/tenant-console/api/dashboard.queries'
 import { useHiddenFeatures } from '@/features/entitlements/composables/useHiddenFeatures'
 import { filterMenuByEntitlement } from '@/features/entitlements/utils/menu-filter'
 import OrganizationMenu from '@/components/layout/OrganizationMenu.vue'
@@ -17,7 +24,6 @@ import { hasPermission } from '@/lib/permission'
 import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
-import { useRoute } from 'vue-router'
 import { useSidebarGroups } from '@/features/platform-console/composables/useSidebarGroups'
 import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
 import {
@@ -29,44 +35,86 @@ const app = useAppStore()
 const auth = useAuthStore()
 const tenant = useTenantStore()
 const route = useRoute()
-const openMenus = ref(new Set<string>(['Landing Page']))
+const openMenus = ref(new Set<string>())
 
 const isFeatureHidden = useHiddenFeatures()
 
 const isPlatformMode = computed(() => route.path.startsWith('/platform'))
+const isTenantMode = computed(() => !isPlatformMode.value)
 const showFooter = computed(
   () =>
     isPlatformMode.value ||
     hasPermission(auth.user?.permissions ?? [], 'organization.billing.read'),
 )
 
-// Badge for the "Moderasi Sosial" menu; only fetched for users allowed to moderate.
+// Badge mode platform
 const moderationSummary = useModerationSummaryQuery(
   () => isPlatformMode.value && auth.can('platform.social.moderate'),
 )
-// Badge "Dana Tenant": rekening payout menunggu verifikasi (settlement.manage, mode platform).
 const pendingPayouts = usePendingPayoutCountQuery(() => isPlatformMode.value)
+
+// Badge mode tenant (query key bersama Beranda, selalu ter-gate entitlement + permission)
+const tenantReceivable = useTenantReceivableOverviewQuery(
+  () => isTenantMode.value && auth.can('invoice.read'),
+)
+const tenantRouters = useTenantRoutersQuery(() => isTenantMode.value)
+const tenantMikrotikTasks = useTenantMikrotikTaskSummaryQuery(() => isTenantMode.value)
+const tenantNewSubmissions = useTenantNewSubmissionsCountQuery(() => isTenantMode.value)
+
 function badgeCount(item: MenuItem): number {
   if (item.badge === 'social-open-reports') return moderationSummary.data.value?.open_reports ?? 0
   if (item.badge === 'payout-pending') return pendingPayouts.data.value ?? 0
+  if (item.badge === 'tenant-overdue-invoices') {
+    return tenantReceivable.data.value?.unpaid.overdue_count ?? 0
+  }
+  if (item.badge === 'mikrotik-unhealthy-routers') {
+    const routers = tenantRouters.data.value ?? []
+    return routers.filter((r) => r.last_check_status !== 'ok').length
+  }
+  if (item.badge === 'mikrotik-failed-tasks') {
+    const summary = tenantMikrotikTasks.data.value
+    if (!summary) return 0
+    const failed = summary.counts?.failed ?? 0
+    const pendingRestore = summary.oldest_pending_restore_at ? 1 : 0
+    return failed + pendingRestore
+  }
+  if (item.badge === 'tenant-new-submissions') return tenantNewSubmissions.data.value ?? 0
   return 0
 }
-function badgeLabel(item: MenuItem): string {
-  if (item.badge === 'social-open-reports') return `${badgeCount(item)} laporan terbuka`
-  if (item.badge === 'payout-pending') return `${badgeCount(item)} rekening menunggu verifikasi`
-  return String(badgeCount(item))
+
+function badgeText(item: MenuItem): string {
+  const count = badgeCount(item)
+  if (item.badge === 'tenant-new-submissions') return cappedCount(count, 50)
+  return String(count)
 }
+
+function badgeLabel(item: MenuItem): string {
+  const text = badgeText(item)
+  if (item.badge === 'social-open-reports') return `${text} laporan terbuka`
+  if (item.badge === 'payout-pending') return `${text} rekening menunggu verifikasi`
+  if (item.badge === 'tenant-overdue-invoices') return `${text} invoice melewati jatuh tempo`
+  if (item.badge === 'mikrotik-unhealthy-routers') return `${text} router bermasalah`
+  if (item.badge === 'mikrotik-failed-tasks') return `${text} tugas isolir perlu perhatian`
+  if (item.badge === 'tenant-new-submissions') return `${text} kiriman formulir baru`
+  return text
+}
+
 function samplePendingId(item: MenuItem): string {
   return item.badge === 'notification-failed' ? dummySidebarBadgePending[item.badge] : ''
 }
-// Badge contoh (bukan data nyata): hanya bila flag dummy aktif.
+// Badge contoh (bukan data nyata): hanya bila flag dummy aktif di mode platform.
 function sampleBadgeCount(item: MenuItem): number {
   if (!isPlatformMode.value || !isConsoleDummyEnabled()) return 0
   if (item.badge === 'notification-failed') return dummySidebarBadges[item.badge]
   return 0
 }
 
-const sidebarGroups = useSidebarGroups()
+const platformSidebarGroups = useSidebarGroups('platform-sidebar-groups')
+const tenantSidebarGroups = useSidebarGroups('tenant-sidebar-groups')
+const activeSidebarGroups = computed(() =>
+  isPlatformMode.value ? platformSidebarGroups : tenantSidebarGroups,
+)
+
 function groupHasActiveRoute(items: (MenuItem | MenuChildItem)[]): boolean {
   return items.some(
     (item) =>
@@ -76,14 +124,12 @@ function groupHasActiveRoute(items: (MenuItem | MenuChildItem)[]): boolean {
       (Array.isArray(item.children) && groupHasActiveRoute(item.children)),
   )
 }
-// Hanya mode platform yang bisa dilipat; grup berisi route aktif selalu terbuka.
+
+// Grup yang memuat route aktif selalu terbuka agar lokasi pengguna tetap terlihat.
 function isGroupCollapsed(group: { label: string; items: MenuItem[] }): boolean {
-  return (
-    isPlatformMode.value &&
-    sidebarGroups.isCollapsed(group.label) &&
-    !groupHasActiveRoute(group.items)
-  )
+  return activeSidebarGroups.value.isCollapsed(group.label) && !groupHasActiveRoute(group.items)
 }
+
 function groupId(label: string) {
   return `sidebar-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 }
@@ -96,7 +142,7 @@ function hasChildren(
 
 const visibleGroups = computed(() => {
   const groups = filterMenuByEntitlement(
-    route.path.startsWith('/platform') ? platformMenuGroups : customerMenuGroups,
+    isPlatformMode.value ? platformMenuGroups : customerMenuGroups,
     isFeatureHidden,
   )
   return filterMenuByPermission(groups, auth.user?.permissions ?? [])
@@ -105,6 +151,28 @@ const visibleGroups = computed(() => {
 function itemKey(item: MenuItem | MenuChildItem, parentKey = '') {
   return parentKey ? `${parentKey}/${item.label}` : item.label
 }
+
+// Otomatis membuka submenu bersarang yang memuat route aktif (menutup PB-16 untuk kedua mode).
+watch(
+  [() => route.name, () => route.meta?.menu, visibleGroups],
+  () => {
+    let changed = false
+    const next = new Set(openMenus.value)
+    for (const group of visibleGroups.value) {
+      for (const item of group.items) {
+        if (hasChildren(item) && groupHasActiveRoute(item.children)) {
+          const key = itemKey(item)
+          if (!next.has(key)) {
+            next.add(key)
+            changed = true
+          }
+        }
+      }
+    }
+    if (changed) openMenus.value = next
+  },
+  { immediate: true },
+)
 
 const toneTextClasses: Record<LandingMenuTone, string> = {
   sky: 'text-sky-500 dark:text-sky-400',
@@ -139,7 +207,7 @@ function isActive(item: MenuItem | MenuChildItem): boolean {
   return (
     item.route === route.name ||
     (item.route !== undefined && item.route === route.meta?.menu) ||
-    (hasChildren(item) && item.children.some((child) => child.route === route.name))
+    (hasChildren(item) && groupHasActiveRoute(item.children))
   )
 }
 
@@ -156,7 +224,7 @@ function closeMobileSidebar() {
     <div class="flex h-18 items-center justify-between border-b px-5">
       <RouterLink
         :to="{ name: isPlatformMode ? 'platform-dashboard' : 'dashboard' }"
-        class="flex min-w-0 items-center gap-3"
+        class="flex min-w-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       >
         <BrandLogo v-if="isPlatformMode" class="h-6 w-auto shrink-0" />
         <span
@@ -183,22 +251,27 @@ function closeMobileSidebar() {
         </div>
       </RouterLink>
       <button
-        class="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-900 lg:hidden"
+        type="button"
+        aria-label="Tutup menu"
+        class="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:bg-gray-900 lg:hidden"
         @click="app.sidebarOpen = false"
       >
-        <X class="size-5" />
+        <X class="size-5" aria-hidden="true" />
       </button>
     </div>
 
-    <nav class="scrollbar-soft flex-1 space-y-6 overflow-y-auto px-4 py-5 pb-6">
+    <nav
+      aria-label="Menu utama"
+      class="scrollbar-soft flex-1 space-y-6 overflow-y-auto px-4 py-5 pb-6"
+    >
       <section v-for="group in visibleGroups" :key="group.label">
         <button
-          v-if="group.label && isPlatformMode"
+          v-if="group.label"
           type="button"
-          class="mb-2 flex w-full items-center justify-between rounded-lg px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gray-500 outline-none hover:text-gray-900 focus-visible:ring-4 focus-visible:ring-indigo-100 dark:text-gray-400 dark:hover:text-white dark:focus-visible:ring-indigo-900"
+          class="mb-2 flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-gray-500 outline-none hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-gray-400 dark:hover:text-white"
           :aria-expanded="!isGroupCollapsed(group)"
           :aria-controls="groupId(group.label)"
-          @click="sidebarGroups.toggle(group.label)"
+          @click="activeSidebarGroups.toggle(group.label)"
         >
           <span>{{ group.label }}</span>
           <ChevronDown
@@ -207,34 +280,30 @@ function closeMobileSidebar() {
             aria-hidden="true"
           />
         </button>
-        <p
-          v-else-if="group.label"
-          class="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400"
-        >
-          {{ group.label }}
-        </p>
         <div v-if="!isGroupCollapsed(group)" :id="groupId(group.label)" class="space-y-1">
           <div v-for="item in group.items" :key="item.label">
             <button
               v-if="item.children?.length"
               type="button"
-              class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
+              :aria-expanded="isOpen(itemKey(item))"
+              class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-gray-600 outline-none hover:bg-gray-100 hover:text-gray-950 focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
               :class="
                 isActive(item) ? 'bg-gray-100 text-gray-950 dark:bg-gray-900 dark:text-white' : ''
               "
               @click="toggleMenu(itemKey(item))"
             >
-              <component :is="item.icon" class="size-5 shrink-0" />
+              <component :is="item.icon" class="size-5 shrink-0" aria-hidden="true" />
               <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
               <ChevronDown
                 class="size-4 shrink-0 text-gray-400 transition-transform"
                 :class="isOpen(itemKey(item)) ? 'rotate-180' : ''"
+                aria-hidden="true"
               />
             </button>
             <RouterLink
               v-else-if="item.route"
               :to="{ name: item.route }"
-              class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
+              class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 outline-none hover:bg-gray-100 hover:text-gray-950 focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
               :active-class="
                 isPlatformMode
                   ? '!bg-indigo-50 !text-indigo-600 dark:!bg-indigo-950/50'
@@ -242,14 +311,14 @@ function closeMobileSidebar() {
               "
               @click="closeMobileSidebar"
             >
-              <component :is="item.icon" class="size-5 shrink-0" />
+              <component :is="item.icon" class="size-5 shrink-0" aria-hidden="true" />
               <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
               <span
                 v-if="badgeCount(item) > 0"
-                class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white"
+                class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold tabular-nums text-white"
                 :aria-label="badgeLabel(item)"
               >
-                {{ badgeCount(item) }}
+                {{ badgeText(item) }}
               </span>
               <span
                 v-if="sampleBadgeCount(item) > 0"
@@ -270,7 +339,7 @@ function closeMobileSidebar() {
                 <RouterLink
                   v-if="child.route"
                   :to="{ name: child.route }"
-                  class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
+                  class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 outline-none hover:bg-gray-100 hover:text-gray-950 focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
                   :active-class="
                     isPlatformMode
                       ? '!bg-indigo-50 !text-indigo-600 dark:!bg-indigo-950/50'
@@ -282,6 +351,7 @@ function closeMobileSidebar() {
                     :is="child.icon || item.icon"
                     class="size-4 shrink-0"
                     :class="iconToneClass(child.tone)"
+                    aria-hidden="true"
                   />
                   <span class="min-w-0 flex-1 truncate">{{ child.label }}</span>
                 </RouterLink>
@@ -300,7 +370,7 @@ function closeMobileSidebar() {
             target="_blank"
             class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
           >
-            <ShieldQuestion class="size-4 shrink-0" />
+            <ShieldQuestion class="size-4 shrink-0" aria-hidden="true" />
             Privacy Policy
           </RouterLink>
           <RouterLink
@@ -308,20 +378,21 @@ function closeMobileSidebar() {
             target="_blank"
             class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
           >
-            <FileText class="size-4 shrink-0" />
+            <FileText class="size-4 shrink-0" aria-hidden="true" />
             Terms and Conditions
           </RouterLink>
         </div>
         <button
           type="button"
-          class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-900"
+          class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium text-gray-700 outline-none hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-900"
           @click="toggleMenu('account')"
         >
-          <UserCircle2 class="size-5" />
+          <UserCircle2 class="size-5" aria-hidden="true" />
           <span class="flex-1 text-left">Platform</span>
           <ChevronDown
             class="size-4 shrink-0 text-gray-400 transition-transform"
             :class="isOpen('account') ? 'rotate-180' : ''"
+            aria-hidden="true"
           />
         </button>
       </template>

@@ -6,8 +6,11 @@ import { createPinia, setActivePinia } from 'pinia'
 const routeState = vi.hoisted(() => ({ path: '/app/dashboard', name: 'dashboard' }))
 vi.mock('vue-router', () => ({
   useRoute: () => routeState,
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
+}))
+vi.mock('@/features/entitlements/api/entitlements.api', () => ({
+  entitlementsApi: { summary: vi.fn().mockResolvedValue([]) },
 }))
 
 import { useAuthStore } from '@/stores/auth.store'
@@ -16,14 +19,23 @@ import { useAppStore } from '@/stores/app.store'
 import { useCommandPalette as usePalette } from '@/features/platform-console/composables/useCommandPalette'
 import AppHeader from './AppHeader.vue'
 
+function mountTenantHeader(options: { attachTo?: HTMLElement; tenantId?: string } = {}) {
+  routeState.path = '/app/dashboard'
+  setActivePinia(createPinia())
+  useAuthStore().user = { name: 'Budi', email: 'b@x.id', permissions: [] } as never
+  if (options.tenantId) useTenantStore().activeTenantId = options.tenantId
+  return mount(AppHeader, {
+    attachTo: options.attachTo,
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]],
+      stubs: { RouterLink: { template: '<a><slot /></a>' } },
+    },
+  })
+}
+
 describe('AppHeader avatar menu', () => {
   it('tenant dropdown has only personal items', async () => {
-    setActivePinia(createPinia())
-    useAuthStore().user = { name: 'Budi', email: 'b@x.id', permissions: [] } as never
-    useTenantStore().activeTenantId = 'org-123'
-    const w = mount(AppHeader, {
-      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
-    })
+    const w = mountTenantHeader({ tenantId: 'org-123' })
     expect(w.text()).not.toContain('Organization ID')
     const toggle = w.findAll('button').find((b) => b.text().includes('Budi'))!
     await toggle.trigger('click')
@@ -39,7 +51,7 @@ describe('AppHeader avatar menu', () => {
   })
 })
 
-describe('AppHeader mode platform', () => {
+describe('AppHeader mode platform dan tenant', () => {
   function mountPlatform(user: Record<string, unknown>) {
     routeState.path = '/platform/dashboard'
     setActivePinia(createPinia())
@@ -81,18 +93,23 @@ describe('AppHeader mode platform', () => {
     routeState.path = '/app/dashboard'
   })
 
-  it('mode /app tidak menampilkan tombol palette', () => {
-    routeState.path = '/app/dashboard'
-    setActivePinia(createPinia())
-    useAuthStore().user = { name: 'Budi', email: 'b@x.id', permissions: [] } as never
-    const w = mount(AppHeader, {
-      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
-    })
-    expect(w.text()).not.toContain('Cari tenant, pengguna, atau menu')
-    expect(w.find('input[type="search"]').exists()).toBe(true)
+  it('mode /app menampilkan tombol Command Palette tenant dan bukan input mati', async () => {
+    usePalette().hide()
+    const w = mountTenantHeader()
+    expect(w.text()).toContain('Cari menu, kontak, deal, invoice...')
+    expect(w.find('input[type="search"]').exists()).toBe(false)
+    const btn = w.find('[data-testid="palette-trigger-mobile"]')
+    expect(btn.exists()).toBe(true)
+    expect(btn.attributes('aria-label')).toBe('Cari menu, kontak, deal, invoice...')
+    expect(btn.classes()).toContain('md:hidden')
+    expect(btn.classes()).toContain('size-11')
+    await btn.trigger('click')
+    expect(usePalette().open.value).toBe(true)
+    usePalette().hide()
   })
 
-  it('tombol ikon pencarian untuk layar kecil membuka palette dengan target sentuh 44px', async () => {
+  it('tombol ikon pencarian untuk layar kecil membuka palette platform dengan target sentuh 44px', async () => {
+    usePalette().hide()
     const w = mountPlatform({ roles: ['platform_sales'], permissions: [] })
     const btn = w.find('[data-testid="palette-trigger-mobile"]')
     expect(btn.exists()).toBe(true)
@@ -101,33 +118,14 @@ describe('AppHeader mode platform', () => {
     expect(btn.classes()).toContain('size-11')
     await btn.trigger('click')
     expect(usePalette().open.value).toBe(true)
+    usePalette().hide()
     routeState.path = '/app/dashboard'
-  })
-
-  it('tombol ikon pencarian tidak ada di mode /app', () => {
-    routeState.path = '/app/dashboard'
-    setActivePinia(createPinia())
-    useAuthStore().user = { name: 'Budi', email: 'b@x.id', permissions: [] } as never
-    const w = mount(AppHeader, {
-      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
-    })
-    expect(w.find('[data-testid="palette-trigger-mobile"]').exists()).toBe(false)
   })
 })
 
 describe('AppHeader hamburger dan Escape', () => {
-  function mountTenant() {
-    routeState.path = '/app/dashboard'
-    setActivePinia(createPinia())
-    useAuthStore().user = { name: 'Budi', email: 'b@x.id', permissions: [] } as never
-    return mount(AppHeader, {
-      attachTo: document.body,
-      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
-    })
-  }
-
   it('hamburger punya nama aksesibel dan aria-expanded', async () => {
-    const w = mountTenant()
+    const w = mountTenantHeader({ attachTo: document.body })
     const btn = w.find('[aria-label="Buka menu"]')
     expect(btn.exists()).toBe(true)
     expect(btn.attributes('aria-expanded')).toBe('false')
@@ -137,7 +135,7 @@ describe('AppHeader hamburger dan Escape', () => {
   })
 
   it('Escape menutup drawer dan mengembalikan fokus ke hamburger', async () => {
-    const w = mountTenant()
+    const w = mountTenantHeader({ attachTo: document.body })
     const app = useAppStore()
     app.sidebarOpen = true
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
@@ -148,7 +146,7 @@ describe('AppHeader hamburger dan Escape', () => {
   })
 
   it('Escape tanpa drawer terbuka tidak memindahkan fokus', async () => {
-    const w = mountTenant()
+    const w = mountTenantHeader({ attachTo: document.body })
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await w.vm.$nextTick()
     expect(document.activeElement).not.toBe(w.find('[aria-label="Buka menu"]').element)
