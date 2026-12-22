@@ -17,6 +17,7 @@ import {
 import CommandPalette from '@/features/platform-console/components/CommandPalette.vue'
 import { platformRoleLabel } from '@/features/platform-console/access'
 import { useCommandPalette } from '@/features/platform-console/composables/useCommandPalette'
+import TenantCommandPalette from '@/features/tenant-console/components/TenantCommandPalette.vue'
 import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
@@ -36,6 +37,9 @@ const roleLabel = computed(() =>
   isPlatformMode.value ? platformRoleLabel(auth.user?.roles) : null,
 )
 const palette = useCommandPalette()
+const palettePlaceholder = computed(() =>
+  isPlatformMode.value ? 'Cari tenant, pengguna, atau menu' : 'Cari menu, kontak, deal, invoice...',
+)
 const canSeeEmailAccounts = computed(() => auth.can('email.read'))
 
 const accountMenuOpen = ref(false)
@@ -81,43 +85,33 @@ onBeforeUnmount(() => {
     <button
       ref="menuButtonRef"
       type="button"
-      class="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-900 lg:hidden"
+      class="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:bg-gray-900 lg:hidden"
       aria-label="Buka menu"
       :aria-expanded="app.sidebarOpen ? 'true' : 'false'"
       @click="app.sidebarOpen = true"
     >
-      <Menu class="size-5" />
+      <Menu class="size-5" aria-hidden="true" />
     </button>
 
     <button
-      v-if="isPlatformMode"
       type="button"
-      class="hidden max-w-md flex-1 items-center gap-2 rounded-lg border bg-gray-50 px-3 py-2 text-left text-sm text-gray-500 hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800 md:flex"
-      aria-label="Cari tenant, pengguna, atau menu"
+      class="hidden max-w-md flex-1 items-center gap-2 rounded-lg border bg-gray-50 px-3 py-2 text-left text-sm text-gray-500 outline-none hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand-500 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 md:flex"
+      :aria-label="palettePlaceholder"
       @click="palette.show()"
     >
-      <Search class="size-4 text-gray-400" aria-hidden="true" />
-      <span class="flex-1">Cari tenant, pengguna, atau menu</span>
+      <Search class="size-4 shrink-0 text-gray-400" aria-hidden="true" />
+      <span class="flex-1 truncate">{{ palettePlaceholder }}</span>
       <kbd class="rounded border px-1.5 text-xs text-gray-400">Ctrl K</kbd>
     </button>
     <button
-      v-if="isPlatformMode"
       type="button"
       data-testid="palette-trigger-mobile"
-      class="grid size-11 shrink-0 place-items-center rounded-lg border bg-gray-50 text-gray-500 hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800 md:hidden"
-      aria-label="Cari tenant, pengguna, atau menu"
+      class="grid size-11 shrink-0 place-items-center rounded-lg border bg-gray-50 text-gray-500 outline-none hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand-500 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 md:hidden"
+      :aria-label="palettePlaceholder"
       @click="palette.show()"
     >
       <Search class="size-5" aria-hidden="true" />
     </button>
-    <label v-else class="relative hidden max-w-md flex-1 md:block">
-      <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
-      <input
-        type="search"
-        placeholder="Cari customer, deal, atau kontak..."
-        class="w-full rounded-lg border bg-gray-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 dark:bg-gray-900"
-      />
-    </label>
 
     <div class="ml-auto flex items-center gap-3">
       <span
@@ -211,5 +205,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <CommandPalette v-if="isPlatformMode" />
+    <TenantCommandPalette v-else />
   </header>
 </template>

@@ -1,15 +1,24 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="TKey extends string = string">
 import type { RouteLocationRaw } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
-import type { ActionItem, ActionKey } from '../../dashboard-format'
 import DummyDataBadge from '../DummyDataBadge.vue'
 
+export interface ActionListItem<K extends string = string> {
+  key: K
+  text: string
+  actionLabel: string
+  destination: string
+  status: 'loading' | 'error' | 'ready'
+  severity?: 'critical' | 'warning'
+  sample?: string
+}
+
 defineProps<{
-  items: ActionItem[]
+  items: ActionListItem<TKey>[]
   allClear: boolean
-  links: Partial<Record<ActionKey, RouteLocationRaw>>
+  links: Partial<Record<TKey, RouteLocationRaw>>
 }>()
-defineEmits<{ retry: [key: ActionKey] }>()
+defineEmits<{ retry: [key: TKey] }>()
 </script>
 
 <template>
@@ -33,7 +42,12 @@ defineEmits<{ retry: [key: ActionKey] }>()
       <div v-else class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 items-start gap-3">
           <span
-            class="mt-1.5 size-2 shrink-0 rounded-full bg-amber-500 dark:bg-amber-400"
+            class="mt-1.5 size-2 shrink-0 rounded-full"
+            :class="
+              item.severity === 'critical'
+                ? 'bg-red-600 dark:bg-red-400'
+                : 'bg-amber-500 dark:bg-amber-400'
+            "
             aria-hidden="true"
           />
           <div class="min-w-0">
@@ -47,7 +61,7 @@ defineEmits<{ retry: [key: ActionKey] }>()
         <RouterLink
           v-if="links[item.key]"
           :to="links[item.key]!"
-          class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 outline-none hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:ring-offset-gray-900"
+          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 outline-none hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:ring-offset-gray-900 sm:min-h-0"
           >{{ item.actionLabel }}</RouterLink
         >
       </div>

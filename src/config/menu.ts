@@ -6,7 +6,6 @@ import {
   CreditCard,
   ClipboardList,
   FileClock,
-  FileMinus,
   FileSignature,
   FileText,
   Flag,
@@ -22,8 +21,8 @@ import {
   Package,
   Plug,
   Receipt,
+  ReceiptText,
   RefreshCw,
-  RotateCcw,
   Send,
   Router as RouterIcon,
   Settings,
@@ -40,8 +39,16 @@ import {
 } from 'lucide-vue-next'
 
 import { buildFinanceMenuItems } from '@/features/finance/config/finance-menu'
-import { buildLandingManagementMenuItems } from '@/features/landing/builder/config/landing-menu'
 import type { Permission } from '@/types/auth'
+
+export type SidebarBadgeKey =
+  | 'social-open-reports'
+  | 'notification-failed'
+  | 'payout-pending'
+  | 'tenant-overdue-invoices'
+  | 'mikrotik-unhealthy-routers'
+  | 'mikrotik-failed-tasks'
+  | 'tenant-new-submissions'
 
 export interface MenuItem {
   label: string
@@ -55,7 +62,7 @@ export interface MenuItem {
   // is hidden for the tenant.
   feature?: string | string[]
   // Which live counter the sidebar shows as a badge next to the label.
-  badge?: 'social-open-reports' | 'notification-failed' | 'payout-pending'
+  badge?: SidebarBadgeKey
 }
 
 export interface MenuChildItem {
@@ -342,23 +349,8 @@ export const platformRoutePermissions: Record<string, Permission | Permission[]>
   return out
 })()
 
-// Landing sub-pages follow landing.enabled, except Domains which is gated by domain.enabled
-// on the backend (organization domain service) and must stay reachable on its own, and
-// Invoice Halaman which only workspaces allowed to sell pages (landing.page_activation) get.
-const LANDING_CHILD_FEATURE: Record<string, string> = {
-  'landing-pages-domains': 'domain.enabled',
-  'landing-pages-invoices': 'landing.page_activation',
-}
-
-function tagCustomerLandingChildren(children: MenuChildItem[]): MenuChildItem[] {
-  return children.map((child) => ({
-    ...child,
-    feature: LANDING_CHILD_FEATURE[child.route ?? ''] ?? 'landing.enabled',
-  }))
-}
-
 // Menu kartu organisasi (kiri-bawah sidebar workspace): langganan, tagihan platform ke tenant, dan
-// saldo/rekening. Dipisah dari group Billing yang khusus piutang tenant ke pelanggannya.
+// saldo/rekening. Dipisah dari grup Penagihan yang khusus piutang tenant ke pelanggannya.
 export const customerOrganizationMenuItems: MenuChildItem[] = [
   { label: 'Langganan & pemakaian', route: 'billing', icon: CreditCard },
   {
@@ -377,31 +369,17 @@ export const customerOrganizationMenuItems: MenuChildItem[] = [
 
 export const customerMenuGroups: MenuGroup[] = [
   {
-    label: 'Workspace',
+    label: '',
     items: [
       {
-        label: 'Landing Page',
-        route: 'landing-pages',
-        icon: Globe,
-        children: tagCustomerLandingChildren(buildLandingManagementMenuItems('landing-pages')),
-      },
-      { label: 'Team & Roles', route: 'users', icon: ShieldCheck, permission: 'user.read' },
-      { label: 'Area Layanan', route: 'service-areas', icon: MapPin },
-    ],
-  },
-  {
-    label: 'Storage',
-    items: [
-      {
-        label: 'Files',
-        route: 'storage',
-        icon: HardDrive,
-        permission: 'storage.object.read',
+        label: 'Beranda',
+        route: 'dashboard',
+        icon: LayoutDashboard,
       },
     ],
   },
   {
-    label: 'CRM',
+    label: 'Penjualan',
     items: [
       {
         label: 'Leads',
@@ -411,47 +389,35 @@ export const customerMenuGroups: MenuGroup[] = [
         permission: 'lead.read',
       },
       {
-        label: 'Contacts',
-        route: 'crm-contacts',
-        feature: 'crm.enabled',
-        icon: Users,
-        permission: 'contact.read',
-      },
-      {
-        label: 'Companies',
-        route: 'crm-companies',
-        feature: 'crm.enabled',
-        icon: Building2,
-        permission: 'company.read',
-      },
-      {
-        label: 'Deals',
+        label: 'Deal',
         route: 'crm-deals',
         feature: 'crm.enabled',
         icon: Waypoints,
         permission: 'deal.read',
       },
       {
-        label: 'Pipelines',
-        route: 'crm-pipelines',
+        label: 'Kontak',
+        route: 'crm-contacts',
         feature: 'crm.enabled',
-        icon: Waypoints,
-        permission: 'pipeline.read',
+        icon: Users,
+        permission: 'contact.read',
       },
       {
-        label: 'Activities',
+        label: 'Perusahaan',
+        route: 'crm-companies',
+        feature: 'crm.enabled',
+        icon: Building2,
+        permission: 'company.read',
+      },
+      {
+        label: 'Aktivitas',
         route: 'crm-activities',
         feature: 'crm.enabled',
         icon: FileClock,
         permission: 'activity.read',
       },
-    ],
-  },
-  {
-    label: 'Sales',
-    items: [
       {
-        label: 'Produk',
+        label: 'Produk & Paket',
         route: 'crm-products',
         // Backend: /app/catalog mewajibkan salah satu dari kedua fitur ini.
         feature: ['crm.enabled', 'receivable.enabled'],
@@ -459,21 +425,21 @@ export const customerMenuGroups: MenuGroup[] = [
         permission: 'catalog_product.read',
       },
       {
-        label: 'Quotations',
+        label: 'Quotation',
         route: 'crm-quotations',
         feature: 'crm.enabled',
         icon: FileText,
         permission: 'quotation.read',
       },
       {
-        label: 'Sales Orders',
+        label: 'Sales Order',
         route: 'sales-orders',
         feature: 'crm.enabled',
         icon: ClipboardList,
         permission: 'sales_order.read',
       },
       {
-        label: 'Contracts',
+        label: 'Kontrak',
         route: 'contracts',
         feature: 'receivable.enabled',
         icon: FileSignature,
@@ -482,49 +448,29 @@ export const customerMenuGroups: MenuGroup[] = [
     ],
   },
   {
-    label: 'Billing',
+    label: 'Penagihan',
     items: [
       {
-        label: 'Invoices',
+        label: 'Invoice',
         route: 'billing-invoices',
         feature: 'receivable.enabled',
         icon: Receipt,
         permission: 'invoice.read',
+        badge: 'tenant-overdue-invoices',
       },
       {
-        label: 'Payments',
+        label: 'Pembayaran',
         route: 'billing-payments',
         feature: 'receivable.enabled',
         icon: Wallet,
         permission: 'invoice.read',
       },
       {
-        label: 'Recurring Billing',
+        label: 'Tagihan Berulang',
         route: 'billing-recurring',
         feature: 'receivable.enabled',
         icon: RefreshCw,
         permission: 'contract.read',
-      },
-      {
-        label: 'Credit Notes',
-        route: 'billing-credit-notes',
-        feature: 'receivable.enabled',
-        icon: FileMinus,
-        description: 'Belum tersedia — placeholder sampai modul backend Credit Notes dibangun.',
-      },
-      {
-        label: 'Refunds',
-        route: 'billing-refunds',
-        feature: 'receivable.enabled',
-        icon: RotateCcw,
-        description: 'Belum tersedia — placeholder sampai modul backend Refunds dibangun.',
-      },
-      {
-        label: 'Pengaturan',
-        route: 'billing-receivable-settings',
-        feature: 'receivable.enabled',
-        icon: Settings2,
-        permission: 'invoice.read',
       },
     ],
   },
@@ -544,6 +490,7 @@ export const customerMenuGroups: MenuGroup[] = [
         icon: RouterIcon,
         permission: 'mikrotik_router.read',
         feature: 'mikrotik.enabled',
+        badge: 'mikrotik-unhealthy-routers',
       },
       {
         label: 'Akun PPPoE',
@@ -558,41 +505,129 @@ export const customerMenuGroups: MenuGroup[] = [
         icon: ShieldOff,
         permission: 'mikrotik_task.read',
         feature: 'mikrotik.enabled',
+        badge: 'mikrotik-failed-tasks',
       },
     ],
   },
   {
-    label: 'Integrations',
+    label: 'Situs & File',
     items: [
       {
-        label: 'Integrations',
+        label: 'Halaman',
+        route: 'landing-pages-pages',
+        feature: 'landing.enabled',
+        icon: FileText,
+      },
+      {
+        label: 'Konten',
+        route: 'landing-pages-content',
+        feature: 'landing.enabled',
+        icon: Layers3,
+      },
+      {
+        label: 'Domain',
+        route: 'landing-pages-domains',
+        feature: 'domain.enabled',
+        icon: Globe,
+      },
+      {
+        label: 'Kiriman Formulir',
+        route: 'landing-pages-submissions',
+        feature: 'landing.enabled',
+        icon: Inbox,
+        permission: 'landing.submission.read',
+        badge: 'tenant-new-submissions',
+      },
+      {
+        label: 'Invoice Halaman',
+        route: 'landing-pages-invoices',
+        feature: 'landing.page_activation',
+        icon: ReceiptText,
+        permission: 'landing.page.update',
+      },
+      {
+        label: 'File & Media',
+        route: 'storage',
+        icon: HardDrive,
+        permission: 'storage.object.read',
+      },
+    ],
+  },
+  {
+    label: 'Pengaturan',
+    items: [
+      {
+        label: 'Tim & Peran',
+        route: 'users',
+        icon: ShieldCheck,
+        permission: 'user.read',
+      },
+      {
+        label: 'Area Layanan',
+        route: 'service-areas',
+        icon: MapPin,
+      },
+      {
+        label: 'Kanal Komunikasi',
+        icon: MessageCircle,
+        children: [
+          {
+            label: 'WhatsApp',
+            route: 'whatsapp',
+            feature: 'whatsapp.enabled',
+            icon: MessageCircle,
+            permission: 'whatsapp.session.read',
+          },
+          {
+            label: 'Akun Email',
+            route: 'email-accounts',
+            // Backend: /app/mailboxes mewajibkan salah satu dari kedua fitur ini.
+            feature: ['crm.enabled', 'receivable.enabled'],
+            icon: Mail,
+            permission: 'email.read',
+          },
+        ],
+      },
+      {
+        label: 'Penjualan',
+        icon: Settings,
+        children: [
+          {
+            label: 'Pipeline',
+            route: 'crm-pipelines',
+            feature: 'crm.enabled',
+            icon: Waypoints,
+            permission: 'pipeline.read',
+          },
+          {
+            label: 'Pengaturan CRM',
+            route: 'crm-settings',
+            feature: 'crm.enabled',
+            icon: Settings2,
+            permission: 'crm_settings.update',
+          },
+        ],
+      },
+      {
+        label: 'Penagihan',
+        route: 'billing-receivable-settings',
+        feature: 'receivable.enabled',
+        icon: Settings2,
+        permission: 'invoice.read',
+      },
+      {
+        label: 'Integrasi',
         route: 'crm-integrations',
         feature: 'crm.enabled',
         icon: Plug,
         permission: 'integration.read',
       },
-      {
-        label: 'WhatsApp',
-        route: 'whatsapp',
-        feature: 'whatsapp.enabled',
-        icon: MessageCircle,
-        permission: 'whatsapp.session.read',
-      },
-      {
-        label: 'Pengaturan CRM',
-        route: 'crm-settings',
-        feature: 'crm.enabled',
-        icon: Settings2,
-        permission: 'crm_settings.update',
-      },
-      {
-        label: 'Akun Email',
-        route: 'email-accounts',
-        // Backend: /app/mailboxes mewajibkan salah satu dari kedua fitur ini.
-        feature: ['crm.enabled', 'receivable.enabled'],
-        icon: Mail,
-        permission: 'email.read',
-      },
     ],
   },
 ]
+
+export const customerRoutePermissions: Record<string, Permission | Permission[]> = (() => {
+  const out: Record<string, Permission | Permission[]> = {}
+  for (const group of customerMenuGroups) collectRoutePermissions(group.items, out)
+  return out
+})()
