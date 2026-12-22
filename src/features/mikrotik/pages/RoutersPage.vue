@@ -13,9 +13,11 @@ import { useToast } from '@/components/ui/toast'
 import {
   useCheckRouterMutation,
   useDeleteRouterMutation,
+  useEnableRouterVpnMutation,
   useRouterQuery,
   useRoutersQuery,
   useSetupCleanupMutation,
+  useVpnConfigQuery,
   useVpnScriptMutation,
 } from '@/features/mikrotik/api/mikrotik.queries'
 import AllowlistHealthWarning from '@/features/mikrotik/components/AllowlistHealthWarning.vue'
@@ -45,6 +47,9 @@ const canUpdate = computed(() => auth.can('mikrotik_router.update'))
 const canDelete = computed(() => auth.can('mikrotik_router.delete'))
 const canSetup = computed(() => auth.can('mikrotik_router.setup'))
 
+const vpnConfigQuery = useVpnConfigQuery(canUpdate)
+const vpnEnabled = computed(() => Boolean(vpnConfigQuery.data.value?.enabled))
+
 const page = ref(1)
 const perPage = ref(20)
 watch(perPage, () => (page.value = 1))
@@ -65,6 +70,8 @@ const total = computed(() => listQuery.data.value?.meta?.total ?? 0)
 const ACTION_DESCRIPTIONS = {
   edit: 'Ganti nama, host, port, atau kredensial router.',
   vpnEdit: 'Ganti nama atau kredensial API router VPN.',
+  vpnMigrate:
+    'Sambungkan router ini lewat VPN hub (OpenVPN/WireGuard) tanpa menghapus secret atau setup isolir.',
   vpnScript:
     'Buat kredensial dan script VPN baru. Sambungan router ini putus sampai script baru ditempel.',
   cleanup:
@@ -80,6 +87,12 @@ function menuItemsFor(r: Router): RowActionItem[] {
       key: 'edit',
       label: 'Ubah',
       description: r.vpn ? ACTION_DESCRIPTIONS.vpnEdit : ACTION_DESCRIPTIONS.edit,
+    })
+  if (canUpdate.value && !r.vpn && vpnEnabled.value)
+    items.push({
+      key: 'vpn-migrate',
+      label: 'Pindah ke VPN',
+      description: ACTION_DESCRIPTIONS.vpnMigrate,
     })
   if (canUpdate.value && r.vpn)
     items.push({
@@ -101,6 +114,7 @@ function menuItemsFor(r: Router): RowActionItem[] {
 
 function onRowAction(r: Router, key: string) {
   if (key === 'edit') openEdit(r)
+  else if (key === 'vpn-migrate') openMigrateVpn(r)
   else if (key === 'vpn-script') openRotate(r)
   else if (key === 'cleanup') cleanupTarget.value = r
   else if (key === 'delete') openDelete(r)
@@ -109,6 +123,7 @@ function onRowAction(r: Router, key: string) {
 const checkMutation = useCheckRouterMutation()
 const deleteMutation = useDeleteRouterMutation()
 const cleanupMutation = useSetupCleanupMutation()
+const enableVpnMutation = useEnableRouterVpnMutation()
 const vpnScriptMutation = useVpnScriptMutation()
 const checkingId = ref('')
 
@@ -295,7 +310,8 @@ async function confirmDelete() {
   }
 }
 
-// --- rotate VPN script ---
+// --- migrate / rotate VPN script ---
+const vpnDialogMode = ref<'rotate' | 'migrate'>('rotate')
 const rotateTarget = ref<Router | null>(null)
 const rotateVersion = ref<RouterOsVersion>('v7')
 const rotateProtocol = ref<VpnProtocol>('wireguard')
@@ -305,11 +321,25 @@ const rotatedVersion = ref<RouterOsVersion>('v7')
 const rotatedConnected = ref(false)
 const confirmCloseRotated = ref(false)
 
+const vpnDialogPending = computed(
+  () => vpnScriptMutation.isPending.value || enableVpnMutation.isPending.value,
+)
+
 function openRotate(r: Router) {
+  vpnDialogMode.value = 'rotate'
   rotateTarget.value = r
   rotateVersion.value = routerVpnVersion(r)
   rotateProtocol.value = rotateVersion.value === 'v6' ? 'openvpn' : (r.vpn?.protocol ?? 'wireguard')
   rotatePort.value = String(r.port || 8728)
+}
+
+function openMigrateVpn(r: Router) {
+  formOpen.value = false
+  vpnDialogMode.value = 'migrate'
+  rotateTarget.value = r
+  rotateVersion.value = r.routeros_version?.startsWith('6') ? 'v6' : 'v7'
+  rotateProtocol.value = rotateVersion.value === 'v6' ? 'openvpn' : 'wireguard'
+  rotatePort.value = r.api_type === 'binary' && !r.use_tls && r.port > 0 ? String(r.port) : '8728'
 }
 
 watch(rotateVersion, (v) => {
@@ -318,18 +348,20 @@ watch(rotateVersion, (v) => {
 
 async function confirmRotate() {
   const target = rotateTarget.value
-  if (!target || vpnScriptMutation.isPending.value) return
+  if (!target || vpnDialogPending.value) return
   try {
     const parsedPort = Number(rotatePort.value)
     const version = rotateVersion.value
-    const result = await vpnScriptMutation.mutateAsync({
-      id: target.id,
-      payload: {
-        version,
-        protocol: version === 'v6' ? 'openvpn' : rotateProtocol.value,
-        port: Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : undefined,
-      },
-    })
+    const payload = {
+      version,
+      protocol: version === 'v6' ? ('openvpn' as const) : rotateProtocol.value,
+      port: Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : undefined,
+    }
+    const result =
+      vpnDialogMode.value === 'migrate'
+        ? await enableVpnMutation.mutateAsync({ id: target.id, payload })
+        : await vpnScriptMutation.mutateAsync({ id: target.id, payload })
+    enableVpnMutation.reset()
     vpnScriptMutation.reset()
     rotateTarget.value = null
     rotatedVersion.value = version
@@ -509,6 +541,7 @@ function onRotatedDone() {
       @close="formOpen = false"
       @saved="onSaved"
       @vpn-done="onVpnDone"
+      @migrate-vpn="openMigrateVpn"
     />
     <SetupPlanModal
       v-if="setupTarget"
@@ -531,11 +564,15 @@ function onRotatedDone() {
 
     <ConfirmDialog
       :open="Boolean(rotateTarget)"
-      title="Buat script VPN baru"
-      message="Sambungan router ini putus sampai script baru ditempel. Kredensial VPN dan user API lama akan diganti."
-      confirm-label="Buat script baru"
-      tone="danger"
-      :loading="vpnScriptMutation.isPending.value"
+      :title="vpnDialogMode === 'migrate' ? 'Pindah router ke VPN' : 'Buat script VPN baru'"
+      :message="
+        vpnDialogMode === 'migrate'
+          ? 'Router akan dihubungkan lewat VPN hub Zyad. Alamat host, user API, dan TLS akan diganti otomatis, sedangkan secret pelanggan dan setup isolir tetap dipertahankan.'
+          : 'Sambungan router ini putus sampai script baru ditempel. Kredensial VPN dan user API lama akan diganti.'
+      "
+      :confirm-label="vpnDialogMode === 'migrate' ? 'Buat script VPN' : 'Buat script baru'"
+      :tone="vpnDialogMode === 'migrate' ? 'default' : 'danger'"
+      :loading="vpnDialogPending"
       @confirm="confirmRotate"
       @cancel="rotateTarget = null"
     >

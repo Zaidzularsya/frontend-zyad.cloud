@@ -146,6 +146,19 @@ describe('mikrotikApi.vpn', () => {
     })
   })
 
+  it('enable memanggil POST /app/mikrotik/routers/:id/vpn', async () => {
+    const result = { router: { id: 'r1' }, script: ':put enabled' }
+    mocked.post.mockResolvedValue({ data: { data: result } })
+    await expect(
+      mikrotikApi.vpn.enable('r1', { version: 'v6', protocol: 'openvpn', port: 8728 }),
+    ).resolves.toEqual(result)
+    expect(mocked.post).toHaveBeenCalledWith('/app/mikrotik/routers/r1/vpn', {
+      version: 'v6',
+      protocol: 'openvpn',
+      port: 8728,
+    })
+  })
+
   it('script memanggil POST /app/mikrotik/routers/:id/vpn/script', async () => {
     const result = { router: { id: 'r1' }, script: ':put rotated' }
     mocked.post.mockResolvedValue({ data: { data: result } })

@@ -103,6 +103,15 @@ export function useCreateVpnRouterMutation() {
   })
 }
 
+export function useEnableRouterVpnMutation() {
+  const invalidate = useInvalidateMikrotik()
+  return useMutation({
+    mutationFn: (v: { id: string; payload: VpnScriptPayload }) =>
+      mikrotikApi.vpn.enable(v.id, v.payload),
+    onSuccess: invalidate,
+  })
+}
+
 export function useVpnScriptMutation() {
   const invalidate = useInvalidateMikrotik()
   return useMutation({

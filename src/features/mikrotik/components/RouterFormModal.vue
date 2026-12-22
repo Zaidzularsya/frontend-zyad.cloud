@@ -26,6 +26,7 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'saved', router: Router): void
   (e: 'vpn-done', router: Router): void
+  (e: 'migrate-vpn', router: Router): void
 }>()
 
 const createMutation = useCreateRouterMutation()
@@ -35,8 +36,11 @@ const vpnScriptMutation = useVpnScriptMutation()
 const isEdit = computed(() => Boolean(props.router))
 const isVpnEdit = computed(() => Boolean(props.router?.vpn))
 
-const vpnConfigQuery = useVpnConfigQuery(computed(() => props.open && !isEdit.value))
+const vpnConfigQuery = useVpnConfigQuery(computed(() => props.open && !isVpnEdit.value))
 const vpnEnabled = computed(() => Boolean(!isEdit.value && vpnConfigQuery.data.value?.enabled))
+const canMigrateToVpn = computed(() =>
+  Boolean(isEdit.value && !isVpnEdit.value && vpnConfigQuery.data.value?.enabled),
+)
 
 const mode = ref<'vpn' | 'public'>('vpn')
 const vpnResult = ref<VpnScriptResult | null>(null)
@@ -305,6 +309,23 @@ async function submit() {
           <span class="font-medium">Buat script baru</span> bila ingin mengganti port API atau
           kredensial VPN.
         </p>
+        <div
+          v-if="canMigrateToVpn && props.router"
+          class="flex flex-col gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700 sm:flex-row sm:items-center sm:justify-between dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-300"
+        >
+          <p>
+            Ingin menyambungkan router ini lewat OpenVPN atau WireGuard Zyad? Secret pelanggan dan
+            setup isolir tetap aman.
+          </p>
+          <BaseButton
+            type="button"
+            variant="secondary"
+            class="min-h-11 shrink-0"
+            @click="emit('migrate-vpn', props.router)"
+          >
+            Pindah ke VPN
+          </BaseButton>
+        </div>
         <div v-if="!isVpnEdit" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="sm:col-span-2">
             <TextField v-model="form.host" name="host" label="Host / IP" placeholder="10.0.0.1" />

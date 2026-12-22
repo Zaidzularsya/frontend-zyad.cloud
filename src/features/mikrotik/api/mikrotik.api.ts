@@ -82,6 +82,10 @@ export const mikrotikApi = {
     config: () => http.get<Envelope<VpnConfig>>(`${BASE}/vpn`).then((r) => r.data.data),
     createRouter: (payload: CreateVpnRouterPayload) =>
       http.post<Envelope<VpnScriptResult>>(`${BASE}/routers/vpn`, payload).then((r) => r.data.data),
+    enable: (id: string, payload: VpnScriptPayload) =>
+      http
+        .post<Envelope<VpnScriptResult>>(`${BASE}/routers/${id}/vpn`, payload)
+        .then((r) => r.data.data),
     script: (id: string, payload: VpnScriptPayload) =>
       http
         .post<Envelope<VpnScriptResult>>(`${BASE}/routers/${id}/vpn/script`, payload)

@@ -173,6 +173,35 @@ describe('RouterFormModal', () => {
     expect(document.body.textContent).toContain('Isi ke kolom Fingerprint')
   })
 
+  it('offers Pindah ke VPN when editing a non-VPN router and VPN is enabled', async () => {
+    const legacy = routerFixture({
+      id: 'r-legacy',
+      name: 'VoucherMikrotik',
+      host: '10.0.9.3',
+      routeros_version: '6.49.10 (long-term)',
+      vpn: null,
+    })
+    mountForm(legacy)
+    await flushPromises()
+    expect(
+      Array.from(document.body.querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Pindah ke VPN',
+      ),
+    ).toBeUndefined()
+
+    document.body.innerHTML = ''
+    vi.mocked(mikrotikApi.vpn.config).mockResolvedValue({ enabled: true })
+    const w = mountForm(legacy)
+    await flushPromises()
+    const migrateBtn = Array.from(document.body.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Pindah ke VPN',
+    )
+    expect(migrateBtn).toBeDefined()
+    migrateBtn?.click()
+    await flushPromises()
+    expect(w.emitted('migrate-vpn')).toEqual([[legacy]])
+  })
+
   it('hides host, port, and TLS fields and omits them from PATCH when editing a VPN router', async () => {
     mountForm(
       routerFixture({

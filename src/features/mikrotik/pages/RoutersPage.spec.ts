@@ -22,7 +22,13 @@ vi.mock('@/features/mikrotik/api/mikrotik.api', () => ({
     },
     setup: { preview: vi.fn(), apply: vi.fn(), cleanup: vi.fn(), allowlistHealth: vi.fn() },
     secrets: { list: vi.fn() },
-    vpn: { config: vi.fn(), createRouter: vi.fn(), script: vi.fn(), cleanupScript: vi.fn() },
+    vpn: {
+      config: vi.fn(),
+      createRouter: vi.fn(),
+      enable: vi.fn(),
+      script: vi.fn(),
+      cleanupScript: vi.fn(),
+    },
   },
 }))
 
@@ -105,6 +111,16 @@ describe('RoutersPage', () => {
       .mockReset()
       .mockResolvedValue({ total: 4, unresolved: 0 })
     vi.mocked(mikrotikApi.vpn.config).mockReset().mockResolvedValue({ enabled: false })
+    vi.mocked(mikrotikApi.vpn.enable)
+      .mockReset()
+      .mockResolvedValue({
+        router: routerFixture({
+          id: 'r1',
+          host: '198.18.0.10',
+          vpn: { protocol: 'openvpn', connected: false },
+        }),
+        script: ':put migrated-script',
+      })
     vi.mocked(mikrotikApi.vpn.script)
       .mockReset()
       .mockResolvedValue({
@@ -475,6 +491,54 @@ describe('RoutersPage', () => {
         ?.click()
       await flushPromises()
       expect(menuLabels()).not.toContain('Buat script baru')
+    })
+
+    it('migrates a regular v6 router to OpenVPN via Pindah ke VPN and shows the script', async () => {
+      vi.mocked(mikrotikApi.vpn.config).mockResolvedValue({ enabled: true })
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [
+          routerFixture({
+            id: 'r-v6',
+            name: 'VoucherMikrotik',
+            host: '10.0.9.3',
+            port: 8728,
+            api_type: 'binary',
+            use_tls: false,
+            routeros_version: '6.49.10 (long-term)',
+            vpn: null,
+          }),
+        ],
+        meta: { total: 1 },
+      } as never)
+      vi.mocked(mikrotikApi.routers.get).mockResolvedValue(
+        routerFixture({
+          id: 'r-v6',
+          host: '198.18.0.10',
+          vpn: { protocol: 'openvpn', connected: false },
+        }),
+      )
+      await mountPage(ALL)
+
+      await menuAction('Pindah ke VPN', 'VoucherMikrotik')
+      expect(document.body.textContent).toContain('Pindah router ke VPN')
+      expect(document.body.textContent).toContain('secret pelanggan dan setup isolir')
+      const v6Radio = document.body.querySelector<HTMLInputElement>(
+        'input[name="rotate_version"][value="v6"]',
+      )
+      expect(v6Radio?.checked).toBe(true)
+
+      find('Buat script VPN')?.click()
+      await flushPromises()
+
+      expect(mikrotikApi.vpn.enable).toHaveBeenCalledWith('r-v6', {
+        version: 'v6',
+        protocol: 'openvpn',
+        port: 8728,
+      })
+      const scriptBox = document.body.querySelector<HTMLTextAreaElement>(
+        'textarea[aria-label="Script VPN RouterOS"]',
+      )
+      expect(scriptBox?.value).toBe(':put migrated-script')
     })
 
     it('shows cleanup script in delete dialog for VPN router, and not for regular router', async () => {
