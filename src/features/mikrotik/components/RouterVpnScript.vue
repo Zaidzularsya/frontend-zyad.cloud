@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { AlertCircle, CheckCircle2, Copy, Loader2 } from 'lucide-vue-next'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
-import { useCheckRouterMutation, useRouterQuery } from '@/features/mikrotik/api/mikrotik.queries'
+import {
+  mikrotikKeys,
+  useCheckRouterMutation,
+  useRouterQuery,
+} from '@/features/mikrotik/api/mikrotik.queries'
 import type { Router, RouterOsVersion, VpnProtocol } from '@/features/mikrotik/types'
 import { checkStatusLabel, routerActionError } from '@/features/mikrotik/utils/errors'
 
@@ -34,11 +39,21 @@ const checkedOnce = ref(false)
 const checkedRouter = ref<Router | null>(null)
 const apiCheckError = ref('')
 
+const queryClient = useQueryClient()
 const checkMutation = useCheckRouterMutation()
 
 const routerIdRef = computed(() => props.routerId)
 const vpnConnected = ref(false)
 const pollInterval = computed<number | false>(() => (vpnConnected.value ? false : POLL_INTERVAL_MS))
+
+// Bersihkan cache connected=true dari sesi sebelum rotasi secara sinkron sebelum useRouterQuery membaca cache.
+function resetCachedVpnConnection() {
+  queryClient.setQueryData<Router | undefined>(mikrotikKeys.router(props.routerId), (old) =>
+    old?.vpn?.connected ? { ...old, vpn: { ...old.vpn, connected: false } } : old,
+  )
+}
+resetCachedVpnConnection()
+
 const routerQuery = useRouterQuery(routerIdRef, ref(true), pollInterval)
 
 const activeProtocol = computed<VpnProtocol>(
@@ -94,12 +109,14 @@ async function runApiCheck() {
 
 watch(
   () => props.script,
-  () => {
+  (_next, prev) => {
     copyStatus.value = 'idle'
     vpnConnected.value = false
     checkedOnce.value = false
     checkedRouter.value = null
     apiCheckError.value = ''
+    resetCachedVpnConnection()
+    if (prev !== undefined) void routerQuery.refetch()
     emit('connected-change', false)
     startWaitTimer()
   },

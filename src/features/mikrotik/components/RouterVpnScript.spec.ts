@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import RouterVpnScript from '@/features/mikrotik/components/RouterVpnScript.vue'
 import { mikrotikApi } from '@/features/mikrotik/api/mikrotik.api'
+import { mikrotikKeys } from '@/features/mikrotik/api/mikrotik.queries'
 import { routerFixture } from '@/features/mikrotik/testing/fixtures'
 import type { RouterOsVersion, VpnProtocol } from '@/features/mikrotik/types'
 
@@ -201,5 +202,44 @@ describe('RouterVpnScript', () => {
       w6.findAll('button').find((b) => b.text().trim() === 'Coba lewat OpenVPN'),
     ).toBeUndefined()
     w6.unmount()
+  })
+
+  it('ignores stale cached connected=true on mount after rotation until fresh poll confirms connected', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(
+      mikrotikKeys.router('r-vpn'),
+      routerFixture({
+        id: 'r-vpn',
+        routeros_version: '7.8',
+        vpn: { protocol: 'wireguard', connected: true },
+      }),
+    )
+    vi.mocked(mikrotikApi.routers.get)
+      .mockResolvedValueOnce(
+        routerFixture({ id: 'r-vpn', vpn: { protocol: 'wireguard', connected: false } }),
+      )
+      .mockResolvedValue(
+        routerFixture({ id: 'r-vpn', vpn: { protocol: 'wireguard', connected: true } }),
+      )
+    vi.mocked(mikrotikApi.routers.check).mockResolvedValue(
+      routerFixture({
+        id: 'r-vpn',
+        routeros_version: '7.8',
+        last_check_status: 'ok',
+        vpn: { protocol: 'wireguard', connected: true },
+      }),
+    )
+
+    const { w } = await mountScript({ routerId: 'r-vpn' }, queryClient)
+    // Stale cache must NOT trigger API check or stop polling before script is pasted.
+    expect(mikrotikApi.routers.check).not.toHaveBeenCalled()
+    expect(w.text()).toContain('Menunggu router tersambung')
+
+    // Next 5s poll returns fresh connected=true -> now API check runs once.
+    await vi.advanceTimersByTimeAsync(5_000)
+    await flushPromises()
+    expect(mikrotikApi.routers.check).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain('Tersambung · RouterOS 7.8')
+    w.unmount()
   })
 })

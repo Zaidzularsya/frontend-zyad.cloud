@@ -44,6 +44,7 @@ const canMigrateToVpn = computed(() =>
 
 const mode = ref<'vpn' | 'public'>('vpn')
 const vpnResult = ref<VpnScriptResult | null>(null)
+const vpnScriptVersion = ref<RouterOsVersion>('v7')
 const vpnConnected = ref(false)
 const confirmCloseOpen = ref(false)
 const retryError = ref('')
@@ -72,6 +73,7 @@ function pinFingerprint() {
 
 function clearVpnState() {
   vpnResult.value = null
+  vpnScriptVersion.value = 'v7'
   vpnConnected.value = false
   confirmCloseOpen.value = false
   retryError.value = ''
@@ -108,14 +110,11 @@ const modalTitle = computed(() => {
 
 const modalWidth = computed(() => (vpnResult.value ? 'max-w-xl' : 'max-w-lg'))
 
-const vpnScriptVersion = computed<RouterOsVersion>(() =>
-  vpnResult.value ? routerVpnVersion(vpnResult.value.router) : 'v7',
-)
-
 const showVpnForm = computed(() => vpnEnabled.value && mode.value === 'vpn' && !vpnResult.value)
 
-function onVpnCreated(result: VpnScriptResult) {
+function onVpnCreated(result: VpnScriptResult, version?: RouterOsVersion) {
   vpnResult.value = result
+  vpnScriptVersion.value = version ?? routerVpnVersion(result.router)
   vpnConnected.value = false
   confirmCloseOpen.value = false
   retryError.value = ''
@@ -132,6 +131,8 @@ async function retryOpenVpn() {
     })
     vpnScriptMutation.reset()
     vpnResult.value = next
+    // Fallback OpenVPN hanya dipicu dari router v7; pertahankan v7 walau routeros_version belum terdeteksi.
+    vpnScriptVersion.value = 'v7'
     vpnConnected.value = false
   } catch (error) {
     retryError.value = routerActionError(error)

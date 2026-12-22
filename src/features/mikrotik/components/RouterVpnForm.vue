@@ -8,7 +8,7 @@ import type { RouterOsVersion, VpnScriptResult } from '@/features/mikrotik/types
 import { routerActionError } from '@/features/mikrotik/utils/errors'
 
 const emit = defineEmits<{
-  (e: 'created', result: VpnScriptResult): void
+  (e: 'created', result: VpnScriptResult, version: RouterOsVersion): void
   (e: 'cancel'): void
 }>()
 
@@ -39,7 +39,7 @@ async function submit() {
       port: parsedPort,
     })
     createVpnMutation.reset()
-    emit('created', result)
+    emit('created', result, version.value)
   } catch (error) {
     errorMessage.value = routerActionError(error)
   }

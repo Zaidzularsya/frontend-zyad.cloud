@@ -65,7 +65,7 @@ describe('RouterVpnForm', () => {
       version: 'v7',
       port: 8728,
     })
-    expect(w.emitted('created')?.[0]).toEqual([result])
+    expect(w.emitted('created')?.[0]).toEqual([result, 'v7'])
 
     const allCache = JSON.stringify(
       queryClient

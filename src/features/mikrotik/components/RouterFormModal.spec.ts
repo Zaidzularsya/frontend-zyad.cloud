@@ -343,6 +343,9 @@ describe('RouterFormModal', () => {
         'textarea[aria-label="Script VPN RouterOS"]',
       )
       expect(box?.value).toBe(':global zyS "ovpn-script"')
+      // F1 regression: v7 router falling back to OpenVPN before first check must keep label v7.
+      expect(document.body.textContent).toContain('Script RouterOS v7')
+      expect(document.body.textContent).not.toContain('Script RouterOS v6')
     } finally {
       vi.useRealTimers()
     }

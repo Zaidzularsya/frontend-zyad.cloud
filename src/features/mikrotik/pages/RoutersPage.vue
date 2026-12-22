@@ -34,7 +34,11 @@ import type {
 } from '@/features/mikrotik/types'
 import { apiErrorCode, checkStatusLabel, routerActionError } from '@/features/mikrotik/utils/errors'
 import { relativeTime } from '@/features/mikrotik/utils/format'
-import { routerVpnVersion, vpnCleanupScript } from '@/features/mikrotik/utils/vpn-cleanup-script'
+import {
+  routerVpnVersion,
+  routerVpnVersionUnknown,
+  vpnCleanupScriptForVersion,
+} from '@/features/mikrotik/utils/vpn-cleanup-script'
 import { useAuthStore } from '@/stores/auth.store'
 
 const auth = useAuthStore()
@@ -272,12 +276,17 @@ const deleteTarget = ref<Router | null>(null)
 const deleteBlocked = ref('')
 const deleteCleanupBox = ref<HTMLTextAreaElement | null>(null)
 const deleteCopyStatus = ref<'idle' | 'copied' | 'manual'>('idle')
+const deleteCleanupVersion = ref<RouterOsVersion>('v7')
+const deleteCleanupVersionUnknown = computed(() =>
+  deleteTarget.value ? routerVpnVersionUnknown(deleteTarget.value) : false,
+)
 const deleteCleanupScript = computed(() =>
-  deleteTarget.value?.vpn ? vpnCleanupScript(deleteTarget.value) : '',
+  deleteTarget.value?.vpn ? vpnCleanupScriptForVersion(deleteCleanupVersion.value) : '',
 )
 function openDelete(r: Router) {
   deleteBlocked.value = ''
   deleteCopyStatus.value = 'idle'
+  deleteCleanupVersion.value = routerVpnVersion(r)
   deleteTarget.value = r
 }
 async function copyDeleteCleanupScript() {
@@ -691,6 +700,31 @@ function onRotatedDone() {
           Untuk menghapus konfigurasi VPN buatan Zyad di router ini, jalankan script pembersih
           berikut di Winbox &gt; New Terminal:
         </p>
+        <fieldset v-if="deleteCleanupVersionUnknown" class="space-y-1">
+          <legend class="text-xs font-medium text-gray-700 dark:text-gray-300">
+            Versi RouterOS belum terdeteksi. Pilih versi router Anda:
+          </legend>
+          <div class="flex flex-wrap gap-3">
+            <label class="flex min-h-11 cursor-pointer items-center gap-2 text-xs">
+              <input
+                v-model="deleteCleanupVersion"
+                type="radio"
+                value="v7"
+                name="delete_cleanup_version"
+              />
+              RouterOS v7
+            </label>
+            <label class="flex min-h-11 cursor-pointer items-center gap-2 text-xs">
+              <input
+                v-model="deleteCleanupVersion"
+                type="radio"
+                value="v6"
+                name="delete_cleanup_version"
+              />
+              RouterOS v6
+            </label>
+          </div>
+        </fieldset>
         <textarea
           ref="deleteCleanupBox"
           readonly

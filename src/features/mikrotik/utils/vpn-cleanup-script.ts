@@ -84,9 +84,19 @@ export function routerVpnVersion(
   return 'v6'
 }
 
+// True bila router memakai OpenVPN dan belum pernah terdeteksi versi RouterOS-nya
+// (bisa v6 atau v7 cadangan OpenVPN), sehingga pengguna perlu memilih versi secara eksplisit.
+export function routerVpnVersionUnknown(router: Pick<Router, 'routeros_version' | 'vpn'>): boolean {
+  if (router.vpn?.protocol !== 'openvpn') return false
+  const v = router.routeros_version ?? ''
+  return !v.startsWith('6') && !v.startsWith('7')
+}
+
+export function vpnCleanupScriptForVersion(version: RouterOsVersion): string {
+  const major = version === 'v7' ? 7 : 6
+  return packPasteableScript(major, cleanupBody(major))
+}
+
 export function vpnCleanupScript(router: Pick<Router, 'routeros_version' | 'vpn'>): string {
-  return packPasteableScript(
-    routerVpnVersion(router) === 'v7' ? 7 : 6,
-    cleanupBody(routerVpnVersion(router) === 'v7' ? 7 : 6),
-  )
+  return vpnCleanupScriptForVersion(routerVpnVersion(router))
 }

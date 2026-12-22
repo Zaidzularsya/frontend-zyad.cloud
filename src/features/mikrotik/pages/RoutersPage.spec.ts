@@ -567,5 +567,32 @@ describe('RoutersPage', () => {
       expect(cleanupBox?.value).toContain('zyad-vpn')
       expect(cleanupBox?.value).toContain('/interface wireguard')
     })
+
+    it('lets user switch delete cleanup script to v7 for an unchecked OpenVPN router (F1)', async () => {
+      const uncheckedOvpn = routerFixture({
+        id: 'r-ovpn-new',
+        name: 'VPN-OVPN',
+        routeros_version: '',
+        vpn: { protocol: 'openvpn', connected: false },
+      })
+      vi.mocked(mikrotikApi.routers.list).mockResolvedValue({
+        data: [uncheckedOvpn],
+        meta: { total: 1 },
+      } as never)
+      await mountPage(ALL)
+
+      await menuAction('Hapus', 'VPN-OVPN')
+      const v7Radio = document.body.querySelector<HTMLInputElement>(
+        'input[name="delete_cleanup_version"][value="v7"]',
+      )
+      expect(v7Radio).not.toBeNull()
+      v7Radio!.click()
+      await flushPromises()
+      const cleanupBox = document.body.querySelector<HTMLTextAreaElement>(
+        'textarea[aria-label="Script pembersih VPN"]',
+      )
+      expect(cleanupBox?.value).toContain('RouterOS v7')
+      expect(cleanupBox?.value).toContain('/interface wireguard')
+    })
   })
 })
