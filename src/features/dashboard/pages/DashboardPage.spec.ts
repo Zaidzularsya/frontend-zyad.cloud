@@ -178,7 +178,7 @@ describe('DashboardPage', () => {
       isolated_secrets: 5,
     })
     mikrotikPreviewSummary.mockResolvedValue({ target: 4 })
-    leadsDashboard.mockResolvedValue({ created: 11 })
+    leadsDashboard.mockResolvedValue({ created: { current: 11, previous: 7 } })
     dealsList.mockResolvedValue({ data: [], meta: { total: 8 } })
     quotationsList.mockResolvedValue({ data: [], meta: { total: 3 } })
     landingSubmissions.mockResolvedValue({ data: [{ id: 's1' }, { id: 's2' }, { id: 's3' }] })
@@ -256,6 +256,8 @@ describe('DashboardPage', () => {
     expect(text).toContain('138')
     expect(text).toContain('Penjualan')
     expect(text).toContain('11')
+    expect(text).toContain('7 hari sebelumnya: 7')
+    expect(text).not.toContain('[object Object]')
     expect(text).toContain('Situs & Workspace')
     expect(text).not.toContain('Langkah awal workspace')
   })

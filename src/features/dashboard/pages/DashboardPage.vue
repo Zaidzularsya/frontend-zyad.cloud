@@ -516,8 +516,14 @@ const invoiceTone: Record<string, string> = {
         <DashboardMetric
           v-if="canLeads"
           label="Lead baru (7 hari)"
-          :value="leadsQuery.data.value === undefined ? null : String(leadsQuery.data.value)"
-          context="Masuk dalam 7 hari terakhir"
+          :value="
+            leadsQuery.data.value === undefined ? null : String(leadsQuery.data.value.current)
+          "
+          :context="
+            leadsQuery.data.value !== undefined
+              ? `7 hari sebelumnya: ${leadsQuery.data.value.previous}`
+              : 'Masuk dalam 7 hari terakhir'
+          "
           :to="{ name: 'crm-leads' }"
           :status="statusOf(leadsQuery)"
           @retry="leadsQuery.refetch()"
