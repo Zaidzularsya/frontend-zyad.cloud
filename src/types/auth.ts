@@ -1,6 +1,10 @@
 export type Permission =
   | 'platform.mail.sender.read'
   | 'platform.mail.sender.manage'
+  | 'platform.domain_registrar.read'
+  | 'platform.domain_registrar.manage'
+  | 'domain_store.read'
+  | 'domain_store.manage'
   | 'platform.product.feature.read'
   | 'platform.product.feature.manage'
   | 'user.read'

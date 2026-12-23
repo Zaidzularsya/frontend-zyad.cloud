@@ -268,6 +268,12 @@ export const platformMenuGroups: MenuGroup[] = [
     items: [
       { label: 'Tim & Peran', route: 'platform-team', icon: UsersRound, permission: 'role.read' },
       {
+        label: 'Reseller Domain',
+        route: 'platform-domain-registrar',
+        icon: Globe,
+        permission: 'platform.domain_registrar.read',
+      },
+      {
         label: 'Kanal Notifikasi',
         icon: Bell,
         children: [
