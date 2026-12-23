@@ -88,11 +88,11 @@ export const mailApi = {
     const res = await http.put<Envelope<MailTransport>>(`${BASE}/transports/${id}`, payload)
     return res.data.data
   },
-  async testTransport(id: string, to?: string): Promise<MailTestResult> {
-    const res = await http.post<Envelope<MailTestResult>>(
-      `${BASE}/transports/${id}/test`,
-      to ? { to } : {},
-    )
+  async testTransport(id: string, to?: string, fromEmail?: string): Promise<MailTestResult> {
+    const body: Record<string, string> = {}
+    if (to) body.to = to
+    if (fromEmail) body.from_email = fromEmail
+    const res = await http.post<Envelope<MailTestResult>>(`${BASE}/transports/${id}/test`, body)
     return res.data.data
   },
   async listSenders(): Promise<MailSenderSlot[]> {

@@ -69,11 +69,21 @@ describe('MailTestModal', () => {
     expect(document.body.textContent).toContain('Server SMTP')
   })
 
-  it('transport target calls testTransport with recipient', async () => {
+  it('transport target calls testTransport with recipient and optional fromEmail', async () => {
     testTransport.mockResolvedValue({ status: 'ok', message_id: 'm1' })
     await mountModal()
     await send('lain@example.test')
-    expect(testTransport).toHaveBeenCalledWith('t1', 'lain@example.test')
+    expect(testTransport).toHaveBeenCalledWith('t1', 'lain@example.test', undefined)
+
+    const fromEl = document.body.querySelector('#mtest-from') as HTMLInputElement
+    fromEl.value = 'noreply@example.test'
+    fromEl.dispatchEvent(new Event('input'))
+    await send('lain@example.test')
+    expect(testTransport).toHaveBeenLastCalledWith(
+      't1',
+      'lain@example.test',
+      'noreply@example.test',
+    )
   })
 
   it('category target calls testSender', async () => {

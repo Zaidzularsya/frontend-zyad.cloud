@@ -145,9 +145,9 @@ describe('mailErrorMessage (pesan backend khusus)', () => {
     )
   })
   it('atur pengirim kategori', () => {
-    expect(mailErrorMessage('Isi username email atau atur pengirim kategori dulu')).toBe(
-      'Isi username berupa alamat email atau atur pengirim kategori dulu sebelum uji.',
-    )
+    expect(
+      mailErrorMessage('Isi alamat pengirim uji (From) atau atur pengirim kategori sebelum uji'),
+    ).toBe('Isi alamat pengirim uji (From) atau atur pengirim kategori terlebih dahulu.')
   })
   it('gagal mengirim email uji tetap singkat, bukan penolakan SMTP', () => {
     expect(mailErrorMessage('Gagal mengirim email uji')).toBe('Gagal mengirim email uji.')
