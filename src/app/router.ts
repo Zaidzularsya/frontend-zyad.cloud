@@ -450,6 +450,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Email & Pengirim', permissions: ['platform.mail.sender.read'] },
       },
       {
+        path: 'domain-registrar',
+        name: 'platform-domain-registrar',
+        component: () => import('@/features/platform-console/pages/DomainRegistrarPage.vue'),
+        meta: { title: 'Reseller Domain', permissions: ['platform.domain_registrar.read'] },
+      },
+      {
         path: 'notification-logs',
         name: 'platform-notification-logs',
         component: () => import('@/features/notifications/pages/NotificationLogsPage.vue'),

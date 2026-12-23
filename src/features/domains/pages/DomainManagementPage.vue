@@ -17,6 +17,7 @@ import {
 import PageHeader from '@/components/common/PageHeader.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
+import DomainStoreSection from '@/features/domains/components/DomainStoreSection.vue'
 import {
   organizationDomainService,
   type DomainDNSTargets,
@@ -559,6 +560,8 @@ onMounted(refreshData)
       />
     </PageHeader>
     <QuotaLimitBanner feature-key="domain.max_domains" noun="domain" />
+
+    <DomainStoreSection v-if="!isPlatform" @domains-changed="refreshData" />
 
     <div
       v-if="errorMessage"
