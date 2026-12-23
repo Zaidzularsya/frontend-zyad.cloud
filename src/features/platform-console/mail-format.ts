@@ -55,7 +55,7 @@ const MAIL_ERROR_RULES: Array<[RegExp, string]> = [
   ],
   [
     /atur pengirim kategori/,
-    'Isi username berupa alamat email atau atur pengirim kategori dulu sebelum uji.',
+    'Isi alamat pengirim uji (From) atau atur pengirim kategori terlebih dahulu.',
   ],
   [/gagal mengirim email uji/, 'Gagal mengirim email uji.'],
   [/bukan alamat publik/, 'Host SMTP ditolak karena bukan alamat publik.'],

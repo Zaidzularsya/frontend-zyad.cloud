@@ -54,7 +54,8 @@ export function useMailMutations() {
       onSuccess: () => client.invalidateQueries({ queryKey: mailKeys.senders() }),
     }),
     testTransport: useMutation({
-      mutationFn: (v: { id: string; to?: string }) => mailApi.testTransport(v.id, v.to),
+      mutationFn: (v: { id: string; to?: string; fromEmail?: string }) =>
+        mailApi.testTransport(v.id, v.to, v.fromEmail),
       onSuccess: refreshAll,
     }),
     testSender: useMutation({

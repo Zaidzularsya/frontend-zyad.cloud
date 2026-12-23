@@ -23,6 +23,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const to = ref('')
 const toError = ref('')
+const fromEmail = ref('')
+const fromError = ref('')
 const result = ref<MailTestResult | null>(null)
 const requestError = ref('')
 const pending = ref(false)
@@ -45,6 +47,8 @@ watch(
     pending.value = false
     to.value = auth.user?.email ?? ''
     toError.value = ''
+    fromEmail.value = ''
+    fromError.value = ''
     result.value = null
     requestError.value = ''
   },
@@ -61,6 +65,12 @@ async function submit() {
     return
   }
   toError.value = ''
+  const senderFrom = props.target.kind === 'transport' ? fromEmail.value.trim() : ''
+  if (senderFrom && !EMAIL_RE.test(senderFrom)) {
+    fromError.value = 'Alamat email pengirim tidak valid'
+    return
+  }
+  fromError.value = ''
   pending.value = true
   const mySeq = ++seq
   const stale = () => mySeq !== seq || !props.open
@@ -68,7 +78,11 @@ async function submit() {
     const t = props.target
     const res =
       t.kind === 'transport'
-        ? await mutations.testTransport.mutateAsync({ id: t.id, to: recipient })
+        ? await mutations.testTransport.mutateAsync({
+            id: t.id,
+            to: recipient,
+            fromEmail: senderFrom || undefined,
+          })
         : await mutations.testSender.mutateAsync({ category: t.category, to: recipient })
     if (!stale()) result.value = res
   } catch (e) {
@@ -100,6 +114,29 @@ const INPUT =
           :aria-describedby="toError ? 'mtest-to-error' : undefined"
         />
         <p v-if="toError" id="mtest-to-error" class="mt-1 text-xs text-red-600">{{ toError }}</p>
+      </div>
+
+      <div v-if="target?.kind === 'transport'">
+        <label for="mtest-from" class="mb-1 block text-sm font-medium">
+          Kirim dari (From email, opsional)
+        </label>
+        <input
+          id="mtest-from"
+          v-model="fromEmail"
+          type="email"
+          autocomplete="off"
+          placeholder="Contoh: noreply@domain-terverifikasi.com"
+          :class="INPUT"
+          :aria-invalid="!!fromError"
+          :aria-describedby="fromError ? 'mtest-from-error mtest-from-help' : 'mtest-from-help'"
+        />
+        <p id="mtest-from-help" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          Kosongkan untuk memakai pengirim kategori aktif atau bawaan server. Isi manual bila
+          username SMTP bukan alamat email (seperti Sumopod).
+        </p>
+        <p v-if="fromError" id="mtest-from-error" class="mt-1 text-xs text-red-600">
+          {{ fromError }}
+        </p>
       </div>
 
       <div aria-live="polite" class="space-y-2 text-sm">
