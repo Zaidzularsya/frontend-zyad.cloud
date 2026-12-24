@@ -57,6 +57,7 @@ export type Permission =
   | 'contact.restore'
   | 'landing.submission.read'
   | 'landing.submission.update'
+  | 'landing.submission.delete'
   | 'landing.page_template.manage'
   | 'landing.page.read'
   | 'landing.page.update'

@@ -139,13 +139,13 @@ describe('dashboard.queries', () => {
     expect(q.data.value).toEqual(['a', 'b'])
   })
 
-  it('kiriman baru: per_page 50, status new, data.length', async () => {
+  it('kiriman baru: per_page 1, status new, meta.total', async () => {
     h.perms.add('landing.submission.read')
-    h.submissions.mockResolvedValue({ data: [{}, {}, {}], meta: { total: 3 } })
+    h.submissions.mockResolvedValue({ data: [{}], meta: { total: 63 } })
     const q = run(() => useNewSubmissionsCountQuery())
     await flushPromises()
-    expect(h.submissions).toHaveBeenCalledWith({ page: 1, per_page: 50, status: 'new' })
-    expect(q.data.value).toBe(3)
+    expect(h.submissions).toHaveBeenCalledWith({ page: 1, per_page: 1, status: 'new' })
+    expect(q.data.value).toBe(63)
   })
 
   it('lead baru memakai rentang 7 hari dan mengembalikan created', async () => {

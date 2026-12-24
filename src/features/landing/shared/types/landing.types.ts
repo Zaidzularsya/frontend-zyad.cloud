@@ -186,17 +186,44 @@ export interface CreateFormPayload {
 
 export type CrmSyncStatus = 'skipped' | 'created' | 'merged' | 'failed'
 
+export type SubmissionStatus =
+  | 'new'
+  | 'contacted'
+  | 'qualified'
+  | 'converted'
+  | 'rejected'
+  | 'spam'
+  | 'archived'
+  | string
+
 export interface LandingSubmission {
   id: string
   landing_page_id: string
   form_id: string
   reference: string
-  status: string
+  status: SubmissionStatus
   submitted_data: Record<string, unknown>
+  source_url: string
+  referrer: string
+  utm_source: string
+  utm_medium: string
+  utm_campaign: string
+  utm_term: string
+  utm_content: string
   submitted_at: string
+  updated_at: string
   crm_lead_id: string | null
   crm_sync_status: CrmSyncStatus
   crm_sync_error: string | null
+}
+
+export interface LandingSubmissionNote {
+  id: string
+  submission_id: string
+  note: string
+  created_by: string
+  created_at: string
+  updated_at: string
 }
 
 export interface LandingFormField {

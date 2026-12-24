@@ -311,10 +311,10 @@ function count(n: number | undefined | null): string | null {
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <DashboardMetric
             label="Kiriman formulir baru"
-            :value="submissions.data.value == null ? null : cappedCount(submissions.data.value, 50)"
+            :value="submissions.data.value == null ? null : String(submissions.data.value)"
             :status="statusOf(submissions)"
             context="Belum ditindaklanjuti"
-            :to="{ name: 'platform-landing-pages-submissions' }"
+            :to="{ name: 'platform-landing-pages-submissions', query: { status: 'new' } }"
             @retry="submissions.refetch()"
           />
         </div>

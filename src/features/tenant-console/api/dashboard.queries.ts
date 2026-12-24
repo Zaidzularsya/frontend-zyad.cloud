@@ -148,8 +148,10 @@ export function useTenantSentQuotationsCountQuery(enabled: () => boolean = () =>
 export function useTenantNewSubmissionsCountQuery(enabled: () => boolean = () => true) {
   return useQuery({
     queryKey: tenantConsoleQueryKeys.newSubmissionsCount,
-    queryFn: async () =>
-      (await landingApi.listSubmissions({ page: 1, per_page: 50, status: 'new' })).data.length,
+    queryFn: async () => {
+      const response = await landingApi.listSubmissions({ page: 1, per_page: 1, status: 'new' })
+      return response.meta?.total ?? response.data.length
+    },
     enabled: useTenantGate('landing.enabled', 'landing.submission.read', enabled),
     staleTime: STALE_TIME,
   })

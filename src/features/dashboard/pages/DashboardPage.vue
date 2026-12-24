@@ -18,7 +18,6 @@ import DashboardActionList from '@/features/platform-console/components/dashboar
 import DashboardMetric from '@/features/platform-console/components/dashboard/DashboardMetric.vue'
 import DashboardSummarySection from '@/features/platform-console/components/dashboard/DashboardSummarySection.vue'
 import {
-  cappedCount,
   countDueWithin,
   formatDashboardDate,
   greetingFor,
@@ -239,7 +238,6 @@ const actionSources = computed<TenantActionSource[]>(() => {
       key: 'new-submissions',
       count: submissionsQuery.data.value ?? null,
       status: statusOf(submissionsQuery),
-      capped: 50,
     })
   }
 
@@ -270,7 +268,7 @@ const actionLinks = computed<Partial<Record<TenantActionKey, RouteLocationRaw>>>
   'workspace-open-bills': sellerName.value ? { name: 'billing-bills' } : { name: 'billing' },
   'customer-overdue-invoices': { name: 'billing-invoices', query: { status: 'overdue' } },
   'customer-failed-invoices': { name: 'billing-invoices', query: { send_failed: '1' } },
-  'new-submissions': { name: 'landing-pages-submissions' },
+  'new-submissions': { name: 'landing-pages-submissions', query: { status: 'new' } },
   'storage-near-limit': { name: 'storage' },
 }))
 
@@ -588,12 +586,10 @@ const invoiceTone: Record<string, string> = {
           v-if="canSubmissions"
           label="Kiriman formulir baru"
           :value="
-            submissionsQuery.data.value === undefined
-              ? null
-              : cappedCount(submissionsQuery.data.value, 50)
+            submissionsQuery.data.value === undefined ? null : String(submissionsQuery.data.value)
           "
           context="Dari halaman situs Anda"
-          :to="{ name: 'landing-pages-submissions' }"
+          :to="{ name: 'landing-pages-submissions', query: { status: 'new' } }"
           :status="statusOf(submissionsQuery)"
           @retry="submissionsQuery.refetch()"
         />
