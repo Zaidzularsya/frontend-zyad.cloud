@@ -1,7 +1,7 @@
 .zy-slot-catalog-pricing {
   padding: 64px 24px;
-  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
-  color: #191c1e;
+  font-family: var(--zy-font-body, 'Inter', 'Segoe UI', system-ui, sans-serif);
+  color: var(--zy-ink, #191c1e);
 }
 .zy-slot-catalog-pricing__head {
   max-width: 720px;
@@ -13,7 +13,8 @@
   font-size: 32px;
   line-height: 1.2;
   font-weight: 700;
-  color: #0b1f3a;
+  font-family: var(--zy-font-heading, 'Inter', 'Segoe UI', system-ui, sans-serif);
+  color: var(--zy-ink, #0b1f3a);
 }
 .zy-slot-catalog-pricing__subtitle {
   margin: 0;
@@ -71,15 +72,15 @@
   flex-direction: column;
   padding: 28px;
   border: 1px solid #e0e3e5;
-  border-radius: 16px;
-  background: #fff;
+  border-radius: var(--zy-radius, 16px);
+  background: var(--zy-surface, #fff);
 }
 .zy-slot-catalog-pricing__card--featured {
-  border-color: #0058be;
+  border-color: var(--zy-primary, #0058be);
   box-shadow: 0 12px 32px rgba(0, 88, 190, 0.16);
 }
 .zy-slot-catalog-pricing__card--enterprise {
-  background: #f7f9fb;
+  background: var(--zy-surface-alt, #f7f9fb);
 }
 .zy-slot-catalog-pricing__skeleton {
   min-height: 280px;
@@ -110,7 +111,7 @@
 .zy-slot-catalog-pricing__badge {
   padding: 4px 10px;
   border-radius: 999px;
-  background: #0058be;
+  background: var(--zy-primary, #0058be);
   color: #fff;
   font-size: 12px;
   font-weight: 600;
@@ -185,10 +186,10 @@
   width: 100%;
   min-height: 44px;
   padding: 10px 16px;
-  border: 1px solid #0058be;
-  border-radius: 12px;
-  background: #fff;
-  color: #0058be;
+  border: 1px solid var(--zy-primary, #0058be);
+  border-radius: var(--zy-radius, 12px);
+  background: var(--zy-surface, #fff);
+  color: var(--zy-primary, #0058be);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -197,7 +198,7 @@
 }
 .zy-slot-catalog-pricing__card--featured .zy-slot-catalog-pricing__cta {
   border-color: transparent;
-  background: linear-gradient(100deg, #0ea5e9 0%, #2dd4bf 100%);
+  background: linear-gradient(100deg, var(--zy-accent, #0ea5e9) 0%, #2dd4bf 100%);
   color: #0b1f3a;
 }
 .zy-slot-catalog-pricing__cta:disabled {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 import { safeHref } from '../../renderer/grapes/chrome'
 import { normalizeWhatsAppNumber } from '../../renderer/lead-form/whatsapp-link'
@@ -31,6 +31,30 @@ const draft = reactive({
   whatsappMessage: '',
 })
 const errors = reactive<Record<string, string>>({})
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let pendingFlush: (() => void) | null = null
+
+function cancelPending() {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  debounceTimer = null
+  pendingFlush = null
+}
+
+function scheduleInput(fn: () => void) {
+  cancelPending()
+  pendingFlush = fn
+  debounceTimer = setTimeout(() => {
+    const run = pendingFlush
+    cancelPending()
+    run?.()
+  }, 500)
+}
+
+onBeforeUnmount(() => {
+  const run = pendingFlush
+  cancelPending()
+  run?.()
+})
 
 watch(
   () => props.form.id,
@@ -70,8 +94,7 @@ function onAction(next: AfterSubmitAction) {
   if (number) emit('patch', { after_submit: 'whatsapp', whatsapp_number: number })
 }
 
-function onSubmitLabel(e: Event) {
-  draft.submitLabel = (e.target as HTMLInputElement).value
+function commitSubmitLabel() {
   const value = draft.submitLabel.trim()
   if (!value) {
     errors.submitLabel = 'Judul tombol wajib diisi.'
@@ -85,13 +108,33 @@ function onSubmitLabel(e: Event) {
   emit('patch', { submit_label: value })
 }
 
-function onSuccessMessage(e: Event) {
-  draft.successMessage = (e.target as HTMLTextAreaElement).value
+function onSubmitLabelInput(e: Event) {
+  draft.submitLabel = (e.target as HTMLInputElement).value
+  scheduleInput(commitSubmitLabel)
+}
+
+function onSubmitLabel(e: Event) {
+  draft.submitLabel = (e.target as HTMLInputElement).value
+  cancelPending()
+  commitSubmitLabel()
+}
+
+function commitSuccessMessage() {
   emit('patch', { success_message: draft.successMessage.trim() })
 }
 
-function onRedirect(e: Event) {
-  draft.redirectUrl = (e.target as HTMLInputElement).value
+function onSuccessMessageInput(e: Event) {
+  draft.successMessage = (e.target as HTMLTextAreaElement).value
+  scheduleInput(commitSuccessMessage)
+}
+
+function onSuccessMessage(e: Event) {
+  draft.successMessage = (e.target as HTMLTextAreaElement).value
+  cancelPending()
+  commitSuccessMessage()
+}
+
+function commitRedirect() {
   const url = validRedirect(draft.redirectUrl.trim())
   if (url === null) {
     errors.redirect = 'URL tidak valid. Gunakan /path atau https://…'
@@ -110,8 +153,18 @@ function onRedirect(e: Event) {
   )
 }
 
-function onWhatsappNumber(e: Event) {
-  draft.whatsappNumber = (e.target as HTMLInputElement).value
+function onRedirectInput(e: Event) {
+  draft.redirectUrl = (e.target as HTMLInputElement).value
+  scheduleInput(commitRedirect)
+}
+
+function onRedirect(e: Event) {
+  draft.redirectUrl = (e.target as HTMLInputElement).value
+  cancelPending()
+  commitRedirect()
+}
+
+function commitWhatsappNumber() {
   const number = normalizeWhatsAppNumber(draft.whatsappNumber)
   if (number === null) {
     errors.whatsappNumber = 'Nomor WhatsApp tidak valid.'
@@ -130,8 +183,18 @@ function onWhatsappNumber(e: Event) {
   )
 }
 
-function onWhatsappMessage(e: Event) {
-  draft.whatsappMessage = (e.target as HTMLTextAreaElement).value
+function onWhatsappNumberInput(e: Event) {
+  draft.whatsappNumber = (e.target as HTMLInputElement).value
+  scheduleInput(commitWhatsappNumber)
+}
+
+function onWhatsappNumber(e: Event) {
+  draft.whatsappNumber = (e.target as HTMLInputElement).value
+  cancelPending()
+  commitWhatsappNumber()
+}
+
+function commitWhatsappMessage() {
   const value = draft.whatsappMessage.trim()
   if (value.length > WA_MESSAGE_MAX) {
     errors.whatsappMessage = `Template pesan maksimal ${WA_MESSAGE_MAX} karakter.`
@@ -139,6 +202,17 @@ function onWhatsappMessage(e: Event) {
   }
   errors.whatsappMessage = ''
   emit('patch', { whatsapp_message: value })
+}
+
+function onWhatsappMessageInput(e: Event) {
+  draft.whatsappMessage = (e.target as HTMLTextAreaElement).value
+  scheduleInput(commitWhatsappMessage)
+}
+
+function onWhatsappMessage(e: Event) {
+  draft.whatsappMessage = (e.target as HTMLTextAreaElement).value
+  cancelPending()
+  commitWhatsappMessage()
 }
 </script>
 
@@ -165,6 +239,7 @@ function onWhatsappMessage(e: Event) {
         type="text"
         aria-label="Judul tombol"
         :value="draft.submitLabel"
+        @input="onSubmitLabelInput"
         @change="onSubmitLabel"
       />
     </label>
@@ -177,6 +252,7 @@ function onWhatsappMessage(e: Event) {
         rows="3"
         aria-label="Pesan sukses"
         :value="draft.successMessage"
+        @input="onSuccessMessageInput"
         @change="onSuccessMessage"
       ></textarea>
     </label>
@@ -190,6 +266,7 @@ function onWhatsappMessage(e: Event) {
           aria-label="URL redirect"
           placeholder="/terima-kasih atau https://…"
           :value="draft.redirectUrl"
+          @input="onRedirectInput"
           @change="onRedirect"
         />
       </label>
@@ -206,6 +283,7 @@ function onWhatsappMessage(e: Event) {
           aria-label="Nomor WhatsApp"
           placeholder="0812xxxxxxx"
           :value="draft.whatsappNumber"
+          @input="onWhatsappNumberInput"
           @change="onWhatsappNumber"
         />
       </label>
@@ -218,6 +296,7 @@ function onWhatsappMessage(e: Event) {
           aria-label="Template pesan WhatsApp"
           placeholder="Halo, saya {nama}. Saya tertarik dengan {minat}."
           :value="draft.whatsappMessage"
+          @input="onWhatsappMessageInput"
           @change="onWhatsappMessage"
         ></textarea>
         <span class="as-hint">

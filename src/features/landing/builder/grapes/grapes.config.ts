@@ -62,12 +62,22 @@ export interface GrapesMountEls {
  * Build the `grapesjs.init` config. `storageManager: none` — persistence is
  * driven manually by the host component (autosave to our own API in a later phase).
  */
+export const GRAPES_CANVAS_STYLES = [
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap',
+  'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap',
+]
+
 export function buildGrapesConfig(els: GrapesMountEls): EditorConfig {
   return {
     container: els.container,
     height: '100%',
     width: 'auto',
     fromElement: false,
+    canvas: {
+      styles: GRAPES_CANVAS_STYLES,
+    },
+    protectedCss:
+      '* { box-sizing: border-box; } body { margin: 0; font-family: "Inter", "Segoe UI", system-ui, sans-serif; } img, video { max-width: 100%; }',
     storageManager: { type: 'none' },
     // Assets + uploads are wired to our media API at runtime in GrapesEditor.vue
     // (populate via AssetManager.add, override uploadFile, listen for asset:remove).
@@ -79,7 +89,7 @@ export function buildGrapesConfig(els: GrapesMountEls): EditorConfig {
         blocksBasic(editor, {
           flexGrid: true,
           blocks: ['column1', 'column2', 'column3'],
-          category: 'Layout',
+          category: 'Tata Letak & Dasar',
         }),
     ],
     deviceManager: { devices: GRAPES_DEVICES },

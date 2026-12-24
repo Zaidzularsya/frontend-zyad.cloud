@@ -1,4 +1,6 @@
+import type { PublicListingCategory } from '@/features/public/api/public-catalog.api'
 import type { LandingFormWithFields } from '../../shared/types/landing.types'
+import type { SiteThemeTokens } from '../../shared/theme/branding-theme'
 import { redirectTarget } from '../lead-form/redirect-target'
 
 export interface GrapesChromeLink {
@@ -42,17 +44,22 @@ export interface GrapesChromeForm {
 export interface GrapesChrome {
   /** Tipe organisasi pemilik halaman ('platform' | 'customer' | ''). */
   orgType?: string
+  /** Token tema situs dari LandingBranding (disuntikkan sebagai CSS variables --zy-*). */
+  theme?: SiteThemeTokens
   nav?: GrapesChromeLink[]
   /** Tenant brand for the header sentinel (logo + name next to the nav). */
   brand?: { name?: string; logoUrl?: string }
   footer?: {
     brandName?: string
     logoUrl?: string
+    description?: string
     copyright?: string
     columns?: { title: string; links: GrapesChromeLink[] }[]
   }
   /** Tenant's own pricing-plan cards for the pricing-plans sentinel. */
   pricingPlans?: GrapesChromePricingPlan[]
+  /** Preloaded catalog categories for canvas / admin draft preview (avoids host-scoped /public/tenant-catalog 404). */
+  catalogCategories?: PublicListingCategory[]
   /** Form aktif halaman (untuk blok lead form). */
   forms?: GrapesChromeForm[]
   /** Hanya preview/thumbnail template: form contoh bila blok lead form belum terhubung. */

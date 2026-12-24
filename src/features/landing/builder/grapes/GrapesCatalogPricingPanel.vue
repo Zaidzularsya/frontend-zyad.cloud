@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { FileText } from 'lucide-vue-next'
 
 import type { PublicListingCategory } from '@/features/public/api/public-catalog.api'
 import {
@@ -33,7 +34,21 @@ const cfg = reactive<CatalogPricingConfig>(
 )
 const pointsText = ref(cfg.enterpriseCard.points.join('\n'))
 const contactHref = ref(cfg.contactHref)
+const showWaSales = ref(false)
+const waSalesPhone = ref('')
 const errors = reactive<Record<string, string>>({})
+
+function applyWaSales() {
+  const digits = waSalesPhone.value.replace(/\D/g, '')
+  if (!digits) return
+  const normalized = digits.startsWith('0') ? `62${digits.slice(1)}` : digits
+  const href = `https://wa.me/${normalized}`
+  contactHref.value = href
+  errors.contactHref = ''
+  cfg.contactHref = href
+  persist()
+  showWaSales.value = false
+}
 
 const listings = computed(() =>
   [...props.categories]
@@ -148,7 +163,13 @@ function onContact(e: Event) {
 
 <template>
   <div class="hp">
-    <p class="hp-title">Pricing Katalog</p>
+    <div class="hp-head-row">
+      <p class="hp-title">Pricing Katalog</p>
+      <span class="hp-scope hp-scope--page">
+        <FileText class="size-3" />
+        Tampilan halaman ini
+      </span>
+    </div>
     <p class="hp-hint">Harga dan fitur diambil dari Sales → Produk.</p>
 
     <details class="hp-sec" open>
@@ -302,6 +323,23 @@ function onContact(e: Event) {
         </label>
         <p v-if="errors.contactHref" class="hp-error" role="alert">{{ errors.contactHref }}</p>
         <p class="hp-hint">Default #konsultasi: menggulir ke form konsultasi di halaman.</p>
+        <button type="button" class="hp-wa-toggle" @click="showWaSales = !showWaSales">
+          {{ showWaSales ? 'Tutup bantu WhatsApp' : 'Arahkan langsung ke WhatsApp' }}
+        </button>
+        <div v-if="showWaSales" class="hp-wa-box">
+          <label class="hp-label">
+            Nomor WhatsApp Sales
+            <input v-model="waSalesPhone" type="text" class="hp-input" placeholder="081234567890" />
+          </label>
+          <button
+            type="button"
+            class="hp-btn"
+            :disabled="!waSalesPhone.trim()"
+            @click="applyWaSales"
+          >
+            Pakai nomor WhatsApp
+          </button>
+        </div>
       </div>
     </details>
   </div>
@@ -312,6 +350,64 @@ function onContact(e: Event) {
   padding: 12px 12px 24px;
   font-size: 12px;
   color: #475569;
+}
+.hp-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.hp-head-row .hp-title {
+  margin: 0;
+}
+.hp-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hp-scope--page {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+}
+.hp-wa-toggle {
+  align-self: flex-start;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #0058be;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hp-wa-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+.hp-btn {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: #0058be;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hp-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .hp-title {
   margin: 0 0 10px;
@@ -365,6 +461,9 @@ function onContact(e: Event) {
   color: #64748b;
 }
 .hp-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 7px 9px;

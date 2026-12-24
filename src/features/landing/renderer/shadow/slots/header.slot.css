@@ -18,7 +18,7 @@
 }
 .zyad-tenant-header {
   padding: 14px 24px;
-  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--zy-font-body, 'Inter', 'Segoe UI', system-ui, sans-serif);
 }
 .zyad-tenant-header--solid {
   background: #fff;
@@ -86,14 +86,14 @@
   font-weight: 500;
 }
 .zyad-tenant-header__nav a:hover {
-  color: #465fff;
+  color: var(--zy-primary, #0058be);
 }
 .zyad-tenant-header__action {
   display: inline-block;
   flex: 0 0 auto;
   padding: 9px 18px;
-  border-radius: 8px;
-  background: #2563eb;
+  border-radius: var(--zy-radius, 8px);
+  background: var(--zy-primary, #0058be);
   color: #fff;
   font-weight: 600;
   font-size: 14px;
@@ -104,7 +104,7 @@
 .zyad-tenant-header__brand:focus-visible,
 .zyad-tenant-header__action:focus-visible,
 .zyad-tenant-header__toggle:focus-visible {
-  outline: 2px solid #0058be;
+  outline: 2px solid var(--zy-primary, #0058be);
   outline-offset: 2px;
   border-radius: 6px;
 }

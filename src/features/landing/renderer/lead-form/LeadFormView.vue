@@ -13,20 +13,25 @@ import {
  * kanvas editor (disabled), supaya pratinjau identik dengan halaman publik. Tidak punya state
  * form sendiri: nilai, error, dan status datang lewat props; perubahan dikirim lewat emit.
  */
-const props = defineProps<{
-  form: GrapesChromeForm
-  presentation: LeadFormPresentation
-  values: Record<string, unknown>
-  errors: Record<string, string>
-  state: 'idle' | 'submitting' | 'success'
-  submitError: string
-  /** '' = tanpa tombol WhatsApp (URL dihitung slot). */
-  successHref: string
-  /** Kanvas/preview: semua kontrol nonaktif. */
-  disabled: boolean
-  /** Teks kecil di bawah tombol; '' = tidak ada. */
-  hint: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    form: GrapesChromeForm
+    presentation: LeadFormPresentation
+    values: Record<string, unknown>
+    errors: Record<string, string>
+    state: 'idle' | 'submitting' | 'success'
+    submitError: string
+    /** '' = tanpa tombol WhatsApp (URL dihitung slot). */
+    successHref: string
+    /** Kanvas/preview: semua kontrol nonaktif. */
+    disabled: boolean
+    /** Teks kecil di bawah tombol; '' = tidak ada. */
+    hint: string
+    /** Tautan kebijakan privasi; '' bila situs tenant belum punya halaman privasi (tidak membuat link 404). */
+    privacyHref?: string
+  }>(),
+  { privacyHref: '/legal/privacy' },
+)
 
 const emit = defineEmits<{
   (e: 'update', key: string, value: unknown): void
@@ -188,15 +193,19 @@ defineExpose({ focusField })
                   />
                   <span v-if="field.key === 'consent' && consentParts(field.label)"
                     >{{ consentParts(field.label)!.before
-                    }}<a href="/legal/privacy" target="_blank" rel="noopener noreferrer">{{
-                      consentParts(field.label)!.phrase
-                    }}</a
+                    }}<a
+                      v-if="privacyHref"
+                      :href="privacyHref"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ consentParts(field.label)!.phrase }}</a
+                    ><template v-else>{{ consentParts(field.label)!.phrase }}</template
                     >{{ consentParts(field.label)!.after }}</span
                   >
                   <span v-else>
                     {{ field.label }}
-                    <template v-if="field.key === 'consent'">
-                      (<a href="/legal/privacy" target="_blank" rel="noopener noreferrer"
+                    <template v-if="field.key === 'consent' && privacyHref">
+                      (<a :href="privacyHref" target="_blank" rel="noopener noreferrer"
                         >Kebijakan Privasi</a
                       >)
                     </template>
@@ -289,9 +298,13 @@ defineExpose({ focusField })
                 />
                 <span>
                   Saya setuju data saya diproses untuk keperluan konsultasi sesuai
-                  <a href="/legal/privacy" target="_blank" rel="noopener noreferrer"
+                  <a
+                    v-if="privacyHref"
+                    :href="privacyHref"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     >Kebijakan Privasi</a
-                  >
+                  ><template v-else>Kebijakan Privasi</template>
                 </span>
               </label>
               <p

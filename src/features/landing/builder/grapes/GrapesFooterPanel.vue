@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
-import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-vue-next'
+import { computed, reactive, ref, watch } from 'vue'
+import { ChevronDown, ChevronUp, Globe, Loader2, Pencil, Plus, Trash2 } from 'lucide-vue-next'
 
 import {
   buildDestination,
@@ -25,9 +25,82 @@ import { useLandingChromeStore } from '@/stores/landingChrome'
 
 const chrome = useLandingChromeStore()
 
-const items = computed(() =>
-  [...chrome.footerItems].filter((i) => !i.parent_id).sort((a, b) => a.sort_order - b.sort_order),
+// ── Tagline / deskripsi brand di footer (global) ──────────────────────────
+const tagline = ref('')
+const taglineDirty = ref(false)
+watch(
+  () => chrome.canvasBranding.tagline,
+  (val) => {
+    if (!taglineDirty.value) tagline.value = val ?? ''
+  },
+  { immediate: true },
 )
+function onTaglineInput(val: string) {
+  tagline.value = val
+  taglineDirty.value = true
+  chrome.setBrandDraft({ tagline: val })
+}
+async function saveTagline() {
+  await chrome.saveBranding({ tagline: tagline.value.trim() })
+  if (!chrome.saveError) taglineDirty.value = false
+}
+
+// ── Multi-kolom footer (global) ───────────────────────────────────────────
+const selectedColumnId = ref('')
+const showNewColumn = ref(false)
+const newColumnName = ref('')
+const editingColumnId = ref('')
+const editingColumnName = ref('')
+
+watch(
+  () => chrome.footerMenus,
+  (menus) => {
+    if (!menus.length) {
+      selectedColumnId.value = ''
+      return
+    }
+    if (!menus.some((m) => m.id === selectedColumnId.value)) {
+      selectedColumnId.value = menus[0]!.id
+    }
+  },
+  { immediate: true, deep: true },
+)
+
+const activeMenuId = computed(() => selectedColumnId.value || chrome.footerMenu?.id || '')
+
+const items = computed(() => {
+  const list = activeMenuId.value
+    ? (chrome.footerItemsByMenu[activeMenuId.value] ?? chrome.footerItems)
+    : chrome.footerItems
+  return [...list].filter((i) => !i.parent_id).sort((a, b) => a.sort_order - b.sort_order)
+})
+
+async function createColumn() {
+  const created = await chrome.addFooterColumn(newColumnName.value)
+  if (created) {
+    selectedColumnId.value = created.id
+    newColumnName.value = ''
+    showNewColumn.value = false
+  }
+}
+
+function startRenameColumn(id: string, currentName: string) {
+  editingColumnId.value = id
+  editingColumnName.value = currentName
+}
+
+async function saveRenameColumn() {
+  if (!editingColumnId.value || !editingColumnName.value.trim()) return
+  await chrome.renameFooterColumn(editingColumnId.value, editingColumnName.value)
+  if (!chrome.saveError) {
+    editingColumnId.value = ''
+    editingColumnName.value = ''
+  }
+}
+
+async function deleteColumn(id: string) {
+  await chrome.removeFooterColumn(id)
+}
 
 const showItemForm = ref(false)
 const editingId = ref('')
@@ -126,15 +199,43 @@ async function submitItem() {
     is_enabled: true,
     parent_id: null,
   }
-  if (editingId.value) await chrome.updateFooterNavItem(editingId.value, payload)
-  else await chrome.addFooterNavItem(payload)
+  if (activeMenuId.value && chrome.footerMenus.length > 0) {
+    if (editingId.value)
+      await chrome.updateFooterColumnItem(activeMenuId.value, editingId.value, payload)
+    else await chrome.addFooterColumnItem(activeMenuId.value, payload)
+  } else {
+    if (editingId.value) await chrome.updateFooterNavItem(editingId.value, payload)
+    else await chrome.addFooterNavItem(payload)
+  }
   if (!chrome.saveError) cancelItem()
+}
+
+function moveItem(id: string, dir: -1 | 1) {
+  if (activeMenuId.value && chrome.footerMenus.length > 0) {
+    void chrome.moveFooterColumnItem(activeMenuId.value, id, dir)
+    return
+  }
+  void chrome.moveFooterNavItem(id, dir)
+}
+
+function removeItem(id: string) {
+  if (activeMenuId.value && chrome.footerMenus.length > 0) {
+    void chrome.removeFooterColumnItem(activeMenuId.value, id)
+    return
+  }
+  void chrome.removeFooterNavItem(id)
 }
 </script>
 
 <template>
   <div class="hp">
-    <p class="hp-title">Footer</p>
+    <div class="hp-head-row">
+      <p class="hp-title">Footer</p>
+      <span class="hp-scope hp-scope--global">
+        <Globe class="size-3" />
+        Global (semua halaman)
+      </span>
+    </div>
     <p v-if="chrome.readOnly" class="hp-note">
       Anda tidak punya izin mengedit navigasi / brand tenant.
     </p>
@@ -142,23 +243,82 @@ async function submitItem() {
     <p v-if="chrome.saveError" class="hp-error">{{ chrome.saveError }}</p>
 
     <details class="hp-sec" open>
-      <summary>Navigation<ChevronDown class="hp-chev" /></summary>
+      <summary>Kolom &amp; Navigasi<ChevronDown class="hp-chev" /></summary>
       <div class="hp-body">
         <p class="hp-hint">
           Hapus block ini dari kanvas kalau halaman ini tidak perlu footer tenant.
         </p>
+
+        <!-- Pemilih & pengelola kolom footer -->
+        <div v-if="chrome.footerMenus.length > 0" class="hp-cols">
+          <div class="hp-col-tabs">
+            <button
+              v-for="col in chrome.footerMenus"
+              :key="col.id"
+              type="button"
+              class="hp-col-tab"
+              :class="{ 'is-active': activeMenuId === col.id }"
+              @click="selectedColumnId = col.id"
+            >
+              {{ col.name }}
+            </button>
+          </div>
+          <div v-if="activeMenuId" class="hp-col-bar">
+            <template v-if="editingColumnId === activeMenuId">
+              <input
+                v-model="editingColumnName"
+                type="text"
+                class="hp-input"
+                placeholder="Nama kolom"
+              />
+              <button
+                type="button"
+                class="hp-mini-btn"
+                :disabled="chrome.saving"
+                @click="saveRenameColumn"
+              >
+                Simpan
+              </button>
+            </template>
+            <template v-else>
+              <button
+                type="button"
+                class="hp-mini-btn"
+                :disabled="chrome.readOnly"
+                @click="
+                  startRenameColumn(
+                    activeMenuId,
+                    chrome.footerMenus.find((m) => m.id === activeMenuId)?.name || '',
+                  )
+                "
+              >
+                Ubah nama kolom
+              </button>
+              <button
+                v-if="chrome.footerMenus.length > 1"
+                type="button"
+                class="hp-mini-btn hp-mini-btn--danger"
+                :disabled="chrome.readOnly || chrome.saving"
+                @click="deleteColumn(activeMenuId)"
+              >
+                Hapus kolom
+              </button>
+            </template>
+          </div>
+        </div>
+
         <ul v-if="items.length" class="hp-items">
           <li v-for="(item, idx) in items" :key="item.id" class="hp-item">
             <span class="hp-item-main">
               <span class="hp-item-label">{{ item.label }}</span>
-              <span class="hp-item-dest">{{ hrefForItem(item) || '—' }}</span>
+              <span class="hp-item-dest">{{ hrefForItem(item) || '-' }}</span>
             </span>
             <span class="hp-item-actions">
               <button
                 type="button"
                 title="Naik"
                 :disabled="idx === 0 || chrome.saving"
-                @click="chrome.moveFooterNavItem(item.id, -1)"
+                @click="moveItem(item.id, -1)"
               >
                 <ChevronUp class="size-3.5" />
               </button>
@@ -166,7 +326,7 @@ async function submitItem() {
                 type="button"
                 title="Turun"
                 :disabled="idx === items.length - 1 || chrome.saving"
-                @click="chrome.moveFooterNavItem(item.id, 1)"
+                @click="moveItem(item.id, 1)"
               >
                 <ChevronDown class="size-3.5" />
               </button>
@@ -177,7 +337,7 @@ async function submitItem() {
                 type="button"
                 title="Hapus"
                 :disabled="chrome.saving"
-                @click="chrome.removeFooterNavItem(item.id)"
+                @click="removeItem(item.id)"
               >
                 <Trash2 class="size-3.5" />
               </button>
@@ -186,17 +346,47 @@ async function submitItem() {
         </ul>
         <p v-else class="hp-empty">Belum ada item navigasi footer.</p>
 
-        <button
-          v-if="!showItemForm"
-          type="button"
-          class="hp-btn"
-          :disabled="chrome.readOnly"
-          @click="startAdd"
-        >
-          <Plus class="size-3.5" /> Tambah item
-        </button>
+        <div v-if="!showItemForm" class="hp-row-btns">
+          <button type="button" class="hp-btn" :disabled="chrome.readOnly" @click="startAdd">
+            <Plus class="size-3.5" /> Tambah item
+          </button>
+          <button
+            v-if="!showNewColumn"
+            type="button"
+            class="hp-btn hp-btn--ghost"
+            :disabled="chrome.readOnly"
+            @click="showNewColumn = true"
+          >
+            <Plus class="size-3.5" /> Tambah kolom
+          </button>
+        </div>
 
-        <div v-else class="hp-form">
+        <div v-if="showNewColumn" class="hp-form">
+          <label class="hp-label">
+            Nama kolom baru
+            <input
+              v-model="newColumnName"
+              type="text"
+              class="hp-input"
+              placeholder="Produk / Perusahaan / Legal"
+            />
+          </label>
+          <div class="hp-form-actions">
+            <button
+              type="button"
+              class="hp-btn"
+              :disabled="chrome.saving || !newColumnName.trim()"
+              @click="createColumn"
+            >
+              Buat kolom
+            </button>
+            <button type="button" class="hp-btn hp-btn--ghost" @click="showNewColumn = false">
+              Batal
+            </button>
+          </div>
+        </div>
+
+        <div v-if="showItemForm" class="hp-form">
           <label class="hp-label">
             Label
             <input v-model="itemForm.label" type="text" class="hp-input" placeholder="Kebijakan" />
@@ -238,6 +428,32 @@ async function submitItem() {
         </div>
       </div>
     </details>
+
+    <details class="hp-sec">
+      <summary>Deskripsi Brand<ChevronDown class="hp-chev" /></summary>
+      <div class="hp-body">
+        <label class="hp-label">
+          Tagline / deskripsi singkat footer
+          <textarea
+            :value="tagline"
+            rows="3"
+            class="hp-input"
+            placeholder="Deskripsi singkat bisnis yang tampil di bawah logo footer."
+            :disabled="chrome.readOnly"
+            @input="onTaglineInput(($event.target as HTMLTextAreaElement).value)"
+          />
+        </label>
+        <button
+          type="button"
+          class="hp-btn"
+          :disabled="!taglineDirty || chrome.saving || chrome.readOnly"
+          @click="saveTagline"
+        >
+          <Loader2 v-if="chrome.saving" class="size-3.5 animate-spin" />
+          Simpan deskripsi
+        </button>
+      </div>
+    </details>
   </div>
 </template>
 
@@ -246,6 +462,82 @@ async function submitItem() {
   padding: 12px 12px 24px;
   font-size: 12px;
   color: #475569;
+}
+.hp-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.hp-head-row .hp-title {
+  margin: 0;
+}
+.hp-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hp-scope--global {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+}
+.hp-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hp-col-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hp-col-tab {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.hp-col-tab.is-active {
+  background: #0058be;
+  border-color: #0058be;
+  color: #fff;
+}
+.hp-col-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hp-mini-btn {
+  padding: 3px 7px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11px;
+  cursor: pointer;
+}
+.hp-mini-btn--danger {
+  color: #dc2626;
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+.hp-row-btns {
+  display: flex;
+  gap: 6px;
+}
+.hp-row-btns .hp-btn {
+  flex: 1;
 }
 .hp-title {
   margin: 0 0 10px;
@@ -307,6 +599,9 @@ async function submitItem() {
   color: #64748b;
 }
 .hp-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 7px 9px;

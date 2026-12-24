@@ -263,4 +263,28 @@ describe('GrapesLeadFormFields', () => {
     expect(replaceFormFields).not.toHaveBeenCalled()
     expect(w.text()).toContain('Label wajib diisi.')
   })
+
+  it('adds a custom field before consent and removes it cleanly', async () => {
+    const w = mountFields()
+    await w.get('[data-action="open-add-custom"]').trigger('click')
+    await w.get('input[aria-label="Label field baru"]').setValue('Alamat Pemasangan')
+    await w.get('[data-action="confirm-add-custom"]').trigger('click')
+    vi.advanceTimersByTime(600)
+    await flushPromises()
+
+    const added = sentFields()
+    const customIdx = added.findIndex((f) => f.key === 'custom_alamat_pemasangan')
+    const consentIdx = added.findIndex((f) => f.key === 'consent')
+    expect(customIdx).toBeGreaterThanOrEqual(0)
+    expect(customIdx).toBeLessThan(consentIdx)
+
+    await w
+      .get('[data-field="custom_alamat_pemasangan"] [data-action="remove-custom"]')
+      .trigger('click')
+    vi.advanceTimersByTime(600)
+    await flushPromises()
+    const latest = (replaceFormFields.mock.calls.at(-1)![2] as { fields: Array<{ key: string }> })
+      .fields
+    expect(latest.some((f) => f.key === 'custom_alamat_pemasangan')).toBe(false)
+  })
 })

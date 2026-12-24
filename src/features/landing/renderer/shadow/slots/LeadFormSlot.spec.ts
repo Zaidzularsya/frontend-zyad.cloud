@@ -94,14 +94,15 @@ function makeForm(over: Partial<GrapesChromeForm> = {}): GrapesChromeForm {
 function mountSlot(
   form: GrapesChromeForm | null = makeForm(),
   config: unknown = { form_id: FORM_ID },
+  chromeExtra: Partial<GrapesChrome> = {},
 ) {
   const interest = ref('')
   const ctx = {
-    orgType: computed(() => 'platform'),
+    orgType: computed(() => chromeExtra.orgType ?? 'platform'),
     interest,
     scrollToId: vi.fn(),
   }
-  const chrome: GrapesChrome = { forms: form ? [form] : [] }
+  const chrome: GrapesChrome = { forms: form ? [form] : [], ...chromeExtra }
   const w = mount(LeadFormSlot, {
     attachTo: document.body,
     props: {
@@ -659,5 +660,41 @@ describe('LeadFormSlot — mode popup', () => {
     })
     expect(launcher()!.getAttribute('aria-label')).toBe('Tanya kami')
     expect(q('.zy-lf-popup').classList.contains('zy-lf-popup--left')).toBe(true)
+  })
+
+  it('avoids broken /legal/privacy link on tenant site without a privacy page, and uses tenant privacy link when present', () => {
+    const formWithPrivacyPhrase = makeForm({
+      fields: [
+        ...makeForm().fields.filter((f) => f.key !== 'consent'),
+        {
+          key: 'consent',
+          type: 'checkbox',
+          label: 'Saya setuju sesuai Kebijakan Privasi',
+          placeholder: '',
+          options: [],
+          required: true,
+        },
+      ],
+    })
+    const { w: withoutPrivacy } = mountSlot(
+      formWithPrivacyPhrase,
+      { form_id: FORM_ID },
+      { orgType: 'customer' },
+    )
+    expect(withoutPrivacy.find('a[href="/legal/privacy"]').exists()).toBe(false)
+    expect(withoutPrivacy.text()).toContain('Kebijakan Privasi')
+
+    const { w: withPrivacy } = mountSlot(
+      formWithPrivacyPhrase,
+      { form_id: FORM_ID },
+      {
+        orgType: 'customer',
+        footer: {
+          brandName: 'ISP Lokal',
+          columns: [{ title: 'Legal', links: [{ label: 'Kebijakan Privasi', href: '/privasi' }] }],
+        },
+      },
+    )
+    expect(withPrivacy.find('a[href="/privasi"]').exists()).toBe(true)
   })
 })
