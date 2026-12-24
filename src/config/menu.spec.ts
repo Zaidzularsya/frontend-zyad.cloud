@@ -39,6 +39,7 @@ describe('customerMenuGroups', () => {
     const allRoutes = routes(customerMenuGroups)
     expect(allRoutes).not.toContain('billing-credit-notes')
     expect(allRoutes).not.toContain('billing-refunds')
+    expect(allRoutes).not.toContain('crm-integrations')
   })
 
   it('urutan grup mengikuti Spec C (Beranda, Penjualan, Penagihan, Jaringan, Situs & File, Pengaturan)', () => {
@@ -97,7 +98,7 @@ describe('customerMenuGroups', () => {
     expect(settingRoutes).toContain('crm-pipelines')
     expect(settingRoutes).toContain('crm-settings')
     expect(settingRoutes).toContain('billing-receivable-settings')
-    expect(settingRoutes).toContain('crm-integrations')
+    expect(settingRoutes).not.toContain('crm-integrations')
   })
 
   it('Invoice Halaman hanya untuk workspace yang boleh menjual halaman (landing.page_activation)', () => {
