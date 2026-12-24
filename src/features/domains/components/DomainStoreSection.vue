@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import {
+  AlertTriangle,
   Clipboard,
   ExternalLink,
+  FileCheck2,
   Globe2,
   KeyRound,
   Loader2,
@@ -15,6 +17,7 @@ import {
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BuyDomainModal from '@/features/domains/components/BuyDomainModal.vue'
+import DomainKYCDocumentsModal from '@/features/domains/components/DomainKYCDocumentsModal.vue'
 import {
   domainStoreApi,
   formatIDR,
@@ -48,6 +51,70 @@ const renewForm = reactive({
 })
 
 const authCodeModal = ref<{ domain: string; code: string; expiresAt?: string | null } | null>(null)
+const kycModal = ref<{ registrationId: string; domainName: string } | null>(null)
+const cancelOrderModal = ref<DomainOrder | null>(null)
+const cancelReason = ref('')
+
+const pendingDocsRegistrations = computed(() =>
+  registrations.value.filter((r) => r.status === 'pending_docs'),
+)
+
+const KYC_TLDS = new Set(['.co.id', '.or.id', '.sch.id', '.ac.id', '.ponpes.id'])
+
+function isKycRegistration(reg: DomainRegistration) {
+  return reg.status === 'pending_docs' || KYC_TLDS.has(reg.tld)
+}
+
+function regStatusLabel(status: string) {
+  switch (status) {
+    case 'active':
+      return 'Aktif'
+    case 'pending_docs':
+      return 'Menunggu Dokumen KYC'
+    case 'provisioning':
+      return 'Sedang Diproses'
+    case 'expiring_soon':
+      return 'Segera Berakhir'
+    case 'expired':
+      return 'Kedaluwarsa'
+    case 'redemption':
+      return 'Masa Tebus'
+    case 'deleted':
+      return 'Dihapus'
+    case 'transferred_out':
+      return 'Dipindahkan'
+    default:
+      return status
+  }
+}
+
+function openKycModal(registrationId: string, domainName: string) {
+  kycModal.value = { registrationId, domainName }
+}
+
+function openCancelOrderModal(ord: DomainOrder) {
+  cancelOrderModal.value = ord
+  cancelReason.value = ''
+}
+
+async function confirmCancelOrder() {
+  if (!cancelOrderModal.value) return
+  busy.value = true
+  errorMsg.value = ''
+  infoMsg.value = ''
+  try {
+    const res = await domainStoreApi.cancelOrder(cancelOrderModal.value.id, {
+      reason: cancelReason.value.trim() || undefined,
+    })
+    infoMsg.value = `Pesanan domain ${res.domain_name} berhasil dibatalkan.`
+    cancelOrderModal.value = null
+    await loadData()
+  } catch (err) {
+    errorMsg.value = extractErr(err)
+  } finally {
+    busy.value = false
+  }
+}
 
 function extractErr(err: unknown) {
   if (typeof err === 'object' && err && 'response' in err) {
@@ -230,6 +297,32 @@ onMounted(loadData)
       {{ infoMsg }}
     </div>
 
+    <div
+      v-if="pendingDocsRegistrations.length > 0"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+    >
+      <div class="flex items-start gap-2.5">
+        <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <div>
+          <p class="font-semibold">
+            {{ pendingDocsRegistrations.length }} domain menunggu dokumen verifikasi KYC PANDI
+          </p>
+          <p class="text-xs">
+            Unggah syarat identitas dan legalitas agar registrar dapat mengaktifkan domain Anda.
+          </p>
+        </div>
+      </div>
+      <BaseButton
+        size="sm"
+        @click="
+          openKycModal(pendingDocsRegistrations[0]!.id, pendingDocsRegistrations[0]!.domain_name)
+        "
+      >
+        <FileCheck2 class="h-4 w-4" />
+        Unggah KYC
+      </BaseButton>
+    </div>
+
     <!-- Registered domains -->
     <div v-if="registrations.length > 0" class="overflow-x-auto">
       <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-800">
@@ -259,7 +352,7 @@ onMounted(loadData)
                     : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                 "
               >
-                {{ reg.status }}
+                {{ regStatusLabel(reg.status) }}
               </span>
             </td>
             <td class="py-3 pr-4 text-gray-600 dark:text-gray-300">
@@ -270,14 +363,34 @@ onMounted(loadData)
             </td>
             <td class="py-3 text-right">
               <div class="inline-flex flex-wrap justify-end gap-1.5">
-                <BaseButton size="sm" variant="outline" :disabled="busy" @click="openRenewModal(reg)">
+                <BaseButton
+                  v-if="isKycRegistration(reg)"
+                  size="sm"
+                  :variant="reg.status === 'pending_docs' ? 'primary' : 'outline'"
+                  :disabled="busy"
+                  @click="openKycModal(reg.id, reg.domain_name)"
+                >
+                  <FileCheck2 class="h-3.5 w-3.5" />
+                  {{ reg.status === 'pending_docs' ? 'Unggah KYC' : 'Dokumen KYC' }}
+                </BaseButton>
+                <BaseButton
+                  size="sm"
+                  variant="outline"
+                  :disabled="busy"
+                  @click="openRenewModal(reg)"
+                >
                   Perpanjang
                 </BaseButton>
                 <BaseButton size="sm" variant="outline" :disabled="busy" @click="openNSModal(reg)">
                   <Server class="h-3.5 w-3.5" />
                   NS
                 </BaseButton>
-                <BaseButton size="sm" variant="outline" :disabled="busy" @click="requestAuthCode(reg)">
+                <BaseButton
+                  size="sm"
+                  variant="outline"
+                  :disabled="busy"
+                  @click="requestAuthCode(reg)"
+                >
                   <KeyRound class="h-3.5 w-3.5" />
                   EPP
                 </BaseButton>
@@ -296,27 +409,43 @@ onMounted(loadData)
     </p>
 
     <!-- Recent orders -->
-    <div v-if="orders.length > 0" class="space-y-2 border-t border-gray-200 pt-4 dark:border-gray-800">
+    <div
+      v-if="orders.length > 0"
+      class="space-y-2 border-t border-gray-200 pt-4 dark:border-gray-800"
+    >
       <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500">
         Pesanan Domain Terbaru
       </h3>
-      <div class="divide-y divide-gray-100 rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+      <div
+        class="divide-y divide-gray-100 rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800"
+      >
         <div
           v-for="ord in orders"
           :key="ord.id"
           class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
         >
-          <div>
-            <span class="font-medium text-gray-900 dark:text-white">{{ ord.domain_name }}</span>
-            <span class="ml-2 text-xs text-gray-500">
-              {{ ord.action === 'renew' ? 'Perpanjangan' : 'Registrasi' }} {{ ord.period_years }} thn
-            </span>
+          <div class="min-w-0">
+            <div>
+              <span class="font-medium text-gray-900 dark:text-white">{{ ord.domain_name }}</span>
+              <span class="ml-2 text-xs text-gray-500">
+                {{ ord.action === 'renew' ? 'Perpanjangan' : 'Registrasi' }}
+                {{ ord.period_years }} thn
+              </span>
+            </div>
+            <p
+              v-if="(ord.status === 'cancelled' || ord.status === 'refunded') && ord.last_error"
+              class="mt-0.5 text-xs text-gray-500 dark:text-gray-400"
+            >
+              {{ ord.last_error }}
+            </p>
           </div>
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
             <span class="font-medium text-gray-800 dark:text-gray-200">
               {{ formatIDR(ord.sell_price_idr) }}
             </span>
-            <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+            <span
+              class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+            >
               {{ orderStatusLabel(ord.status) }}
             </span>
             <a
@@ -329,12 +458,85 @@ onMounted(loadData)
               Bayar
               <ExternalLink class="h-3.5 w-3.5" />
             </a>
+            <button
+              v-if="ord.status === 'pending_payment'"
+              type="button"
+              class="text-xs font-medium text-red-600 hover:underline dark:text-red-400"
+              :disabled="busy"
+              @click="openCancelOrderModal(ord)"
+            >
+              Batalkan
+            </button>
+            <button
+              v-else-if="ord.status === 'pending_docs' && ord.registration_id"
+              type="button"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:underline dark:text-amber-300"
+              @click="openKycModal(ord.registration_id, ord.domain_name)"
+            >
+              Unggah KYC
+            </button>
           </div>
         </div>
       </div>
     </div>
 
     <BuyDomainModal :open="buyOpen" @close="buyOpen = false" @ordered="onOrdered" />
+
+    <DomainKYCDocumentsModal
+      :open="Boolean(kycModal)"
+      :registration-id="kycModal?.registrationId ?? ''"
+      :domain-name="kycModal?.domainName ?? ''"
+      @close="kycModal = null"
+      @updated="loadData"
+    />
+
+    <!-- Cancel Unpaid Order Modal -->
+    <div
+      v-if="cancelOrderModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/60 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cancel-order-title"
+    >
+      <div class="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900">
+        <div class="flex items-center justify-between">
+          <h3 id="cancel-order-title" class="text-base font-semibold text-gray-900 dark:text-white">
+            Batalkan Pesanan {{ cancelOrderModal.domain_name }}
+          </h3>
+          <button
+            type="button"
+            class="grid size-10 place-items-center rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+            aria-label="Tutup"
+            @click="cancelOrderModal = null"
+          >
+            <X class="h-5 w-5" />
+          </button>
+        </div>
+        <p class="text-sm text-gray-600 dark:text-gray-300">
+          Tagihan yang belum dibayar akan dibatalkan sehingga tautan pembayaran tidak dapat dipakai
+          lagi.
+        </p>
+        <label class="block space-y-1 text-xs font-medium text-gray-700 dark:text-gray-300">
+          <span>Alasan pembatalan (opsional)</span>
+          <input
+            v-model="cancelReason"
+            type="text"
+            maxlength="300"
+            placeholder="Misal: ingin mengganti nama domain"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+          />
+        </label>
+        <div class="flex justify-end gap-2">
+          <BaseButton variant="outline" :disabled="busy" @click="cancelOrderModal = null">
+            Kembali
+          </BaseButton>
+          <BaseButton :disabled="busy" @click="confirmCancelOrder">
+            <Loader2 v-if="busy" class="h-4 w-4 animate-spin" />
+            Ya, Batalkan
+          </BaseButton>
+        </div>
+      </div>
+    </div>
 
     <!-- Renew Modal -->
     <div
@@ -346,7 +548,9 @@ onMounted(loadData)
           <h3 class="text-base font-semibold text-gray-900 dark:text-white">
             Perpanjang {{ renewModal.domain_name }}
           </h3>
-          <button type="button" @click="renewModal = null"><X class="h-5 w-5 text-gray-500" /></button>
+          <button type="button" @click="renewModal = null">
+            <X class="h-5 w-5 text-gray-500" />
+          </button>
         </div>
         <select
           v-model.number="renewForm.periodYears"
@@ -356,7 +560,9 @@ onMounted(loadData)
         </select>
         <label class="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-300">
           <input v-model="renewForm.accepted" type="checkbox" class="mt-0.5" />
-          <span>Saya setuju bahwa perpanjangan domain tidak dapat dibatalkan setelah diproses.</span>
+          <span
+            >Saya setuju bahwa perpanjangan domain tidak dapat dibatalkan setelah diproses.</span
+          >
         </label>
         <div class="flex justify-end gap-2">
           <BaseButton variant="outline" @click="renewModal = null">Batal</BaseButton>
@@ -421,7 +627,9 @@ onMounted(loadData)
             <X class="h-5 w-5 text-gray-500" />
           </button>
         </div>
-        <div class="flex items-center justify-between gap-2 rounded-lg bg-gray-100 px-3 py-2.5 font-mono text-sm dark:bg-gray-800">
+        <div
+          class="flex items-center justify-between gap-2 rounded-lg bg-gray-100 px-3 py-2.5 font-mono text-sm dark:bg-gray-800"
+        >
           <span class="truncate">{{ authCodeModal.code }}</span>
           <button
             type="button"
@@ -433,7 +641,8 @@ onMounted(loadData)
           </button>
         </div>
         <p class="text-xs text-gray-500">
-          Gunakan kode ini jika Anda ingin memindahkan domain ke registrar lain. Simpan secara rahasia.
+          Gunakan kode ini jika Anda ingin memindahkan domain ke registrar lain. Simpan secara
+          rahasia.
         </p>
         <div class="flex justify-end">
           <BaseButton @click="authCodeModal = null">Tutup</BaseButton>

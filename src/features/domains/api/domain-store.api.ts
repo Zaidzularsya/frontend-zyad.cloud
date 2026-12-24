@@ -1,9 +1,44 @@
 import { apiClient } from '@/lib/api-client'
 
+export interface DomainDocType {
+  code: string
+  label: string
+  category: string
+  required_for: string[]
+  max_size_mb: number
+}
+
+export interface DomainKYCDocument {
+  id: string
+  registration_id: string
+  domain_name: string
+  doc_type: string
+  doc_label: string
+  filename: string
+  content_type: string
+  size_bytes: number
+  provider_document_id?: string
+  status: 'pending_verification' | 'request_info' | 'approved' | 'rejected' | 'superseded' | string
+  reject_reason?: string
+  reviewed_at?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface RegistrationDocumentsResponse {
+  registration_id: string
+  domain_name: string
+  tld: string
+  status: string
+  required_doc_types: DomainDocType[]
+  documents: DomainKYCDocument[]
+}
+
 export interface DomainStoreTLD {
   tld: string
   enabled: boolean
   requires_documents: boolean
+  required_doc_types?: DomainDocType[]
   min_sld_length: number
   min_years: number
   max_years: number
@@ -24,6 +59,7 @@ export interface DomainCheckItem {
   purchasable: boolean
   is_premium: boolean
   requires_documents: boolean
+  required_doc_types?: DomainDocType[]
   reason?: string
   description?: string
   sell_price_idr?: number
@@ -141,6 +177,7 @@ export interface PlatformRegistrarOverview {
   awaiting_balance_count: number
   provisioning_failed_count: number
   pending_payment_count: number
+  pending_docs_count?: number
   active_registrations_count: number
   expiring_soon_count: number
 }
@@ -159,6 +196,9 @@ export interface UpdateTLDConfigPayload {
 export const domainStoreApi = {
   listTlds() {
     return apiClient.get<DomainStoreTLD[]>('/app/domain-store/tlds')
+  },
+  listDocTypes() {
+    return apiClient.get<DomainDocType[]>('/app/domain-store/doc-types')
   },
   checkDomains(payload: { query?: string; names?: string[]; tlds?: string[] }) {
     return apiClient.post<DomainCheckItem[], typeof payload>('/app/domain-store/check', payload)
@@ -179,6 +219,12 @@ export const domainStoreApi = {
     return apiClient.post<DomainOrder, CreateRegisterOrderPayload>(
       '/app/domain-store/orders',
       payload,
+    )
+  },
+  cancelOrder(orderId: string, payload?: { reason?: string }) {
+    return apiClient.post<DomainOrder, { reason?: string }>(
+      `/app/domain-store/orders/${orderId}/cancel`,
+      payload ?? {},
     )
   },
   listRegistrations() {
@@ -207,6 +253,22 @@ export const domainStoreApi = {
       `/app/domain-store/registrations/${registrationId}/auth-code`,
     )
   },
+  listRegistrationDocuments(registrationId: string, sync = false) {
+    return apiClient.get<RegistrationDocumentsResponse>(
+      `/app/domain-store/registrations/${registrationId}/documents`,
+      { params: sync ? { sync: 'true' } : undefined },
+    )
+  },
+  uploadRegistrationDocument(registrationId: string, docType: string, file: File) {
+    const form = new FormData()
+    form.append('doc_type', docType)
+    form.append('file', file)
+    return apiClient.post<DomainKYCDocument, FormData>(
+      `/app/domain-store/registrations/${registrationId}/documents`,
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    )
+  },
 }
 
 export const platformDomainRegistrarApi = {
@@ -230,6 +292,19 @@ export const platformDomainRegistrarApi = {
   },
   retryOrder(orderId: string) {
     return apiClient.post<DomainOrder>(`/platform/domain-registrar/orders/${orderId}/retry`)
+  },
+  cancelOrder(
+    orderId: string,
+    payload: {
+      reason: string
+      refund_method?: 'settlement_balance' | 'manual_transfer'
+      refund_reference?: string
+    },
+  ) {
+    return apiClient.post<DomainOrder, typeof payload>(
+      `/platform/domain-registrar/orders/${orderId}/cancel`,
+      payload,
+    )
   },
 }
 

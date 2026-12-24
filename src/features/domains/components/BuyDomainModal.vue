@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { CheckCircle2, ExternalLink, Globe2, Loader2, Search, ShieldCheck, X } from 'lucide-vue-next'
+import {
+  CheckCircle2,
+  ExternalLink,
+  Globe2,
+  Loader2,
+  Search,
+  ShieldCheck,
+  X,
+} from 'lucide-vue-next'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import {
@@ -242,13 +250,22 @@ async function submitOrder() {
               class="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700 dark:border-gray-800 dark:bg-gray-800/70 dark:text-gray-300"
             >
               <span>{{ t.tld }}</span>
+              <span
+                v-if="t.requires_documents"
+                class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+              >
+                KYC
+              </span>
               <span v-if="t.estimated_sell_price_idr" class="text-gray-500 dark:text-gray-400">
                 mulai {{ formatIDR(t.estimated_sell_price_idr) }}
               </span>
             </span>
           </div>
 
-          <div v-if="results.length > 0" class="divide-y divide-gray-200 rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+          <div
+            v-if="results.length > 0"
+            class="divide-y divide-gray-200 rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800"
+          >
             <div
               v-for="item in results"
               :key="item.domain"
@@ -267,6 +284,12 @@ async function submitOrder() {
                     Tersedia
                   </span>
                   <span
+                    v-if="item.purchasable && item.requires_documents"
+                    class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                  >
+                    Perlu KYC
+                  </span>
+                  <span
                     v-else-if="item.is_premium"
                     class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300"
                   >
@@ -279,7 +302,10 @@ async function submitOrder() {
                     Tidak Tersedia
                   </span>
                 </div>
-                <p v-if="!item.purchasable && item.description" class="mt-0.5 text-xs text-gray-500">
+                <p
+                  v-if="!item.purchasable && item.description"
+                  class="mt-0.5 text-xs text-gray-500"
+                >
                   {{ item.description }}
                 </p>
               </div>
@@ -290,11 +316,7 @@ async function submitOrder() {
                   </p>
                   <p class="text-xs text-gray-500">/ tahun</p>
                 </div>
-                <BaseButton
-                  v-if="item.purchasable"
-                  size="sm"
-                  @click="chooseDomain(item)"
-                >
+                <BaseButton v-if="item.purchasable" size="sm" @click="chooseDomain(item)">
                   Pilih
                 </BaseButton>
               </div>
@@ -325,11 +347,7 @@ async function submitOrder() {
                 v-model.number="checkoutForm.periodYears"
                 class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"
               >
-                <option
-                  v-for="yr in selectedItem.max_years"
-                  :key="yr"
-                  :value="yr"
-                >
+                <option v-for="yr in selectedItem.max_years" :key="yr" :value="yr">
                   {{ yr }} tahun
                 </option>
               </select>
@@ -340,6 +358,25 @@ async function submitOrder() {
                 <p class="text-xs text-gray-500">Termasuk PPN</p>
               </div>
             </div>
+          </div>
+
+          <div
+            v-if="selectedItem.requires_documents"
+            class="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+          >
+            <p class="font-semibold">Syarat Dokumen KYC PANDI untuk {{ selectedItem.tld }}</p>
+            <p>
+              Setelah pembayaran lunas, Anda perlu mengunggah dokumen berikut di halaman
+              <strong>Domain Saya</strong> agar domain dapat diverifikasi dan diaktifkan:
+            </p>
+            <ul
+              v-if="selectedItem.required_doc_types && selectedItem.required_doc_types.length > 0"
+              class="list-disc space-y-0.5 pl-5"
+            >
+              <li v-for="dt in selectedItem.required_doc_types" :key="dt.code">
+                {{ dt.label }} (PDF/JPG/PNG, maks {{ dt.max_size_mb || 10 }} MB)
+              </li>
+            </ul>
           </div>
 
           <div class="space-y-3">
@@ -378,12 +415,7 @@ async function submitOrder() {
                     : 'border-gray-200 dark:border-gray-800'
                 "
               >
-                <input
-                  v-model="checkoutForm.dnsMode"
-                  type="radio"
-                  value="custom_ns"
-                  class="mt-1"
-                />
+                <input v-model="checkoutForm.dnsMode" type="radio" value="custom_ns" class="mt-1" />
                 <span>
                   <span class="block font-medium text-gray-900 dark:text-white">
                     Nameserver Kustom
@@ -494,12 +526,10 @@ async function submitOrder() {
             </div>
           </div>
 
-          <label class="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-            <input
-              v-model="checkoutForm.acceptedNonRefundable"
-              type="checkbox"
-              class="mt-0.5"
-            />
+          <label
+            class="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
+          >
+            <input v-model="checkoutForm.acceptedNonRefundable" type="checkbox" class="mt-0.5" />
             <span>
               Saya memahami bahwa pendaftaran nama domain ke registry bersifat final dan tidak dapat
               dibatalkan atau dikembalikan dananya setelah diproses.
@@ -524,7 +554,16 @@ async function submitOrder() {
                 <strong class="text-gray-900 dark:text-white">{{
                   formatIDR(createdOrder.sell_price_idr)
                 }}</strong>
-                untuk mengaktifkan <strong>{{ createdOrder.domain_name }}</strong>.
+                untuk mengaktifkan <strong>{{ createdOrder.domain_name }}</strong
+                >.
+              </p>
+              <p
+                v-if="selectedItem?.requires_documents"
+                class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
+              >
+                Setelah pembayaran berhasil, kembali ke halaman <strong>Domain Saya</strong> lalu
+                klik <strong>Unggah KYC</strong> untuk melengkapi dokumen verifikasi
+                {{ selectedItem.tld }}.
               </p>
             </div>
             <div class="flex flex-wrap justify-center gap-3">
@@ -551,7 +590,10 @@ async function submitOrder() {
         <BaseButton variant="outline" :disabled="submitting" @click="step = 'search'">
           Kembali
         </BaseButton>
-        <BaseButton :disabled="submitting || !checkoutForm.acceptedNonRefundable" @click="submitOrder">
+        <BaseButton
+          :disabled="submitting || !checkoutForm.acceptedNonRefundable"
+          @click="submitOrder"
+        >
           <Loader2 v-if="submitting" class="h-4 w-4 animate-spin" />
           <ShieldCheck v-else class="h-4 w-4" />
           Lanjutkan ke Pembayaran
