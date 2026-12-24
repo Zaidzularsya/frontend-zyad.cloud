@@ -181,7 +181,8 @@ describe('AppSidebar tenant collapsible groups, auto-expand, and live badges', (
       oldest_pending_restore_at: '2026-12-22T09:00:00Z',
     })
     landingSubmissions.mockResolvedValue({
-      data: Array.from({ length: 50 }, (_, i) => ({ id: i })),
+      data: [{ id: 's1' }],
+      meta: { total: 53 },
     })
   })
 
@@ -205,7 +206,7 @@ describe('AppSidebar tenant collapsible groups, auto-expand, and live badges', (
     expect(w.text()).toContain('WhatsApp')
   })
 
-  it('menampilkan badge antrean nyata untuk Invoice, Router, Isolir, dan Kiriman Formulir (50+)', async () => {
+  it('menampilkan badge antrean nyata untuk Invoice, Router, Isolir, dan Kiriman Formulir', async () => {
     const w = mountSidebar([
       'invoice.read',
       'contract.read',
@@ -220,8 +221,8 @@ describe('AppSidebar tenant collapsible groups, auto-expand, and live badges', (
     expect(w.get('[aria-label="3 tugas isolir perlu perhatian"]').text()).toBe('3')
     const subBadge = w
       .findAll('span[aria-label]')
-      .find((el) => el.attributes('aria-label') === '50+ kiriman formulir baru')
-    expect(subBadge?.text()).toBe('50+')
+      .find((el) => el.attributes('aria-label') === '53 kiriman formulir baru')
+    expect(subBadge?.text()).toBe('53')
   })
 
   it('tidak memanggil query badge bila permission atau entitlement tidak ada', async () => {

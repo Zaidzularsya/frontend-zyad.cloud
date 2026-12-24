@@ -8,7 +8,6 @@ import { filterMenuByPermission } from '@/config/menu-filter'
 import type { MenuChildItem, MenuItem } from '@/config/menu'
 import type { LandingMenuTone } from '@/features/landing/builder/config/landing-menu'
 import { usePendingPayoutCountQuery } from '@/features/platform-console/api/dashboard.queries'
-import { cappedCount } from '@/features/platform-console/dashboard-format'
 import { useModerationSummaryQuery } from '@/features/social-moderation/api/moderation.queries'
 import {
   useTenantMikrotikTaskSummaryQuery,
@@ -83,9 +82,7 @@ function badgeCount(item: MenuItem): number {
 }
 
 function badgeText(item: MenuItem): string {
-  const count = badgeCount(item)
-  if (item.badge === 'tenant-new-submissions') return cappedCount(count, 50)
-  return String(count)
+  return String(badgeCount(item))
 }
 
 function badgeLabel(item: MenuItem): string {

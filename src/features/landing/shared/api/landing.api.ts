@@ -19,6 +19,7 @@ import type {
   LandingPricingPlan,
   LandingRevision,
   LandingSubmission,
+  LandingSubmissionNote,
   LandingSection,
   PaginatedResponse,
   SectionTemplate,
@@ -173,14 +174,33 @@ export function normalizeSubmission(raw: RawRecord): LandingSubmission {
     landing_page_id: pick(raw, 'landing_page_id', 'LandingPageID', ''),
     form_id: pick(raw, 'form_id', 'FormID', ''),
     reference: pick(raw, 'reference', 'Reference', ''),
-    status: pick(raw, 'status', 'Status', ''),
+    status: pick(raw, 'status', 'Status', 'new'),
     submitted_data: pick(raw, 'submitted_data', 'SubmittedData', {}) ?? {},
+    source_url: pick(raw, 'source_url', 'SourceURL', ''),
+    referrer: pick(raw, 'referrer', 'Referrer', ''),
+    utm_source: pick(raw, 'utm_source', 'UTMSource', ''),
+    utm_medium: pick(raw, 'utm_medium', 'UTMMedium', ''),
+    utm_campaign: pick(raw, 'utm_campaign', 'UTMCampaign', ''),
+    utm_term: pick(raw, 'utm_term', 'UTMTerm', ''),
+    utm_content: pick(raw, 'utm_content', 'UTMContent', ''),
     submitted_at: pick(raw, 'submitted_at', 'SubmittedAt', ''),
+    updated_at: pick(raw, 'updated_at', 'UpdatedAt', ''),
     crm_lead_id: pick<string | null>(raw, 'crm_lead_id', 'CRMLeadID', null) || null,
     crm_sync_status: CRM_SYNC_STATUSES.includes(status as CrmSyncStatus)
       ? (status as CrmSyncStatus)
       : 'skipped',
     crm_sync_error: pick<string | null>(raw, 'crm_sync_error', 'CRMSyncError', null) || null,
+  }
+}
+
+function normalizeSubmissionNote(raw: RawRecord): LandingSubmissionNote {
+  return {
+    id: pick(raw, 'id', 'ID', ''),
+    submission_id: pick(raw, 'submission_id', 'SubmissionID', ''),
+    note: pick(raw, 'note', 'Note', ''),
+    created_by: pick(raw, 'created_by', 'CreatedBy', ''),
+    created_at: pick(raw, 'created_at', 'CreatedAt', ''),
+    updated_at: pick(raw, 'updated_at', 'UpdatedAt', ''),
   }
 }
 
@@ -219,6 +239,7 @@ export type SubmissionListParams = {
   landing_page_id?: string
   search?: string
   status?: string
+  crm_sync_status?: CrmSyncStatus | ''
 }
 
 export function normalizeFormField(raw: RawRecord): LandingFormField {
@@ -649,18 +670,53 @@ export const landingApi = {
       }),
     ),
 
-  // Backend mengembalikan array polos tanpa meta/total (handler belum paginasi
-  // sungguhan; `search` belum didukung dan diabaikan). `total` = jumlah item halaman ini.
   listSubmissions: async (params: SubmissionListParams) => {
-    const response = await getBase<RawRecord[] | null>('/admin/landing-submissions', params)
-    const data = (response.data ?? []).map(normalizeSubmission)
-    const perPage = params.per_page ?? 10
+    const response = await http.get<
+      ApiEnvelope<RawRecord[] | null> & {
+        meta?: { page?: number; per_page?: number; total?: number; total_pages?: number } | null
+      }
+    >('/admin/landing-submissions', { params })
+    const envelope = response.data
+    const data = (envelope.data ?? []).map(normalizeSubmission)
+    const page = params.page ?? 1
+    const perPage = params.per_page ?? 20
+    const rawMeta = envelope.meta
+    const total = typeof rawMeta?.total === 'number' ? rawMeta.total : data.length
+    const totalPages =
+      typeof rawMeta?.total_pages === 'number'
+        ? rawMeta.total_pages
+        : total > 0
+          ? Math.ceil(total / perPage)
+          : 0
     return {
-      ...response,
+      success: envelope.success,
+      message: envelope.message ?? '',
       data,
-      meta: { total: data.length, has_more: data.length >= perPage },
+      meta: {
+        page,
+        per_page: perPage,
+        total,
+        total_pages: totalPages,
+        has_more:
+          typeof rawMeta?.total === 'number' ? page * perPage < total : data.length >= perPage,
+      },
     }
   },
+  updateSubmissionStatus: async (id: string, status: string, reason?: string) => {
+    const response = await patchData<RawRecord>(`/admin/landing-submissions/${id}/status`, {
+      status,
+      ...(reason?.trim() ? { reason: reason.trim() } : {}),
+    })
+    return normalizeSubmission(response.data)
+  },
+  listSubmissionNotes: async (id: string) => {
+    const response = await getBase<RawRecord[] | null>(`/admin/landing-submissions/${id}/notes`)
+    return (response.data ?? []).map(normalizeSubmissionNote)
+  },
+  addSubmissionNote: async (id: string, note: string) => {
+    await postData<null>(`/admin/landing-submissions/${id}/notes`, { note })
+  },
+  deleteSubmission: (id: string) => deleteData<null>(`/admin/landing-submissions/${id}`),
   retrySubmissionCrmSync: async (id: string) => {
     const response = await postData<RawRecord>(`/admin/landing-submissions/${id}/crm-sync`)
     return normalizeSubmission(response.data)

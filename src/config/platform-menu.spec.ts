@@ -78,7 +78,7 @@ describe('platformMenuGroups per peran', () => {
 describe('platformMenuGroups isi', () => {
   it('tidak memuat item yang dipindah/dihapus dan tanpa em dash', () => {
     const labels = allLabels(platformMenuGroups)
-    for (const hidden of ['Credit Notes', 'Refunds', 'Storage Quota', 'Akun Email']) {
+    for (const hidden of ['Credit Notes', 'Refunds', 'Storage Quota', 'Akun Email', 'Integrasi']) {
       expect(labels).not.toContain(hidden)
     }
     for (const label of labels) expect(label).not.toContain('—')

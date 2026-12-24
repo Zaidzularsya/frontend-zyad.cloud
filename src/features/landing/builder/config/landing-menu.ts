@@ -194,9 +194,9 @@ export const landingMenuPages: LandingMenuPageDefinition[] = [
   {
     key: 'submissions',
     routeNameSuffix: 'submissions',
-    label: 'Submissions',
+    label: 'Kiriman Formulir',
     description:
-      'Lihat kiriman form landing page, status sinkron ke CRM, dan kirim ulang yang gagal.',
+      'Kotak masuk formulir dari halaman situs Anda, tindak lanjut status, dan sinkron ke CRM.',
     icon: Inbox,
     tone: 'amber',
     permission: 'landing.submission.read',
