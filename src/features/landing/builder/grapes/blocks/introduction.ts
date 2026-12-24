@@ -7,8 +7,10 @@ import {
   eyebrow,
   GRADIENT,
   icon,
+  imagePlaceholder,
   node,
   SECTION_PAD,
+  svgIcon,
   type GrapesBlockDef,
 } from './tokens'
 
@@ -42,7 +44,7 @@ const videoHeroBlock = `
       <h1 style="font-size:clamp(30px,4.5vw,52px);font-weight:700;letter-spacing:-.02em;color:${COLOR.navy};margin:0 0 16px">Lihat produk kami bekerja</h1>
       <p style="font-size:18px;color:${COLOR.muted};margin:0 0 32px">Kalimat pendukung singkat tentang video di bawah.</p>
       <div style="position:relative;border-radius:16px;overflow:hidden;aspect-ratio:16/9;background:${COLOR.navy};display:flex;align-items:center;justify-content:center">
-        <span style="width:64px;height:64px;border-radius:999px;background:${GRADIENT};display:flex;align-items:center;justify-content:center;color:#fff">${icon('play_arrow')}</span>
+        <span style="width:64px;height:64px;border-radius:999px;background:${GRADIENT};display:flex;align-items:center;justify-content:center;color:#fff">${svgIcon('play_arrow', 28)}</span>
       </div>
     </div>
   </section>`
@@ -59,7 +61,7 @@ const splitHeroBlock = `
           ${btnOutline('Lihat demo')}
         </div>
       </div>
-      <div style="flex:1 1 320px;min-width:260px;aspect-ratio:4/3;border-radius:16px;background:${COLOR.surface};border:1px solid ${COLOR.hairline}"></div>
+      <div style="flex:1 1 320px;min-width:260px">${imagePlaceholder('Ilustrasi produk')}</div>
     </div>
   </section>`
 
@@ -76,35 +78,35 @@ export const INTRODUCTION_BLOCKS: GrapesBlockDef[] = [
   {
     id: 'intro-hero',
     label: 'Hero',
-    category: 'Introduction',
+    category: 'Bagian Utama',
     media: icon('web'),
     content: heroBlock,
   },
   {
     id: 'intro-page-header',
     label: 'Page Header',
-    category: 'Introduction',
+    category: 'Bagian Utama',
     media: icon('view_headline'),
     content: pageHeaderBlock,
   },
   {
     id: 'intro-video-hero',
     label: 'Video Hero',
-    category: 'Introduction',
+    category: 'Bagian Utama',
     media: icon('smart_display'),
     content: videoHeroBlock,
   },
   {
     id: 'intro-split-hero',
     label: 'Split Hero',
-    category: 'Introduction',
+    category: 'Bagian Utama',
     media: icon('vertical_split'),
     content: splitHeroBlock,
   },
   {
     id: 'intro-minimal-hero',
     label: 'Minimal Hero',
-    category: 'Introduction',
+    category: 'Bagian Utama',
     media: icon('crop_free'),
     content: minimalHeroBlock,
   },

@@ -1,6 +1,10 @@
 import type { Editor } from 'grapesjs'
 
 import type { CanvasNavItem } from '@/stores/landingChrome'
+import type { GrapesChrome } from '../../renderer/grapes/chrome'
+import FooterSlot from '../../renderer/shadow/slots/FooterSlot.vue'
+import footerSlotCss from '../../renderer/shadow/slots/footer.slot.css?inline'
+import { mountCanvasSlot, unmountCanvasSlot } from './canvas-slot-mount'
 
 /**
  * `zyad-tenant-footer` — a locked GrapesJS component for the tenant footer.
@@ -25,7 +29,9 @@ export const TENANT_FOOTER_TYPE = 'zyad-tenant-footer'
 
 export interface TenantFooterData {
   nav: CanvasNavItem[]
+  columns?: Array<{ title: string; links: CanvasNavItem[] }>
   brandName: string
+  tagline?: string
   logoUrl: string
 }
 
@@ -97,8 +103,55 @@ export function registerTenantFooter(editor: Editor, getData: () => TenantFooter
     },
     view: {
       onRender(this: any) {
-        this.el.innerHTML = buildFooterPreview(getData())
-        this.el.style.display = 'block'
+        const data = getData()
+        const brandName = data.brandName || 'Brand'
+        const columns =
+          data.columns && data.columns.length > 0
+            ? data.columns.map((col) => ({
+                title: col.title,
+                links: col.links.map((item) => ({
+                  label: item.label,
+                  href: item.href,
+                  target: item.target,
+                })),
+              }))
+            : data.nav.length
+              ? [
+                  {
+                    title: 'Tautan',
+                    links: data.nav.map((item) => ({
+                      label: item.label,
+                      href: item.href,
+                      target: item.target,
+                    })),
+                  },
+                ]
+              : []
+        const chrome: GrapesChrome = {
+          footer: {
+            brandName,
+            logoUrl: data.logoUrl || undefined,
+            description: data.tagline || undefined,
+            copyright: `© ${new Date().getFullYear()} ${brandName}`,
+            columns,
+          },
+        }
+        mountCanvasSlot(
+          this,
+          'zy-footer-slot-css',
+          footerSlotCss,
+          FooterSlot,
+          {
+            host: this.el,
+            chrome,
+            dataset: {},
+          },
+          undefined,
+          editor.Canvas?.getDocument?.(),
+        )
+      },
+      removed(this: any) {
+        unmountCanvasSlot(this)
       },
     },
   })

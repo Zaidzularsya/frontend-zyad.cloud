@@ -43,8 +43,22 @@ const fields = ref<FormFieldItem[]>(sortFields(props.form.fields))
 let lastSaved: FormFieldItem[] = sortFields(props.form.fields)
 const saveState = ref<SaveState>('idle')
 const errorMessage = ref('')
+const BUILTIN_KEYS = new Set<string>(['name', 'email', 'phone', 'consent', ...CONFIGURABLE_KEYS])
+const CUSTOM_TYPES = [
+  { value: 'text', label: 'Teks singkat' },
+  { value: 'textarea', label: 'Teks panjang' },
+  { value: 'select', label: 'Pilihan (Dropdown)' },
+  { value: 'number', label: 'Angka' },
+  { value: 'date', label: 'Tanggal' },
+] as const
+
 const expandedKey = ref('')
 const pendingPreset = ref<LeadFormPreset | ''>('')
+const showAddCustom = ref(false)
+const customLabel = ref('')
+const customType = ref<(typeof CUSTOM_TYPES)[number]['value']>('text')
+const customRequired = ref(false)
+const customError = ref('')
 const labelErrors = reactive<Record<string, string>>({})
 // Teks mentah textarea opsi: menyimpan baris kosong yang sedang diketik.
 const optionsDraft = reactive<Record<string, string>>({})
@@ -192,12 +206,68 @@ function toggle(key: string) {
   expandedKey.value = expandedKey.value === key ? '' : key
 }
 
+function nextCustomKey(label: string): string {
+  const base =
+    label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 28) || 'field'
+  const used = new Set(fields.value.map((f) => f.key))
+  let candidate = `custom_${base}`
+  let i = 2
+  while (used.has(candidate)) {
+    candidate = `custom_${base}_${i++}`
+  }
+  return candidate
+}
+
+function addCustomField() {
+  const label = customLabel.value.trim()
+  if (!label) {
+    customError.value = 'Label field wajib diisi.'
+    return
+  }
+  customError.value = ''
+  const key = nextCustomKey(label)
+  const newField: FormFieldItem = {
+    key,
+    type: customType.value,
+    label,
+    placeholder: '',
+    options: customType.value === 'select' ? ['Opsi 1', 'Opsi 2'] : [],
+    required: customRequired.value,
+    sort_order: 0,
+  }
+  const consentIdx = fields.value.findIndex((f) => f.key === 'consent')
+  const next = [...fields.value]
+  if (consentIdx >= 0) next.splice(consentIdx, 0, newField)
+  else next.push(newField)
+  fields.value = next.map((f, idx) => ({ ...f, sort_order: (idx + 1) * 10 }))
+  customLabel.value = ''
+  customType.value = 'text'
+  customRequired.value = false
+  showAddCustom.value = false
+  expandedKey.value = key
+  schedule()
+}
+
+function removeCustomField(key: string) {
+  if (BUILTIN_KEYS.has(key)) return
+  fields.value = fields.value
+    .filter((f) => f.key !== key)
+    .map((f, idx) => ({ ...f, sort_order: (idx + 1) * 10 }))
+  if (expandedKey.value === key) expandedKey.value = ''
+  schedule()
+}
+
 const rows = computed(() =>
   fields.value.map((f) => ({
     field: f,
     status: fieldStatus(f),
     type: effectiveType(f),
     editable: f.key !== 'consent',
+    isCustom: !BUILTIN_KEYS.has(f.key),
     canConfigure: configurable(f.key as ConfigurableKey),
   })),
 )
@@ -292,6 +362,15 @@ const stateText = computed(() => {
             >
               ↓
             </button>
+            <button
+              v-if="row.isCustom"
+              type="button"
+              data-action="remove-custom"
+              :aria-label="`Hapus ${row.field.label}`"
+              @click="removeCustomField(row.field.key)"
+            >
+              ×
+            </button>
           </span>
         </div>
 
@@ -351,6 +430,16 @@ const stateText = computed(() => {
               @input="onOptions(row.field, ($event.target as HTMLTextAreaElement).value)"
             ></textarea>
           </label>
+          <label v-if="row.isCustom" class="gf-check">
+            <input
+              type="checkbox"
+              :checked="row.field.required"
+              @change="
+                update(row.field.key, { required: ($event.target as HTMLInputElement).checked })
+              "
+            />
+            Wajib diisi
+          </label>
           <label v-if="row.status === 'hidden'" class="gf-label">
             Nilai default
             <select
@@ -381,6 +470,52 @@ const stateText = computed(() => {
         </div>
       </li>
     </ul>
+
+    <div class="gf-custom">
+      <button
+        v-if="!showAddCustom"
+        type="button"
+        class="gf-add-btn"
+        data-action="open-add-custom"
+        @click="showAddCustom = true"
+      >
+        + Tambah field kustom
+      </button>
+      <div v-else class="gf-add-form">
+        <label class="gf-label">
+          Label field baru
+          <input
+            v-model="customLabel"
+            type="text"
+            class="gf-input"
+            aria-label="Label field baru"
+            placeholder="Mis. Alamat pemasangan"
+          />
+        </label>
+        <label class="gf-label">
+          Tipe input
+          <select v-model="customType" class="gf-input" aria-label="Tipe field baru">
+            <option v-for="t in CUSTOM_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
+          </select>
+        </label>
+        <label class="gf-check">
+          <input v-model="customRequired" type="checkbox" />
+          Wajib diisi
+        </label>
+        <p v-if="customError" class="gf-error" role="alert">{{ customError }}</p>
+        <div class="gf-add-actions">
+          <button
+            type="button"
+            class="gf-chip gf-chip--on"
+            data-action="confirm-add-custom"
+            @click="addCustomField"
+          >
+            Tambahkan
+          </button>
+          <button type="button" class="gf-chip" @click="showAddCustom = false">Batal</button>
+        </div>
+      </div>
+    </div>
 
     <p v-if="errorMessage" class="gf-error" role="alert">{{ errorMessage }}</p>
     <p class="gf-state" aria-live="polite">
@@ -417,6 +552,44 @@ const stateText = computed(() => {
   color: #475569;
   background: #ffffff;
   cursor: pointer;
+}
+.gf-custom {
+  padding-top: 4px;
+}
+.gf-add-btn {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0058be;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gf-add-btn:hover {
+  background: #f0f9ff;
+  border-color: #93c5fd;
+}
+.gf-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+.gf-add-actions {
+  display: flex;
+  gap: 6px;
+}
+.gf-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #475569;
 }
 .gf-chip--on {
   border-color: #0369a1;

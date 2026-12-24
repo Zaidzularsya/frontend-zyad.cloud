@@ -1,6 +1,10 @@
 import type { Editor } from 'grapesjs'
 
 import type { CanvasNavItem } from '@/stores/landingChrome'
+import type { GrapesChrome } from '../../renderer/grapes/chrome'
+import HeaderSlot from '../../renderer/shadow/slots/HeaderSlot.vue'
+import headerSlotCss from '../../renderer/shadow/slots/header.slot.css?inline'
+import { mountCanvasSlot, unmountCanvasSlot } from './canvas-slot-mount'
 
 /**
  * `zyad-tenant-header` — a locked GrapesJS component for the tenant header.
@@ -261,8 +265,31 @@ export function registerTenantHeader(editor: Editor, getData: () => TenantHeader
       },
       onRender(this: any) {
         const raw = this.model.getAttributes()['data-zyad-header']
-        this.el.innerHTML = buildHeaderPreview(getData(), parseHeaderPresentation(raw))
-        this.el.style.display = 'block'
+        const data = getData()
+        const chrome: GrapesChrome = {
+          brand: { name: data.brandName || 'Brand', logoUrl: data.logoUrl || undefined },
+          nav: data.nav.map((item) => ({
+            label: item.label,
+            href: item.href,
+            target: item.target,
+          })),
+        }
+        mountCanvasSlot(
+          this,
+          'zy-header-slot-css',
+          headerSlotCss,
+          HeaderSlot,
+          {
+            host: this.el,
+            chrome,
+            dataset: { zyadHeader: raw ?? '' },
+          },
+          undefined,
+          editor.Canvas?.getDocument?.(),
+        )
+      },
+      removed(this: any) {
+        unmountCanvasSlot(this)
       },
     },
   })

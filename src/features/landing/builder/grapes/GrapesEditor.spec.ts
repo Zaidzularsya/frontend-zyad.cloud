@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
@@ -33,6 +33,8 @@ const editorStub = {
   off: vi.fn(),
   destroy: vi.fn(),
   AssetManager: assetManagerStub,
+  Canvas: { setZoom: vi.fn() },
+  UndoManager: { hasUndo: vi.fn(() => true), hasRedo: vi.fn(() => true) },
   Components: { addType: vi.fn() },
   Blocks: { add: vi.fn() },
   getWrapper: vi.fn(() => wrapperStub()),
@@ -48,7 +50,10 @@ vi.mock('grapesjs', () => ({
 }))
 vi.mock('grapesjs/dist/css/grapes.min.css', () => ({}))
 vi.mock('grapesjs-blocks-basic', () => ({ default: vi.fn() }))
-vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn() }))
+vi.mock('vue-router', () => ({
+  onBeforeRouteLeave: vi.fn(),
+  useRoute: () => ({ path: '/app/landing/content', params: {}, query: {} }),
+}))
 
 const getDocument = vi.fn()
 const saveDocument = vi.fn()
@@ -140,6 +145,10 @@ const mountEditor = (props: Record<string, unknown> = {}) =>
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('GrapesEditor', () => {
+  afterEach(() => {
+    useLandingDocumentStore().reset()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     // vi.clearAllMocks() resets call history but not a mockReturnValue set by
@@ -247,9 +256,11 @@ describe('GrapesEditor', () => {
 
   it('runs undo/redo core commands from the top bar', async () => {
     const wrapper = mount(GrapesEditor, { props: { pageId: 'p1' } })
-    const [undoBtn, redoBtn] = wrapper.findAll('.grapes-icon-btn')
-    await undoBtn!.trigger('click')
-    await redoBtn!.trigger('click')
+    await flush()
+    const undoBtn = wrapper.get('button[title="Urungkan"]')
+    const redoBtn = wrapper.get('button[title="Ulangi"]')
+    await undoBtn.trigger('click')
+    await redoBtn.trigger('click')
     expect(editorStub.runCommand).toHaveBeenCalledWith('core:undo')
     expect(editorStub.runCommand).toHaveBeenCalledWith('core:redo')
   })
@@ -679,7 +690,7 @@ describe('GrapesEditor', () => {
       const call = editorStub.Blocks.add.mock.calls.find((c) => c[0] === 'zy-catalog-pricing')
       expect(call).toBeTruthy()
       expect(call![1]).toMatchObject({
-        category: 'Conversion',
+        category: 'Konversi & Harga',
         content: { type: 'zyad-catalog-pricing' },
       })
       const types = editorStub.Components.addType.mock.calls.map((c) => c[0])
@@ -688,14 +699,14 @@ describe('GrapesEditor', () => {
       expect(listListings).not.toHaveBeenCalled()
     })
 
-    it('org platform: block terdaftar dengan kategori Conversion dan listing publik diambil sekali', async () => {
+    it('org platform: block terdaftar dengan kategori Konversi & Harga dan listing publik diambil sekali', async () => {
       useOrg('platform')
       mount(GrapesEditor, { props: { pageId: 'p1' } })
       await flush()
       const call = editorStub.Blocks.add.mock.calls.find((c) => c[0] === 'zy-catalog-pricing')
       expect(call).toBeTruthy()
       expect(call![1]).toMatchObject({
-        category: 'Conversion',
+        category: 'Konversi & Harga',
         content: { type: 'zyad-catalog-pricing' },
       })
       expect(listListings).toHaveBeenCalledTimes(1)
@@ -730,7 +741,7 @@ describe('GrapesEditor', () => {
   })
   describe('blok Form Konsultasi (semua org)', () => {
     it.each(['customer', 'platform'])(
-      'org %s: block zy-lead-form kategori Conversion dan tipe terdaftar',
+      'org %s: block zy-lead-form kategori Konversi & Harga dan tipe terdaftar',
       async (org) => {
         useOrg(org)
         mount(GrapesEditor, { props: { pageId: 'p1' } })
@@ -738,8 +749,8 @@ describe('GrapesEditor', () => {
         const call = editorStub.Blocks.add.mock.calls.find((c) => c[0] === 'zy-lead-form')
         expect(call).toBeTruthy()
         expect(call![1]).toMatchObject({
-          label: 'Form Konsultasi',
-          category: 'Conversion',
+          label: expect.stringContaining('Form Konsultasi'),
+          category: 'Konversi & Harga',
           content: { type: 'zyad-lead-form' },
         })
         const types = editorStub.Components.addType.mock.calls.map((c) => c[0])

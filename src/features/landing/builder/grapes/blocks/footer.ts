@@ -1,4 +1,4 @@
-import { btnPrimary, CONTAINER, COLOR, icon, type GrapesBlockDef } from './tokens'
+import { btnPrimary, CONTAINER, COLOR, icon, svgIcon, type GrapesBlockDef } from './tokens'
 
 function footerCol(title: string): string {
   return `<div><p style="color:#fff;font-weight:600;margin:0 0 12px">${title}</p><p style="margin:4px 0;font-size:14px;color:${COLOR.mutedOnDark}">Tautan</p><p style="margin:4px 0;font-size:14px;color:${COLOR.mutedOnDark}">Tautan</p></div>`
@@ -25,21 +25,6 @@ const ctaFooterBlock = `
       ${btnPrimary('Daftar gratis')}
       <p style="margin:32px 0 0;font-size:13px;color:${COLOR.mutedOnDark};border-top:1px solid ${COLOR.hairlineOnDark};padding-top:16px">© 2026 Brand. Semua hak dilindungi.</p>
     </div>
-  </footer>`
-
-const newsletterFooterBlock = `
-  <footer style="padding:48px 24px;background:${COLOR.darkSurfaceAlt};color:${COLOR.mutedOnDark}">
-    <div style="${CONTAINER};display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:24px">
-      <div>
-        <p style="font-weight:800;font-size:18px;color:#fff;margin:0 0 6px">Brand</p>
-        <p style="margin:0;font-size:14px">Dapatkan kabar terbaru dari kami.</p>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <input type="email" placeholder="Email Anda" style="padding:12px 14px;border-radius:10px;border:1px solid ${COLOR.hairlineOnDark};background:${COLOR.darkSurface};color:#fff;font-size:14px" />
-        ${btnPrimary('Berlangganan')}
-      </div>
-    </div>
-    <p style="${CONTAINER};margin-top:32px;font-size:13px;border-top:1px solid ${COLOR.hairlineOnDark};padding-top:16px">© 2026 Brand. Semua hak dilindungi.</p>
   </footer>`
 
 const footerNavigationBlock = `
@@ -71,9 +56,9 @@ const contactInformationFooterBlock = `
     <div style="${CONTAINER};display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between">
       <div>
         <p style="font-weight:800;font-size:18px;color:#fff;margin:0 0 8px">Brand</p>
-        <p style="margin:0 0 4px;font-size:14px">${icon('location_on')} Jl. Contoh No. 1, Jakarta</p>
-        <p style="margin:0 0 4px;font-size:14px">${icon('mail')} halo@perusahaan.com</p>
-        <p style="margin:0;font-size:14px">${icon('call')} +62 812-0000-0000</p>
+        <p style="margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px">${svgIcon('location_on', 16)} Jl. Contoh No. 1, Jakarta</p>
+        <p style="margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px">${svgIcon('mail', 16)} halo@perusahaan.com</p>
+        <p style="margin:0;font-size:14px;display:flex;align-items:center;gap:8px">${svgIcon('call', 16)} +62 812-0000-0000</p>
       </div>
     </div>
     <p style="${CONTAINER};margin-top:32px;font-size:13px;border-top:1px solid ${COLOR.hairlineOnDark};padding-top:16px">© 2026 Brand. Semua hak dilindungi.</p>
@@ -93,56 +78,49 @@ export const FOOTER_BLOCKS: GrapesBlockDef[] = [
     id: 'tenant-footer',
     label:
       'Footer tenant<br><span style="font-weight:400;font-size:10px;color:#94a3b8">Footer situs (satu per halaman)</span>',
-    category: 'Footer',
+    category: 'Konten & Footer',
     media: icon('call_to_action'),
     content: { type: 'zyad-tenant-footer' },
   },
   {
     id: 'footer-full',
     label: 'Footer statis (manual)',
-    category: 'Footer',
+    category: 'Konten & Footer',
     media: icon('call_to_action'),
     content: fullFooterBlock,
   },
   {
     id: 'footer-cta',
     label: 'CTA Footer',
-    category: 'Footer',
+    category: 'Konten & Footer',
     media: icon('campaign'),
     content: ctaFooterBlock,
   },
   {
-    id: 'footer-newsletter',
-    label: 'Newsletter Footer',
-    category: 'Footer',
-    media: icon('mail'),
-    content: newsletterFooterBlock,
-  },
-  {
     id: 'footer-navigation',
     label: 'Footer Navigation',
-    category: 'Footer',
+    category: 'Konten & Footer',
     media: icon('menu'),
     content: footerNavigationBlock,
   },
   {
     id: 'footer-social-links',
     label: 'Social Links',
-    category: 'Footer',
+    category: 'Konten & Footer',
     media: icon('share'),
     content: socialLinksBlock,
   },
   {
     id: 'footer-contact-information',
     label: 'Contact Information',
-    category: 'Footer',
+    category: 'Konten & Footer',
     media: icon('contact_page'),
     content: contactInformationFooterBlock,
   },
   {
     id: 'footer-legal-links',
     label: 'Legal Links',
-    category: 'Footer',
+    category: 'Konten & Footer',
     media: icon('gavel'),
     content: legalLinksBlock,
   },

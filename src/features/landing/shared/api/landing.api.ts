@@ -647,8 +647,8 @@ export const landingApi = {
   },
 
   getForms: async (id: string) => {
-    const response = await getBase<RawRecord[]>(`/admin/landing-pages/${id}/forms`)
-    return { ...response, data: response.data.map(normalizeForm) }
+    const response = await getBase<RawRecord[] | null>(`/admin/landing-pages/${id}/forms`)
+    return { ...response, data: (response.data ?? []).map(normalizeForm) }
   },
   createForm: (id: string, data: unknown) =>
     postData<RawRecord>(`/admin/landing-pages/${id}/forms`, data).then((response) => ({
@@ -663,10 +663,10 @@ export const landingApi = {
   deleteForm: (id: string, formId: string) =>
     deleteData<null>(`/admin/landing-pages/${id}/forms/${formId}`),
   replaceFormFields: (id: string, formId: string, data: unknown) =>
-    putData<RawRecord[]>(`/admin/landing-pages/${id}/forms/${formId}/fields`, data).then(
+    putData<RawRecord[] | null>(`/admin/landing-pages/${id}/forms/${formId}/fields`, data).then(
       (response) => ({
         ...response,
-        data: response.data.map(normalizeFormField),
+        data: (response.data ?? []).map(normalizeFormField),
       }),
     ),
 

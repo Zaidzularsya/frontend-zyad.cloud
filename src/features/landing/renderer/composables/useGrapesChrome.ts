@@ -1,4 +1,5 @@
 import { useFooterContent } from './useFooterContent'
+import { resolveSiteTheme } from '../../shared/theme/branding-theme'
 import { redirectTarget } from '../lead-form/redirect-target'
 import type {
   GrapesChrome,
@@ -18,13 +19,17 @@ type RawRecord = Record<string, unknown>
 
 export function buildGrapesChrome(result: RawRecord, fallbackTitle: string): GrapesChrome {
   const footer = useFooterContent(result, fallbackTitle)
+  const rawBranding =
+    (result?.Branding as RawRecord | undefined) ?? (result?.branding as RawRecord | undefined)
   return {
     orgType: pickString(result, 'OrganizationType', 'organization_type'),
+    theme: resolveSiteTheme(rawBranding),
     nav: headerLinks(result),
     brand: { name: footer.brandName, logoUrl: footer.logoUrl },
     footer: {
       brandName: footer.brandName,
       logoUrl: footer.logoUrl,
+      description: footer.description || undefined,
       copyright: footer.copyright,
       columns: footer.columns,
     },

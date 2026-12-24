@@ -500,4 +500,20 @@ describe('ShadowPageRenderer — popup form context', () => {
     ).toHaveLength(1)
     expect(ctx!.overlayTarget.value).toBe(root.querySelector('.zy-overlay-root'))
   })
+
+  it('preserves GrapesJS body id/class/style on .zy-page and allows vetted YouTube iframes only', async () => {
+    const w = mountRenderer({
+      html: '<body id="ibody1" class="dark-hero" style="background-color:#f7f9fb"><iframe src="https://www.youtube.com/embed/abc123XYZ_-"></iframe><iframe src="https://evil.test/x"></iframe></body>',
+      css: '#ibody1 { color: #0b1f3a; }',
+    })
+    await flushPromises()
+    const root = host(w).shadowRoot!
+    const page = root.querySelector('.zy-page') as HTMLElement
+    expect(page.id).toBe('ibody1')
+    expect(page.classList.contains('dark-hero')).toBe(true)
+    expect(page.getAttribute('style')).toContain('background-color')
+    const frames = Array.from(root.querySelectorAll('iframe'))
+    expect(frames).toHaveLength(1)
+    expect(frames[0]!.getAttribute('src')).toBe('https://www.youtube.com/embed/abc123XYZ_-')
+  })
 })

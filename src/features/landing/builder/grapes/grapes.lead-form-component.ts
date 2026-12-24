@@ -90,7 +90,7 @@ export function registerLeadForm(editor: Editor, getForms: () => LandingFormWith
           this.el.innerHTML = `<div style="${EMPTY_STYLE}"><span style="color:#94a3b8;font-size:13px;font-style:italic">${LEAD_FORM_EMPTY_TEXT}</span></div>`
           return
         }
-        ensureLeadFormCanvasCss(this.el.ownerDocument)
+        ensureLeadFormCanvasCss(editor.Canvas?.getDocument?.() ?? this.el.ownerDocument)
         this.el.innerHTML = ''
         if (presentation.display === 'popup') {
           const badge = this.el.ownerDocument.createElement('div')
