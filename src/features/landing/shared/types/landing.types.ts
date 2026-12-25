@@ -60,7 +60,7 @@ export interface LandingTheme {
 }
 
 /** Which editor authors a landing page's content. */
-export type LandingBuilder = 'sections' | 'grapesjs'
+export type LandingBuilder = 'sections' | 'grapesjs' | 'pro_theme'
 
 /** GrapesJS working copy of a page (builder === 'grapesjs'). */
 export interface LandingDocument {

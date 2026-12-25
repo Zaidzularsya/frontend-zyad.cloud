@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import LegalPageShell from '../components/LegalPageShell.vue'
+
+const emit = defineEmits<{
+  (event: 'landing-header-mode', mode: 'section' | 'layout'): void
+}>()
 </script>
 
 <template>
-  <LegalPageShell title="Acceptable Use Policy" updated-at="11 Juli 2026" doc-version="1.0">
+  <LegalPageShell
+    title="Acceptable Use Policy"
+    updated-at="24 Desember 2026"
+    doc-version="1.1"
+    summary="Aturan penggunaan yang wajar dan aman pada platform Zyad Cloud guna mencegah phishing, penyalahgunaan layanan, dan pelanggaran hukum."
+    @landing-header-mode="emit('landing-header-mode', $event)"
+  >
     <p>
       Kebijakan Penggunaan yang Dapat Diterima (Acceptable Use Policy/AUP) ini disusun sebagai
       kebijakan penggunaan layanan <strong>Zyad Cloud</strong> untuk mencegah penyalahgunaan
@@ -271,9 +281,8 @@ import LegalPageShell from '../components/LegalPageShell.vue'
     <h2>11. Mekanisme Pelaporan Abuse</h2>
     <p>
       Dugaan penyalahgunaan layanan dapat dilaporkan melalui email abuse/security Zyad Cloud di
-      <a href="mailto:yulianto.personal@outlook.com" class="text-primary underline"
-        >yulianto.personal@outlook.com</a
-      >. Laporan sebaiknya memuat informasi yang cukup agar dapat ditindaklanjuti secara tepat:
+      <a href="mailto:yulianto@zyad.cloud">yulianto@zyad.cloud</a>. Laporan sebaiknya memuat
+      informasi yang cukup agar dapat ditindaklanjuti secara tepat:
     </p>
     <ul>
       <li>URL halaman, domain, subdomain, atau tautan yang dilaporkan;</li>
@@ -387,14 +396,16 @@ import LegalPageShell from '../components/LegalPageShell.vue'
       </li>
       <li>
         <strong>Email Dukungan/Privasi:</strong>
-        <a href="mailto:yulianto.personal@outlook.com" class="text-primary underline"
-          >yulianto.personal@outlook.com</a
-        >
+        <a href="mailto:yulianto@zyad.cloud">yulianto@zyad.cloud</a>
       </li>
       <li>
         <strong>Email Abuse/Security:</strong>
-        <a href="mailto:yulianto.personal@outlook.com" class="text-primary underline"
-          >yulianto.personal@outlook.com</a
+        <a href="mailto:yulianto@zyad.cloud">yulianto@zyad.cloud</a>
+      </li>
+      <li>
+        <strong>WhatsApp Resmi:</strong>
+        <a href="https://wa.me/6289656144397" target="_blank" rel="noopener noreferrer"
+          >+62 89656144397</a
         >
       </li>
     </ul>

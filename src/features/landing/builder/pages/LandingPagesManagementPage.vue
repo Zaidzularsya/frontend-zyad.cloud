@@ -72,6 +72,7 @@ type PageFormState = {
   title: string
   slug: string
   page_type: PageType
+  builder: 'grapesjs' | 'pro_theme'
   visibility: PageVisibility
   locale: string
   timezone: string
@@ -120,6 +121,7 @@ const pageForm = reactive<PageFormState>({
   title: '',
   slug: '',
   page_type: 'company_profile',
+  builder: 'grapesjs',
   visibility: 'public',
   locale: 'id-ID',
   timezone: 'Asia/Jakarta',
@@ -277,6 +279,15 @@ const activationEnabled = computed(
     !!activationEntitlement.value &&
     activationEntitlement.value.state !== 'hidden',
 )
+const { item: proThemesEntitlement, isLoading: proThemesLoading } =
+  useEntitlement('landing.pro_themes')
+const proThemesEnabled = computed(
+  () =>
+    props.mode === 'platform' ||
+    (!proThemesLoading.value &&
+      !!proThemesEntitlement.value &&
+      proThemesEntitlement.value.state !== 'hidden'),
+)
 const activationPage = ref<LandingPage | null>(null)
 const activationBadges = computed(
   () => new Map(pages.value.map((page) => [page.id, activationBadge(page)])),
@@ -387,6 +398,7 @@ function resetPageForm() {
   pageForm.title = ''
   pageForm.slug = ''
   pageForm.page_type = 'company_profile'
+  pageForm.builder = 'grapesjs'
   pageForm.visibility = 'public'
   pageForm.locale = 'id-ID'
   pageForm.timezone = 'Asia/Jakarta'
@@ -565,10 +577,12 @@ async function savePage() {
       // Create: halaman bertipe 'homepage' memang dimaksudkan sebagai beranda.
       const isHomepage = pageForm.page_type === 'homepage' || pageForm.is_homepage
       if (isHomepage && !confirmReplaceHomepage(null)) return
+      const chosenBuilder =
+        pageForm.builder === 'pro_theme' && proThemesEnabled.value ? 'pro_theme' : 'grapesjs'
       const created = await landingApi.createPage({
         ...payload,
         is_homepage: isHomepage,
-        builder: 'grapesjs',
+        builder: chosenBuilder,
       })
       invalidateEntitlements()
       showNotice('Landing page berhasil dibuat.')
@@ -1213,8 +1227,16 @@ async function runPageAction(
                   {{ displayTitle(page) }}
                 </div>
                 <div class="mt-1 break-all text-xs text-gray-500">/{{ page.slug }}</div>
-                <div v-if="page.is_homepage" class="mt-2 text-xs font-medium text-brand-600">
-                  Homepage
+                <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span v-if="page.is_homepage" class="text-xs font-medium text-brand-600">
+                    Homepage
+                  </span>
+                  <span
+                    v-if="page.builder === 'pro_theme'"
+                    class="inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200 dark:bg-sky-950 dark:text-sky-300"
+                  >
+                    Tema Pro Non-Editor
+                  </span>
                 </div>
               </td>
               <td class="px-5 py-4">
@@ -1399,14 +1421,79 @@ async function runPageAction(
               {{ editingPageId ? 'Update landing page details' : 'Create a new landing page' }}
             </h2>
             <p v-if="!editingPageId" class="mt-1 text-sm text-gray-500">
-              Halaman baru langsung dibuka di visual builder (Content) — pilih starter (Kosong,
-              SaaS, Company profile, dll) di sana.
+              Pilih mode pembuatan halaman: Page Editor (gratis) atau Tema Pro Non-Editor khusus
+              ISP/bisnis (paket berbayar).
             </p>
           </div>
           <BaseButton type="button" variant="secondary" @click="pagePanelOpen = false">
             Close
           </BaseButton>
         </div>
+
+        <section v-if="!editingPageId" class="space-y-2">
+          <p class="text-sm font-medium text-gray-900 dark:text-gray-100">Mode Pembuatan Halaman</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              data-testid="builder-option-grapesjs"
+              class="rounded-xl border p-4 text-left transition"
+              :class="
+                pageForm.builder === 'grapesjs'
+                  ? 'border-sky-600 bg-sky-50/70 ring-1 ring-sky-600 dark:bg-sky-950/30'
+                  : 'border-gray-200 bg-white hover:border-gray-300 dark:border-gray-800 dark:bg-gray-950'
+              "
+              @click="pageForm.builder = 'grapesjs'"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-gray-900 dark:text-gray-100">Page Editor</span>
+                <span
+                  class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700"
+                >
+                  Gratis
+                </span>
+              </div>
+              <p class="mt-1.5 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+                Editor visual drag-and-drop bebas dengan galeri template siap pakai. Cocok untuk
+                kustomisasi mandiri.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              data-testid="builder-option-pro-theme"
+              class="rounded-xl border p-4 text-left transition"
+              :class="[
+                pageForm.builder === 'pro_theme'
+                  ? 'border-sky-600 bg-sky-50/70 ring-1 ring-sky-600 dark:bg-sky-950/30'
+                  : 'border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950',
+                proThemesEnabled ? 'hover:border-gray-300' : 'cursor-not-allowed opacity-70',
+              ]"
+              :disabled="!proThemesEnabled"
+              @click="proThemesEnabled && (pageForm.builder = 'pro_theme')"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-gray-900 dark:text-gray-100">
+                  Tema Pro Non-Editor
+                </span>
+                <span
+                  class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                  :class="
+                    proThemesEnabled ? 'bg-sky-100 text-sky-800' : 'bg-amber-50 text-amber-800'
+                  "
+                >
+                  {{ proThemesEnabled ? 'Tersedia di Paket Anda' : 'Paket Berbayar' }}
+                </span>
+              </div>
+              <p class="mt-1.5 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+                Desain Vue berstandar SaaS khusus ISP &amp; RT/RW Net (cek area, paket katalog, form
+                PSB). Cukup isi form data bisnis, 5 menit jadi &amp; anti-rusak layout.
+              </p>
+              <p v-if="!proThemesEnabled" class="mt-2 text-[11px] font-semibold text-amber-700">
+                Upgrade paket langganan untuk mengaktifkan Tema Pro Non-Editor.
+              </p>
+            </button>
+          </div>
+        </section>
 
         <section class="space-y-3">
           <label class="block text-sm font-medium">

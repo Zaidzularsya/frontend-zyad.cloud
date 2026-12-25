@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import LegalPageShell from '../components/LegalPageShell.vue'
+
+const emit = defineEmits<{
+  (event: 'landing-header-mode', mode: 'section' | 'layout'): void
+}>()
 </script>
 
 <template>
-  <LegalPageShell title="Kebijakan Privasi" updated-at="11 Juli 2026" doc-version="1.0">
+  <LegalPageShell
+    title="Kebijakan Privasi"
+    updated-at="24 Desember 2026"
+    doc-version="1.1"
+    summary="Penjelasan transparan mengenai cara Zyad Cloud mengumpulkan, memproses, menyimpan, dan melindungi data pribadi serta data operasional pelanggan."
+    @landing-header-mode="emit('landing-header-mode', $event)"
+  >
     <p>
       Kebijakan Privasi ini menjelaskan bagaimana <strong>Zyad Cloud</strong> mengumpulkan,
       menggunakan, menyimpan, melindungi, dan mengelola data pribadi pengguna layanan. Pemilik
@@ -359,14 +369,16 @@ import LegalPageShell from '../components/LegalPageShell.vue'
       </li>
       <li>
         <strong>Email Privasi/Dukungan:</strong>
-        <a href="mailto:yulianto.personal@outlook.com" class="text-primary underline"
-          >yulianto.personal@outlook.com</a
-        >
+        <a href="mailto:yulianto@zyad.cloud">yulianto@zyad.cloud</a>
       </li>
       <li>
         <strong>Email Abuse/Security:</strong>
-        <a href="mailto:yulianto.personal@outlook.com" class="text-primary underline"
-          >yulianto.personal@outlook.com</a
+        <a href="mailto:yulianto@zyad.cloud">yulianto@zyad.cloud</a>
+      </li>
+      <li>
+        <strong>WhatsApp Resmi:</strong>
+        <a href="https://wa.me/6289656144397" target="_blank" rel="noopener noreferrer"
+          >+62 89656144397</a
         >
       </li>
     </ul>

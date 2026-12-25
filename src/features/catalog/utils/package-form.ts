@@ -16,6 +16,8 @@ export interface LimitDef {
   fallback?: number
   // Wajib ada di set akses dasar: tanpa baris berarti tidak bisa dipakai, bukan tanpa batas.
   required?: boolean
+  // Bila diisi, batas ini hanya relevan saat fitur extra/modul tersebut aktif di paket.
+  requiresExtra?: string
   text: (value: string) => string
 }
 
@@ -29,12 +31,21 @@ export interface ExtraDef {
 
 const MB = 1024 * 1024
 const PAGE_ACTIVATION = 'landing.page_activation'
+const PRO_THEMES = 'landing.pro_themes'
 const MIKROTIK = 'mikrotik.enabled'
+const MIKROTIK_ROUTERS = 'mikrotik.max_routers'
 const CUSTOM_DOMAIN = 'landing.custom_domain'
 const CUSTOM_DOMAIN_QUOTA = 'domain.max_custom_domains'
 
 // Urutan dan teksnya sama dengan packageLimits di backend (catalog/domain/package_lines.go).
 export const LIMITS: LimitDef[] = [
+  {
+    key: MIKROTIK_ROUTERS,
+    name: 'Router MikroTik',
+    main: true,
+    requiresExtra: MIKROTIK,
+    text: (v) => `Hingga ${v} router MikroTik`,
+  },
   {
     key: 'users.max_users',
     name: 'User',
@@ -105,6 +116,12 @@ export const EXTRAS: ExtraDef[] = [
     name: 'MikroTik dan isolir otomatis',
     description: 'Kelola router dan isolir pelanggan PPPoE yang menunggak.',
     text: 'MikroTik dan isolir otomatis',
+  },
+  {
+    key: PRO_THEMES,
+    name: 'Tema Pro Non-Editor',
+    description: 'Akses tema siap pakai khusus ISP tanpa drag-and-drop.',
+    text: 'Tema Pro Non-Editor',
   },
   {
     key: CUSTOM_DOMAIN,
@@ -239,11 +256,14 @@ const LIMIT_MODULES: Record<string, string> = {
 
 // Set akses dasar tanpa suatu modul tidak memakai batas modul itu, jadi isiannya tidak ditawarkan.
 export function editableLimits(form: PackageForm): LimitDef[] {
-  if (!isBaseSet(form.system)) return LIMITS
-  return LIMITS.filter((l) => {
-    const module = LIMIT_MODULES[l.key.split('.')[0]!]
-    return !module || form.rest.some((f) => f.feature_key === module && f.value === true)
-  })
+  if (isBaseSet(form.system)) {
+    return LIMITS.filter((l) => {
+      if (l.requiresExtra) return false
+      const module = LIMIT_MODULES[l.key.split('.')[0]!]
+      return !module || form.rest.some((f) => f.feature_key === module && f.value === true)
+    })
+  }
+  return LIMITS.filter((l) => !l.requiresExtra || form.extras[l.requiresExtra])
 }
 
 export function shownLimit(def: LimitDef, value: number): string {
@@ -271,7 +291,9 @@ export function cardLines(form: PackageForm, base: BaseValues): CardLine[] {
   })
   return [
     ...EXTRAS.filter((e) => form.extras[e.key]).map((e) => line(e.key, e.text, true)),
-    ...LIMITS.map((l) => {
+    ...LIMITS.filter(
+      (l) => !l.requiresExtra || form.extras[l.requiresExtra] || base.modules[l.requiresExtra],
+    ).map((l) => {
       const value = effectiveLimit(form, l.key, base)
       return line(
         l.key,
@@ -382,11 +404,13 @@ function comparisonIssues(
     )
     .map((p) => ({ name: p.name, id: p.id, form: packageToForm(p), gaps: [] as Gap[] }))
   for (const l of LIMITS) {
+    if (l.requiresExtra && !form.extras[l.requiresExtra]) continue
     const own = effectiveLimit(form, l.key, base)
     if (own === 0) continue
     let best = own
     let from: (typeof cheaper)[number] | undefined
     for (const other of cheaper) {
+      if (l.requiresExtra && !other.form.extras[l.requiresExtra]) continue
       const value = effectiveLimit(other.form, l.key, base)
       if (value > best) [best, from] = [value, other]
     }
@@ -446,7 +470,10 @@ export function buildPackagePayload(form: PackageForm, activeKeys?: Set<string>)
           (customDomain || f.feature_key !== CUSTOM_DOMAIN_QUOTA),
       ),
       ...EXTRAS.filter((e) => form.extras[e.key]).map((e) => ({ feature_key: e.key, value: true })),
-      ...LIMITS.filter((l) => form.limits[l.key] !== undefined).map((l) => ({
+      ...LIMITS.filter(
+        (l) =>
+          form.limits[l.key] !== undefined && (!l.requiresExtra || form.extras[l.requiresExtra]),
+      ).map((l) => ({
         feature_key: l.key,
         value: l.size ? form.limits[l.key]! * MB : form.limits[l.key]!,
       })),

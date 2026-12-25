@@ -12,6 +12,8 @@ import { hrefForItem } from '@/features/landing/shared/nav/destination'
 import { resolveSiteTheme } from '@/features/landing/shared/theme/branding-theme'
 import LandingPageRenderer from '../components/LandingPageRenderer.vue'
 import GrapesPageRenderer from '../components/GrapesPageRenderer.vue'
+import ProThemeRenderer from '../../pro-themes/ProThemeRenderer.vue'
+import { parseProThemeConfig, type ProThemeConfig } from '../../pro-themes/pro-theme-config'
 import type {
   GrapesChrome,
   GrapesChromeForm,
@@ -36,8 +38,10 @@ const sections = ref<LandingSection[]>([])
 const grapesHtml = ref('')
 const grapesCss = ref('')
 const grapesChrome = ref<GrapesChrome>({})
+const proThemeConfig = ref<ProThemeConfig | null>(null)
 
 const isGrapes = computed(() => page.value?.builder === 'grapesjs')
+const isProTheme = computed(() => page.value?.builder === 'pro_theme')
 
 const slug = computed(() => String(route.params.slug || ''))
 const mode = computed(() => String(route.query.mode || 'template'))
@@ -79,6 +83,16 @@ async function loadPreview() {
       grapesHtml.value = pickString(result, 'HTML', 'html', 'Html')
       grapesCss.value = pickString(result, 'CSS', 'css', 'Css')
       grapesChrome.value = buildGrapesChrome(result, page.value.title ?? '')
+    } else if (isProTheme.value) {
+      const rawProject =
+        (result.Project as Record<string, unknown> | undefined) ??
+        (result.project as Record<string, unknown> | undefined) ??
+        {}
+      grapesChrome.value = buildGrapesChrome(result, page.value.title ?? '')
+      proThemeConfig.value = parseProThemeConfig(
+        rawProject,
+        grapesChrome.value.brand?.name || page.value.title || '',
+      )
     } else {
       sections.value = normalizeSections(resolveSectionsPayload(result))
     }
@@ -94,7 +108,7 @@ async function loadAdminPreview(id: string) {
   const pageResponse = await landingApi.getPage(id)
   page.value = pageResponse.data
 
-  if (pageResponse.data.builder === 'grapesjs') {
+  if (pageResponse.data.builder === 'grapesjs' || pageResponse.data.builder === 'pro_theme') {
     const isPlatform = tenantStore.isPlatformOrganization
     const [doc, forms, branding, menus, plans, catalogCategories] = await Promise.all([
       landingApi.getDocument(id),
@@ -123,6 +137,9 @@ async function loadAdminPreview(id: string) {
       pricingPlans: plans,
       catalogCategories,
       forms,
+    }
+    if (pageResponse.data.builder === 'pro_theme') {
+      proThemeConfig.value = parseProThemeConfig(doc.data.project, brandName)
     }
     return
   }
@@ -395,8 +412,14 @@ function pickArray(record: RawRecord, ...keys: string[]): RawRecord[] {
       </div>
     </div>
     <div v-else class="pt-16">
+      <ProThemeRenderer
+        v-if="page && isProTheme && proThemeConfig"
+        :config="proThemeConfig"
+        :chrome="grapesChrome"
+        :org-type="grapesChrome.orgType || 'customer'"
+      />
       <GrapesPageRenderer
-        v-if="page && isGrapes"
+        v-else-if="page && isGrapes"
         :html="grapesHtml"
         :css="grapesCss"
         :chrome="grapesChrome"
