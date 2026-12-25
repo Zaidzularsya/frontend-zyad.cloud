@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import { env } from '@/config/env'
+import { clearDynamicJsonLd, setRobotsMeta } from '@/composables/usePageSeo'
 import { platformRoutePermissions } from '@/config/menu'
 import { buildCrmRoutes } from '@/features/crm/config/crm-routes'
 import { buildSalesOrderRoutes } from '@/features/crm/sales-orders/config/sales-order-routes'
@@ -160,7 +161,7 @@ const routes: RouteRecordRaw[] = [
         path: '',
         name: 'home',
         component: () => import('@/features/public/pages/MarketingLandingPage.vue'),
-        meta: { title: 'Zyad Cloud - Platform Multi-Tenant' },
+        meta: { title: 'Platform Manajemen Bisnis ISP & RT/RW Net Indonesia' },
       },
       {
         path: 'legal/terms',
@@ -753,6 +754,15 @@ router.beforeEach(guestGuard)
 router.beforeEach(tenantGuard)
 router.beforeEach(permissionGuard)
 
+const NOINDEX_PREFIXES = ['/app', '/platform', '/auth', '/checkout', '/isolir', '/preview']
+
 router.afterEach((to) => {
   document.title = to.meta.title ? `${to.meta.title} | ${env.VITE_APP_NAME}` : env.VITE_APP_NAME
+  const isPrivate =
+    Boolean(to.meta.requiresAuth) ||
+    NOINDEX_PREFIXES.some((prefix) => to.path === prefix || to.path.startsWith(`${prefix}/`))
+  if (isPrivate) {
+    clearDynamicJsonLd()
+    setRobotsMeta('noindex, nofollow')
+  }
 })
