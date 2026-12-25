@@ -569,6 +569,7 @@ onBeforeUnmount(() => {
             <li><a href="#simulasi-isolir">Simulasi Isolir</a></li>
             <li><a href="#perbandingan">Perbandingan</a></li>
             <li><a href="#harga">Harga Paket</a></li>
+            <li><RouterLink :to="{ name: 'company-profile' }">Profil &amp; Jasa IT</RouterLink></li>
             <li><RouterLink :to="{ name: 'login' }">Masuk Workspace</RouterLink></li>
           </ul>
         </div>

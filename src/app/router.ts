@@ -188,6 +188,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Acceptable Use Policy', ownHeader: true },
       },
       {
+        path: 'perusahaan',
+        name: 'company-profile',
+        component: () => import('@/features/public/pages/CompanyProfileRoutePage.vue'),
+        meta: { title: 'Jasa IT Solution, System Development & Arsitektur Sistem' },
+      },
+      {
         path: ':slug',
         name: 'public-landing-page',
         component: () => import('@/features/landing/renderer/pages/DynamicLandingPage.vue'),

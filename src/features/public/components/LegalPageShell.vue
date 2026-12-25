@@ -324,6 +324,7 @@ onBeforeUnmount(() => {
           <p class="lg-footer__col-title">Navigasi</p>
           <ul>
             <li><RouterLink to="/">Kembali ke Beranda</RouterLink></li>
+            <li><RouterLink :to="{ name: 'company-profile' }">Profil &amp; Jasa IT</RouterLink></li>
             <li><RouterLink :to="{ name: 'login' }">Masuk Workspace</RouterLink></li>
             <li><RouterLink :to="{ name: 'register' }">Daftar Akun Gratis</RouterLink></li>
           </ul>

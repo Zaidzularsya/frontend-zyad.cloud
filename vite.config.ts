@@ -1,11 +1,135 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+
+/**
+ * Generates dist/perusahaan-seo.html from the built dist/index.html with dedicated
+ * Open Graph, Twitter Card, canonical, and ProfessionalService JSON-LD metadata for
+ * https://zyad.cloud/perusahaan so non-JS link preview crawlers (WhatsApp, LinkedIn,
+ * Telegram, X, Slack) render the IT Solution card & og-perusahaan.png accurately.
+ *
+ * Named perusahaan-seo.html (not perusahaan/index.html) so tenant domains using
+ * try_files $uri $uri/ /index.html are never affected; apex nginx maps
+ * location = /perusahaan on zyad.cloud to /perusahaan-seo.html.
+ */
+function emitPerusahaanSeoHtml(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'emit-perusahaan-seo-html',
+    apply: 'build',
+    configResolved(config) {
+      outDir = config.build.outDir
+    },
+    closeBundle() {
+      const indexPath = resolve(outDir, 'index.html')
+      let html: string
+      try {
+        html = readFileSync(indexPath, 'utf8')
+      } catch {
+        return
+      }
+
+      const title =
+        'Jasa IT Solution, System Development &amp; Arsitektur Sistem | PT Zyad Technovation Indonesia'
+      const desc =
+        'PT Zyad Technovation Indonesia (NIB 1707240085533) melayani jasa IT solution, pengembangan sistem custom, arsitektur sistem, integrasi API, DevOps, dan freelance fullstack engineer (Go, Vue 3, PostgreSQL).'
+      const ogImage = 'https://zyad.cloud/branding/og-perusahaan.png'
+      const ogAlt =
+        'PT Zyad Technovation Indonesia - Jasa IT Solution, System Development, dan Arsitektur Sistem'
+      const canonical = 'https://zyad.cloud/perusahaan'
+
+      const jsonLd = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'ProfessionalService',
+        '@id': 'https://zyad.cloud/perusahaan#service',
+        name: 'PT Zyad Technovation Indonesia',
+        alternateName: 'Zyad Technovation',
+        url: canonical,
+        image: ogImage,
+        logo: 'https://zyad.cloud/branding/zyad-logo-dark.svg',
+        description: desc,
+        email: 'yulianto@zyad.cloud',
+        telephone: '+62-896-5614-4397',
+        identifier: {
+          '@type': 'PropertyValue',
+          name: 'NIB',
+          value: '1707240085533',
+        },
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: 'Desa Lumpang, Kec. Karanganyar',
+          addressLocality: 'Purbalingga',
+          addressRegion: 'Jawa Tengah',
+          addressCountry: 'ID',
+        },
+        areaServed: {
+          '@type': 'Country',
+          name: 'Indonesia',
+        },
+      })
+
+      html = html
+        .replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`)
+        .replace(
+          /<meta\s+name="description"[\s\S]*?\/>/,
+          `<meta name="description" content="${desc}" />`,
+        )
+        .replace(
+          /<link\s+rel="canonical"[\s\S]*?\/>/,
+          `<link rel="canonical" href="${canonical}" />`,
+        )
+        .replace(
+          /<meta\s+property="og:site_name"[\s\S]*?\/>/,
+          `<meta property="og:site_name" content="PT Zyad Technovation Indonesia" />`,
+        )
+        .replace(
+          /<meta\s+property="og:title"[\s\S]*?\/>/,
+          `<meta property="og:title" content="${title}" />`,
+        )
+        .replace(
+          /<meta\s+property="og:description"[\s\S]*?\/>/,
+          `<meta property="og:description" content="${desc}" />`,
+        )
+        .replace(
+          /<meta\s+property="og:url"[\s\S]*?\/>/,
+          `<meta property="og:url" content="${canonical}" />`,
+        )
+        .replace(
+          /<meta\s+property="og:image"\s+content="[^"]*"\s*\/>/,
+          `<meta property="og:image" content="${ogImage}" />`,
+        )
+        .replace(
+          /<meta\s+property="og:image:alt"[\s\S]*?\/>/,
+          `<meta property="og:image:alt" content="${ogAlt}" />`,
+        )
+        .replace(
+          /<meta\s+name="twitter:title"[\s\S]*?\/>/,
+          `<meta name="twitter:title" content="${title}" />`,
+        )
+        .replace(
+          /<meta\s+name="twitter:description"[\s\S]*?\/>/,
+          `<meta name="twitter:description" content="${desc}" />`,
+        )
+        .replace(
+          /<meta\s+name="twitter:image"[\s\S]*?\/>/,
+          `<meta name="twitter:image" content="${ogImage}" />`,
+        )
+        .replace(
+          /<script type="application\/ld\+json" data-zyad-seo-default-ld>[\s\S]*?<\/script>/,
+          `<script type="application/ld+json" data-zyad-seo-default-ld>${jsonLd}</script>`,
+        )
+
+      writeFileSync(resolve(outDir, 'perusahaan-seo.html'), html, 'utf8')
+    },
+  }
+}
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  plugins: [vue(), tailwindcss(), emitPerusahaanSeoHtml()],
   build: {
     // grapesjs (with backbone + codemirror + underscore) is ~1.1MB minified and
     // lands in its own chunk, loaded only on the authenticated builder route.
