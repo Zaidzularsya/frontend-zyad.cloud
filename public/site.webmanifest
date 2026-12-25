@@ -1,0 +1,22 @@
+{
+  "name": "Zyad Cloud — Platform Manajemen Bisnis ISP & RT/RW Net",
+  "short_name": "Zyad Cloud",
+  "description": "Platform manajemen bisnis ISP & RT/RW Net Indonesia: website pasang baru (PSB), CRM, import PPPoE MikroTik, tagihan WhatsApp & DOKU, dan auto-isolir otomatis.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f9fb",
+  "theme_color": "#0b1f3a",
+  "lang": "id-ID",
+  "icons": [
+    {
+      "src": "/branding/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/branding/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

@@ -3,9 +3,85 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#465fff" />
+    <meta name="theme-color" content="#0b1f3a" />
+    <title>Zyad Cloud | Platform Manajemen Bisnis ISP &amp; RT/RW Net Indonesia</title>
+    <meta
+      name="description"
+      content="Kelola bisnis ISP dan RT/RW Net dalam satu sistem: website pasang baru (PSB), CRM pelanggan, import PPPoE MikroTik RouterOS v6/v7, tagihan WhatsApp &amp; DOKU, hingga auto-isolir otomatis."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://zyad.cloud/" />
     <link rel="icon" type="image/svg+xml" href="/branding/favicon.svg" />
-    <title>Zyad Cloud</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="/branding/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph (static defaults for non-JS crawlers: WhatsApp, Telegram, Facebook, LinkedIn) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Zyad Cloud" />
+    <meta
+      property="og:title"
+      content="Zyad Cloud | Platform Manajemen Bisnis ISP &amp; RT/RW Net Indonesia"
+    />
+    <meta
+      property="og:description"
+      content="Website ISP siap pakai, CRM pasang baru, import PPPoE MikroTik RouterOS v6/v7, tagihan berulang WhatsApp &amp; DOKU QRIS/VA, hingga auto-isolir otomatis."
+    />
+    <meta property="og:url" content="https://zyad.cloud/" />
+    <meta property="og:image" content="https://zyad.cloud/branding/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Zyad Cloud - Platform Manajemen Bisnis ISP dan RT/RW Net Indonesia"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Zyad Cloud | Platform Manajemen Bisnis ISP &amp; RT/RW Net Indonesia"
+    />
+    <meta
+      name="twitter:description"
+      content="Website ISP siap pakai, CRM pasang baru, import PPPoE MikroTik RouterOS v6/v7, tagihan berulang WhatsApp &amp; DOKU QRIS/VA, hingga auto-isolir otomatis."
+    />
+    <meta name="twitter:image" content="https://zyad.cloud/branding/og-image.png" />
+
+    <!-- Static Organization + WebSite JSON-LD (safe under CSP; replaced dynamically per route) -->
+    <script type="application/ld+json" data-zyad-seo-default-ld>
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://zyad.cloud/#organization",
+            "name": "PT Zyad Technovation Indonesia",
+            "alternateName": "Zyad Cloud",
+            "url": "https://zyad.cloud/",
+            "logo": "https://zyad.cloud/branding/zyad-logo-dark.svg",
+            "email": "yulianto@zyad.cloud",
+            "telephone": "+62-896-5614-4397",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Desa Lumpang, Kec. Karanganyar",
+              "addressLocality": "Purbalingga",
+              "addressRegion": "Jawa Tengah",
+              "addressCountry": "ID"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://zyad.cloud/#website",
+            "url": "https://zyad.cloud/",
+            "name": "Zyad Cloud",
+            "inLanguage": "id-ID",
+            "publisher": { "@id": "https://zyad.cloud/#organization" }
+          }
+        ]
+      }
+    </script>
+
     <!--
       External web fonts and icons, loaded NON-blocking: media="print" keeps them
       off the critical path and src/app/async-stylesheets.ts switches them to "all"
