@@ -60,6 +60,8 @@ describe('cardLines', () => {
       form({
         values: {
           'mikrotik.enabled': true,
+          'mikrotik.max_routers': 5,
+          'landing.pro_themes': true,
           'landing.custom_domain': false,
           'users.max_users': 10,
           'storage.max_bytes': 5368709120,
@@ -71,6 +73,8 @@ describe('cardLines', () => {
     )
     expect(lines.map((l) => l.text)).toEqual([
       'MikroTik dan isolir otomatis',
+      'Tema Pro Non-Editor',
+      'Hingga 5 router MikroTik',
       'Hingga 10 user',
       'Hingga 100 kontak',
       'Lead sampai 2.500',
@@ -86,6 +90,11 @@ describe('cardLines', () => {
       'Subdomain tanpa batas',
       '10 area layanan',
     ])
+  })
+
+  it('omits mikrotik router limit when mikrotik is disabled', () => {
+    const lines = cardLines(form({ values: { 'users.max_users': 2 } }), base)
+    expect(lines.some((l) => l.key === 'mikrotik.max_routers')).toBe(false)
   })
 
   it('counts one subdomain when the package resells pages', () => {

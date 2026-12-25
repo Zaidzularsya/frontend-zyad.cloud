@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import LegalPageShell from '../components/LegalPageShell.vue'
+
+const emit = defineEmits<{
+  (event: 'landing-header-mode', mode: 'section' | 'layout'): void
+}>()
 </script>
 
 <template>
-  <LegalPageShell title="Kebijakan Refund" updated-at="11 Juli 2026" doc-version="1.0">
+  <LegalPageShell
+    title="Kebijakan Refund"
+    updated-at="24 Desember 2026"
+    doc-version="1.1"
+    summary="Ringkasan prosedur pengembalian dana, kondisi yang memenuhi syarat, potongan biaya payment gateway, dan kanal pengajuan resmi."
+    @landing-header-mode="emit('landing-header-mode', $event)"
+  >
     <p>
       Kebijakan Refund ini berlaku untuk seluruh pembelian langganan berbayar pada platform Zyad
       Cloud yang dioperasikan oleh <strong>PT Zyad Technovation Indonesia</strong> dan merupakan
@@ -74,10 +84,11 @@ import LegalPageShell from '../components/LegalPageShell.vue'
     <ol>
       <li>
         Kirim permohonan ke
-        <a href="mailto:yulianto.personal@outlook.com" class="text-primary underline"
-          >yulianto.personal@outlook.com</a
-        >
-        dengan subjek "Permohonan Refund".
+        <a href="mailto:yulianto@zyad.cloud">yulianto@zyad.cloud</a>
+        dengan subjek "Permohonan Refund", atau konfirmasi lewat WhatsApp
+        <a href="https://wa.me/6289656144397" target="_blank" rel="noopener noreferrer"
+          >+62 89656144397</a
+        >.
       </li>
       <li>
         Sertakan bukti pembayaran, identitas akun, nomor invoice, tanggal transaksi, nominal, dan
@@ -93,8 +104,9 @@ import LegalPageShell from '../components/LegalPageShell.vue'
     <h2>6. Kontak</h2>
     <p>
       Pertanyaan mengenai kebijakan ini dapat disampaikan ke
-      <a href="mailto:yulianto.personal@outlook.com" class="text-primary underline"
-        >yulianto.personal@outlook.com</a
+      <a href="mailto:yulianto@zyad.cloud">yulianto@zyad.cloud</a> atau WhatsApp
+      <a href="https://wa.me/6289656144397" target="_blank" rel="noopener noreferrer"
+        >+62 89656144397</a
       >. Alamat merchant: Desa Lumpang, Kec. Karanganyar, Kab. Purbalingga, Jawa Tengah.
     </p>
   </LegalPageShell>

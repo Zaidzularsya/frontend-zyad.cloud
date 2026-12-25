@@ -5,6 +5,8 @@ import { http } from '@/lib/http'
 import { normalizeBranding } from '../../shared/api/landing.api'
 import LandingPageRenderer from '../components/LandingPageRenderer.vue'
 import GrapesPageRenderer from '../components/GrapesPageRenderer.vue'
+import ProThemeRenderer from '../../pro-themes/ProThemeRenderer.vue'
+import { parseProThemeConfig, type ProThemeConfig } from '../../pro-themes/pro-theme-config'
 import type { GrapesChrome } from '../grapes/chrome'
 import { useFooterContent } from '../composables/useFooterContent'
 import { buildGrapesChrome } from '../composables/useGrapesChrome'
@@ -62,12 +64,14 @@ const route = useRoute()
 const loading = ref(true)
 const error = ref<string | null>(null)
 
-// GrapesJS-authored pages (page.builder === 'grapesjs') carry HTML/CSS instead
-// of sections; rendered in a shadow root by GrapesPageRenderer.
-const builder = ref<'sections' | 'grapesjs'>('sections')
+// GrapesJS-authored pages (`grapesjs`) carry HTML/CSS; Pro Theme pages
+// (`pro_theme`) carry a typed JSON config rendered by ProThemeRenderer.
+const builder = ref<'sections' | 'grapesjs' | 'pro_theme'>('sections')
 const grapesHtml = ref('')
 const grapesCss = ref('')
 const grapesChrome = ref<GrapesChrome>({})
+const proThemeConfig = ref<ProThemeConfig | null>(null)
+const resolvedOrgType = ref('customer')
 
 const sections = ref<LandingSection[]>([])
 const pageData = ref<Partial<LandingPage>>({
@@ -127,11 +131,29 @@ async function fetchPage(slug: string) {
       slug: pickString(rawPage, 'slug', 'Slug') || slug,
     }
 
+    const rawBuilder =
+      pickString(result, 'Builder', 'builder') || pickString(rawPage, 'builder', 'Builder')
     builder.value =
-      pickString(result, 'Builder', 'builder') === 'grapesjs' ||
-      pickString(rawPage, 'builder', 'Builder') === 'grapesjs'
-        ? 'grapesjs'
-        : 'sections'
+      rawBuilder === 'grapesjs' ? 'grapesjs' : rawBuilder === 'pro_theme' ? 'pro_theme' : 'sections'
+    resolvedOrgType.value =
+      pickString(result, 'OrganizationType', 'organization_type') || 'customer'
+
+    if (builder.value === 'pro_theme') {
+      const rawProject = pickObject(result, 'Project', 'project')
+      grapesChrome.value = buildGrapesChrome(result, pageData.value.title ?? '')
+      proThemeConfig.value = parseProThemeConfig(
+        rawProject,
+        grapesChrome.value.brand?.name || pageData.value.title || '',
+      )
+      applyGrapesSeo(pickObject(rawPage, 'seo', 'SEO'), pageData.value.title ?? '')
+      emit('landing-header-mode', 'section')
+      emit('landing-branding', normalizeBranding(pickObject(result, 'Branding', 'branding')))
+      emit(
+        'landing-navigation',
+        getHeaderNavigation(normalizeMenus(pickArray(result, 'Menus', 'menus'))),
+      )
+      return
+    }
 
     if (builder.value === 'grapesjs') {
       grapesHtml.value = pickString(result, 'HTML', 'html', 'Html')
@@ -385,6 +407,14 @@ function pickArray(record: RawRecord, ...keys: string[]): RawRecord[] {
         <p class="mt-2 text-sm text-gray-500">{{ error }}</p>
       </div>
     </div>
+
+    <!-- Paid non-editor Pro Theme page -->
+    <ProThemeRenderer
+      v-else-if="builder === 'pro_theme' && proThemeConfig"
+      :config="proThemeConfig"
+      :chrome="grapesChrome"
+      :org-type="resolvedOrgType"
+    />
 
     <!-- GrapesJS-authored page: Shadow DOM render (iframe via flag) -->
     <GrapesPageRenderer
