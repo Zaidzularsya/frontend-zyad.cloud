@@ -6,6 +6,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 
 import type { CatalogFeatureDef } from '@/features/catalog/api/catalog.api'
 import {
+  listingCodeFrom,
   MAX_FEATURES,
   type FeatureRow,
   type ProductForm,
@@ -25,7 +26,7 @@ const props = withDefaults(
 const emit = defineEmits<{ (e: 'update:modelValue', value: ProductForm): void }>()
 
 const inputClass =
-  'w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950'
+  'min-h-11 w-full rounded-xl border border-gray-500 bg-white px-3 py-2 text-base outline-none transition-colors placeholder:text-gray-500 focus:border-brand-500 focus-visible:ring-3 focus-visible:ring-brand-500/60 dark:border-gray-500 dark:bg-gray-950 dark:placeholder:text-gray-400 dark:focus:border-brand-400 dark:focus-visible:ring-brand-300/70'
 
 const defByKey = computed(() => new Map(props.defs.map((d) => [d.key, d])))
 const usedKeys = computed(() => new Set(props.modelValue.features.map((r) => r.key)))
@@ -35,6 +36,15 @@ const canAdd = computed(
 
 function patch(partial: Partial<ProductForm>) {
   emit('update:modelValue', { ...props.modelValue, ...partial })
+}
+
+// Kode listing istilah internal: terisi sendiri dari nama, tetap bisa diganti.
+function setPublic(isPublic: boolean) {
+  const code = props.modelValue.listingCode.trim()
+  patch({
+    isPublic,
+    listingCode: isPublic && !code ? listingCodeFrom(props.modelValue.name) : code,
+  })
 }
 
 function patchRow(index: number, partial: Partial<FeatureRow>) {
@@ -67,35 +77,41 @@ function removeRow(index: number) {
 </script>
 
 <template>
-  <fieldset class="space-y-4 rounded-lg border p-3">
-    <legend class="px-1 text-sm font-medium">Publikasi & Fitur</legend>
+  <fieldset class="space-y-4 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+    <legend class="px-1 text-sm font-semibold text-gray-950 dark:text-gray-50">
+      {{ showFeatures ? 'Halaman harga dan fitur' : 'Halaman harga' }}
+    </legend>
 
-    <label class="flex items-center gap-2 text-sm">
+    <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
       <input
         type="checkbox"
         name="is_public"
-        class="size-4"
+        class="size-5 shrink-0 accent-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
         :checked="modelValue.isPublic"
-        @change="patch({ isPublic: ($event.target as HTMLInputElement).checked })"
+        @change="setPublic(($event.target as HTMLInputElement).checked)"
       />
-      Tampil di pricing page
+      Tampil di halaman harga
     </label>
 
-    <div class="grid gap-4 sm:grid-cols-2">
+    <div
+      v-if="modelValue.isPublic || modelValue.listingCode || listingError"
+      class="grid gap-4 sm:grid-cols-2"
+    >
       <label class="block space-y-1 text-sm">
         <span class="font-medium">Kode listing</span>
         <input
           name="listing_code"
           :class="inputClass"
           maxlength="50"
-          placeholder="freelancer"
+          placeholder="internet-20-mbps"
           :value="modelValue.listingCode"
           @input="patch({ listingCode: ($event.target as HTMLInputElement).value })"
         />
-        <span class="block text-xs text-gray-500">
-          Varian dengan kode sama digabung jadi satu kartu (bulanan, tahunan, dst).
+        <span class="block text-xs text-gray-600 dark:text-gray-400">
+          Terisi dari nama. Produk dengan kode yang sama tampil sebagai satu kartu, misalnya harga
+          bulanan dan tahunan.
         </span>
-        <span v-if="listingError" class="block text-xs text-red-600" role="alert">
+        <span v-if="listingError" class="block text-sm text-red-700 dark:text-red-300" role="alert">
           {{ listingError }}
         </span>
       </label>
@@ -114,7 +130,7 @@ function removeRow(index: number) {
     <div v-if="showFeatures" class="space-y-2">
       <p class="text-sm font-medium">Fitur</p>
       <p v-if="modelValue.features.length === 0" class="text-xs text-gray-500">
-        Belum ada fitur. Fitur tampil di pricing page, penawaran, dan link penawaran.
+        Belum ada fitur. Fitur tampil di halaman harga, penawaran, dan link penawaran.
       </p>
       <div
         v-for="(row, index) in modelValue.features"

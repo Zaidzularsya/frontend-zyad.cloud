@@ -11,6 +11,7 @@ const flat = (groups: typeof platformMenuGroups) =>
 
 describe('settlement menu', () => {
   it('admin entry lives only in platform menu, guarded by settlement.manage', () => {
+    // Backend /platform/settlements* mensyaratkan settlement.manage.
     const item = flat(platformMenuGroups).find((i) => i.route === 'platform-settlements')
     expect(item?.permission).toBe('settlement.manage')
     expect(flat(customerMenuGroups).some((i) => i.route === 'platform-settlements')).toBe(false)

@@ -1,19 +1,25 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast'
 import type { PlatformFeature } from '@/features/platform-features/api/platform-features.api'
 
 const features = ref<PlatformFeature[]>([])
+const isError = ref(false)
 const createFeature = vi.fn()
 const updateFeature = vi.fn()
 const refetch = vi.fn()
 
 vi.mock('@/features/platform-features/api/platform-features.queries', () => ({
   usePlatformFeaturesQuery: () => ({
-    data: ref({ data: features.value, meta: {} }),
+    data: computed(() => ({
+      data: features.value,
+      meta: { total: features.value.length, total_pages: 1 },
+    })),
     isLoading: ref(false),
     isFetching: ref(false),
+    isError,
     refetch,
   }),
   useCreatePlatformFeatureMutation: () => ({ mutateAsync: createFeature, isPending: ref(false) }),
@@ -46,9 +52,10 @@ function mountPage() {
         PermissionGate: { template: '<div><slot /></div>' },
         FeatureFormModal: {
           name: 'FeatureFormModal',
-          props: ['isOpen', 'mode', 'featureToEdit'],
+          props: ['isOpen', 'mode', 'featureToEdit', 'defaultModule'],
           emits: ['create', 'update', 'close'],
-          template: '<div v-if="isOpen" data-test="modal" :data-mode="mode" />',
+          template:
+            '<div v-if="isOpen" data-test="modal" :data-mode="mode" :data-module="defaultModule" />',
         },
       },
     },
@@ -57,6 +64,8 @@ function mountPage() {
 
 describe('PlatformFeaturesPage', () => {
   beforeEach(() => {
+    window.scrollTo = vi.fn()
+    isError.value = false
     features.value = [
       feature(),
       feature({
@@ -71,18 +80,44 @@ describe('PlatformFeaturesPage', () => {
     ]
     createFeature.mockReset().mockResolvedValue({})
     updateFeature.mockReset().mockResolvedValue({})
+    refetch.mockReset()
   })
 
-  it('menampilkan key, modul, tipe, unit, dan status tiap fitur', async () => {
+  it('menampilkan kartu per modul lalu membuka detail modul beserta deskripsi modul dan fitur', async () => {
     const wrapper = mountPage()
     await flushPromises()
+
+    expect(wrapper.find('[data-test="module-grid"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="module-card-crm"]').text()).toContain('CRM & Penjualan')
+    expect(wrapper.get('[data-test="module-card-user"]').text()).toContain('Pengguna & Tim')
+
+    await wrapper.get('[data-test="module-card-crm"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Modul inti penjualan')
+    expect(wrapper.text()).toContain('crm.enabled')
+    expect(wrapper.text()).toContain('Akses modul CRM')
+
+    await wrapper.get('[data-test="detail-feature-f1"]').trigger('click')
+    expect(wrapper.get('[data-test="detail-panel-f1"]').text()).toContain(
+      'Tentang modul CRM & Penjualan',
+    )
+    expect(wrapper.get('[data-test="detail-panel-f1"]').text()).toContain('Akses modul CRM')
+
+    await wrapper.get('[data-test="add-feature"]').trigger('click')
+    expect(wrapper.get('[data-test="modal"]').attributes('data-module')).toBe('crm')
+  })
+
+  it('menampilkan semua fitur dengan key, modul, tipe, unit, dan status', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.get('[data-test="view-all"]').trigger('click')
     const text = wrapper.text()
     expect(text).toContain('crm.enabled')
     expect(text).toContain('Maks pengguna')
     expect(text).toContain('integer')
     expect(text).toContain('users')
-    expect(text).toContain('active')
-    expect(text).toContain('inactive')
+    expect(text).toContain('Aktif')
+    expect(text).toContain('Nonaktif')
     expect(text).not.toContain('Product Catalog')
   })
 
@@ -100,6 +135,7 @@ describe('PlatformFeaturesPage', () => {
     ]
     const wrapper = mountPage()
     await flushPromises()
+    await wrapper.get('[data-test="view-all"]').trigger('click')
     const text = wrapper.text()
     expect(text).toContain('Tenant')
     expect(text).toContain('Boleh ditawarkan, maks 25')
@@ -120,6 +156,7 @@ describe('PlatformFeaturesPage', () => {
 
   it('mengubah fitur lewat modal edit', async () => {
     const wrapper = mountPage()
+    await wrapper.get('[data-test="view-all"]').trigger('click')
     await wrapper.get('[data-test="edit-feature-f1"]').trigger('click')
     expect(wrapper.get('[data-test="modal"]').attributes('data-mode')).toBe('edit')
 
@@ -128,10 +165,26 @@ describe('PlatformFeaturesPage', () => {
     expect(updateFeature).toHaveBeenCalledWith({ id: 'f1', payload: { name: 'CRM Baru' } })
   })
 
-  it('menonaktifkan fitur aktif dengan is_active=false', async () => {
+  it('menonaktifkan fitur aktif dengan is_active=false dan menyediakan Urungkan', async () => {
     const wrapper = mountPage()
+    await wrapper.get('[data-test="view-all"]').trigger('click')
     await wrapper.get('[data-test="toggle-feature-f1"]').trigger('click')
     await flushPromises()
     expect(updateFeature).toHaveBeenCalledWith({ id: 'f1', payload: { is_active: false } })
+    const toast = useToast().toasts.value.at(-1)!
+    expect(toast.action?.label).toBe('Urungkan')
+    toast.action!.run()
+    await flushPromises()
+    expect(updateFeature).toHaveBeenLastCalledWith({ id: 'f1', payload: { is_active: true } })
+  })
+
+  it('menampilkan state error dengan tombol Muat ulang saat gagal memuat', async () => {
+    isError.value = true
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.text()).toContain('Daftar fitur gagal dimuat')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === 'Muat ulang')!
+    await retry.trigger('click')
+    expect(refetch).toHaveBeenCalled()
   })
 })

@@ -7,9 +7,19 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import { http } from '@/lib/http'
 import { useTenantStore } from '@/stores/tenant.store'
 import { landingApi } from '@/features/landing/shared/api/landing.api'
+import { publicCatalogApi } from '@/features/public/api/public-catalog.api'
+import { hrefForItem } from '@/features/landing/shared/nav/destination'
+import { resolveSiteTheme } from '@/features/landing/shared/theme/branding-theme'
 import LandingPageRenderer from '../components/LandingPageRenderer.vue'
 import GrapesPageRenderer from '../components/GrapesPageRenderer.vue'
-import type { GrapesChrome, GrapesChromeForm } from '../grapes/chrome'
+import ProThemeRenderer from '../../pro-themes/ProThemeRenderer.vue'
+import { parseProThemeConfig, type ProThemeConfig } from '../../pro-themes/pro-theme-config'
+import type {
+  GrapesChrome,
+  GrapesChromeForm,
+  GrapesChromeLink,
+  GrapesChromePricingPlan,
+} from '../grapes/chrome'
 import { chromeFormFromAdmin } from '../grapes/chrome'
 import { buildGrapesChrome } from '../composables/useGrapesChrome'
 import type { LandingPage, LandingSection } from '../../shared/types/landing.types'
@@ -28,8 +38,10 @@ const sections = ref<LandingSection[]>([])
 const grapesHtml = ref('')
 const grapesCss = ref('')
 const grapesChrome = ref<GrapesChrome>({})
+const proThemeConfig = ref<ProThemeConfig | null>(null)
 
 const isGrapes = computed(() => page.value?.builder === 'grapesjs')
+const isProTheme = computed(() => page.value?.builder === 'pro_theme')
 
 const slug = computed(() => String(route.params.slug || ''))
 const mode = computed(() => String(route.query.mode || 'template'))
@@ -71,6 +83,16 @@ async function loadPreview() {
       grapesHtml.value = pickString(result, 'HTML', 'html', 'Html')
       grapesCss.value = pickString(result, 'CSS', 'css', 'Css')
       grapesChrome.value = buildGrapesChrome(result, page.value.title ?? '')
+    } else if (isProTheme.value) {
+      const rawProject =
+        (result.Project as Record<string, unknown> | undefined) ??
+        (result.project as Record<string, unknown> | undefined) ??
+        {}
+      grapesChrome.value = buildGrapesChrome(result, page.value.title ?? '')
+      proThemeConfig.value = parseProThemeConfig(
+        rawProject,
+        grapesChrome.value.brand?.name || page.value.title || '',
+      )
     } else {
       sections.value = normalizeSections(resolveSectionsPayload(result))
     }
@@ -86,19 +108,133 @@ async function loadAdminPreview(id: string) {
   const pageResponse = await landingApi.getPage(id)
   page.value = pageResponse.data
 
-  if (pageResponse.data.builder === 'grapesjs') {
-    const doc = await landingApi.getDocument(id)
+  if (pageResponse.data.builder === 'grapesjs' || pageResponse.data.builder === 'pro_theme') {
+    const isPlatform = tenantStore.isPlatformOrganization
+    const [doc, forms, branding, menus, plans, catalogCategories] = await Promise.all([
+      landingApi.getDocument(id),
+      loadPreviewForms(id),
+      loadPreviewBranding(),
+      loadPreviewMenus(),
+      loadPreviewPricingPlans(),
+      loadPreviewCatalog(isPlatform),
+    ])
     grapesHtml.value = doc.data.html
     grapesCss.value = doc.data.css
+    const brandName = branding?.company_name || pageResponse.data.title || 'Brand'
+    const logoUrl = branding?.logo_light_url || branding?.logo_dark_url || ''
     grapesChrome.value = {
-      orgType: tenantStore.isPlatformOrganization ? 'platform' : 'customer',
-      forms: await loadPreviewForms(id),
+      orgType: isPlatform ? 'platform' : 'customer',
+      theme: resolveSiteTheme(branding),
+      brand: { name: brandName, logoUrl: logoUrl || undefined },
+      nav: menus.headerNav,
+      footer: {
+        brandName,
+        logoUrl: logoUrl || undefined,
+        description: branding?.tagline || undefined,
+        copyright: `© ${new Date().getFullYear()} ${brandName}`,
+        columns: menus.footerColumns,
+      },
+      pricingPlans: plans,
+      catalogCategories,
+      forms,
+    }
+    if (pageResponse.data.builder === 'pro_theme') {
+      proThemeConfig.value = parseProThemeConfig(doc.data.project, brandName)
     }
     return
   }
 
   const sectionResponse = await landingApi.getSections(id)
   sections.value = sectionResponse.data
+}
+
+async function loadPreviewBranding() {
+  try {
+    if (typeof landingApi.getDefaultBranding !== 'function') return null
+    const res = await landingApi.getDefaultBranding()
+    return res.data
+  } catch {
+    return null
+  }
+}
+
+async function loadPreviewMenus(): Promise<{
+  headerNav: GrapesChromeLink[]
+  footerColumns: { title: string; links: GrapesChromeLink[] }[]
+}> {
+  try {
+    if (
+      typeof landingApi.getMenus !== 'function' ||
+      typeof landingApi.getMenuItems !== 'function'
+    ) {
+      return { headerNav: [], footerColumns: [] }
+    }
+    const menusRes = await landingApi.getMenus({ per_page: 50 })
+    const activeMenus = menusRes.data.filter((m) => m.is_active)
+    const headerMenu = activeMenus.find((m) => m.location === 'header')
+    const footerMenus = activeMenus.filter((m) => m.location === 'footer')
+
+    const mapItems = (
+      items: Awaited<ReturnType<typeof landingApi.getMenuItems>>['data'],
+    ): GrapesChromeLink[] =>
+      items
+        .filter((i) => i.is_enabled)
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((i) => ({
+          label: i.label,
+          href: hrefForItem(i),
+          target: i.target,
+        }))
+
+    const headerNav = headerMenu
+      ? mapItems((await landingApi.getMenuItems(headerMenu.id)).data)
+      : []
+    const footerColumns = (
+      await Promise.all(
+        footerMenus.map(async (menu) => {
+          const links = mapItems((await landingApi.getMenuItems(menu.id)).data)
+          return { title: menu.name || 'Tautan', links }
+        }),
+      )
+    ).filter((col) => col.links.length > 0)
+
+    return { headerNav, footerColumns }
+  } catch {
+    return { headerNav: [], footerColumns: [] }
+  }
+}
+
+async function loadPreviewPricingPlans(): Promise<GrapesChromePricingPlan[]> {
+  try {
+    if (typeof landingApi.getPricingPlans !== 'function') return []
+    const res = await landingApi.getPricingPlans({ per_page: 50 })
+    return res.data
+      .filter((p) => p.is_enabled)
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        priceLabel: p.price_label,
+        intervalLabel: p.interval_label,
+        description: p.description,
+        features: p.features,
+        ctaLabel: p.cta_label,
+        ctaUrl: p.cta_url,
+        isFeatured: p.is_featured,
+      }))
+  } catch {
+    return []
+  }
+}
+
+async function loadPreviewCatalog(isPlatform: boolean) {
+  try {
+    return isPlatform
+      ? await publicCatalogApi.listListings()
+      : await publicCatalogApi.listOwnListings()
+  } catch {
+    return undefined
+  }
 }
 
 // GET /forms returns each form with its fields (normalised in landing.api.ts).
@@ -276,8 +412,14 @@ function pickArray(record: RawRecord, ...keys: string[]): RawRecord[] {
       </div>
     </div>
     <div v-else class="pt-16">
+      <ProThemeRenderer
+        v-if="page && isProTheme && proThemeConfig"
+        :config="proThemeConfig"
+        :chrome="grapesChrome"
+        :org-type="grapesChrome.orgType || 'customer'"
+      />
       <GrapesPageRenderer
-        v-if="page && isGrapes"
+        v-else-if="page && isGrapes"
         :html="grapesHtml"
         :css="grapesCss"
         :chrome="grapesChrome"

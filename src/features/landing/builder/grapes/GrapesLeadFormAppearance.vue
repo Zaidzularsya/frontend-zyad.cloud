@@ -161,7 +161,7 @@ function setPoint(index: number, e: Event) {
           aria-label="Teks launcher"
           :maxlength="POPUP_LABEL_MAX"
           :value="p.popup.label"
-          @change="commit({ popup: { ...p.popup, label: inputValue($event) } })"
+          @input="commit({ popup: { ...p.popup, label: inputValue($event) } })"
         />
       </label>
       <div class="ap-row">
@@ -206,7 +206,7 @@ function setPoint(index: number, e: Event) {
           aria-label="Judul popup"
           :maxlength="POPUP_TITLE_MAX"
           :value="p.popup.title"
-          @change="commit({ popup: { ...p.popup, title: inputValue($event) } })"
+          @input="commit({ popup: { ...p.popup, title: inputValue($event) } })"
         />
       </label>
     </div>
@@ -241,7 +241,7 @@ function setPoint(index: number, e: Event) {
         type="color"
         aria-label="Warna aksen"
         :value="p.accent"
-        @change="commit({ accent: inputValue($event) })"
+        @input="commit({ accent: inputValue($event) })"
       />
     </div>
 
@@ -275,14 +275,14 @@ function setPoint(index: number, e: Event) {
           type="color"
           aria-label="Warna latar"
           :value="p.background ?? DEFAULT_BG"
-          @change="commit({ background: inputValue($event) })"
+          @input="commit({ background: inputValue($event) })"
         />
         <input
           class="ap-color"
           type="color"
           aria-label="Warna teks"
           :value="p.text ?? DEFAULT_TEXT"
-          @change="commit({ text: inputValue($event) })"
+          @input="commit({ text: inputValue($event) })"
         />
       </template>
     </div>
@@ -343,7 +343,7 @@ function setPoint(index: number, e: Event) {
           aria-label="Judul"
           maxlength="80"
           :value="p.split.title"
-          @change="setSplitTitle"
+          @input="setSplitTitle"
         />
       </label>
       <label v-for="(point, i) in pointInputs" :key="i" class="ap-label">
@@ -354,7 +354,7 @@ function setPoint(index: number, e: Event) {
           :aria-label="`Poin ${i + 1}`"
           maxlength="60"
           :value="point"
-          @change="setPoint(i, $event)"
+          @input="setPoint(i, $event)"
         />
       </label>
     </div>

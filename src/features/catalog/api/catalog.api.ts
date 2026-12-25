@@ -75,7 +75,38 @@ export interface ProductPayload {
   features?: Omit<ProductFeature, 'label'>[]
 }
 
+export interface PackageFeature {
+  feature_key: string
+  value: unknown
+}
+
+// Paket platform: satu isi, harga bulanan dan (opsional) tahunan. Backend menyimpannya sebagai satu produk
+// per frekuensi dan mengurus SKU, kode listing, kategori, serta urutannya.
+export interface CatalogPackage {
+  id: string
+  name: string
+  description: string
+  tax_percent: string
+  monthly_price: string
+  annual_price: string | null
+  is_public: boolean
+  system: '' | 'free' | 'base_tenant' | 'base_customer'
+  features: PackageFeature[]
+  card_texts: Record<string, string>
+  // Jumlah workspace yang ikut diperbarui; hanya saat menyimpan set akses dasar.
+  synced?: number
+}
+
+export type PackagePayload = Omit<CatalogPackage, 'id' | 'system' | 'synced'>
+
+export interface CatalogPackageList {
+  packages: CatalogPackage[]
+  base_sets: CatalogPackage[]
+}
+
 export interface ProductListParams {
+  // Hanya produk di luar halaman paket (katalog platform).
+  exclude_packages?: boolean
   page: number
   per_page: number
   q?: string
@@ -120,6 +151,25 @@ export const catalogApi = {
       .then((response) => response.data.data),
 
   deleteProduct: (id: string) => http.delete(`/app/catalog/products/${id}`),
+
+  packages: () =>
+    http
+      .get<{ success: boolean; data: CatalogPackageList }>('/app/catalog/packages')
+      .then((response) => response.data.data),
+
+  savePackage: (id: string, payload: PackagePayload) =>
+    (id
+      ? http.put<{ success: boolean; data: CatalogPackage }>(`/app/catalog/packages/${id}`, payload)
+      : http.post<{ success: boolean; data: CatalogPackage }>('/app/catalog/packages', payload)
+    ).then((response) => response.data.data),
+
+  deletePackage: (id: string) =>
+    http
+      .delete<{ success: boolean; data: { product_ids: string[] } }>(`/app/catalog/packages/${id}`)
+      .then((response) => response.data.data.product_ids),
+
+  restorePackage: (productIds: string[]) =>
+    http.post('/app/catalog/packages/restore', { product_ids: productIds }),
 
   features: () =>
     http

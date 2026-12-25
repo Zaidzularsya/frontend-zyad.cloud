@@ -35,7 +35,12 @@ const props = defineProps<{
 
 const ctx = useLandingPageContext()
 const router = useRouter()
-const auth = useAuthStore()
+let auth: ReturnType<typeof useAuthStore> | null = null
+try {
+  auth = useAuthStore()
+} catch {
+  auth = null
+}
 
 const config = computed<CatalogPricingConfig>(() =>
   parseCatalogPricingConfig(props.dataset.zyadConfig),
@@ -69,18 +74,29 @@ function toggleBenefits(code: string) {
 }
 const chosenFrequency = ref<Record<string, string>>({})
 
+function applyCategories(raw: PublicListingCategory[]) {
+  const all = raw.filter((c) => c.listings.length > 0).sort((a, b) => a.position - b.position)
+  const wanted = config.value.categoryIds
+  const picked = wanted.length ? all.filter((c) => wanted.includes(c.id)) : all
+  categories.value = picked.length ? picked : all
+  if (!categories.value.some((c) => c.id === activeCategoryId.value)) {
+    activeCategoryId.value = categories.value[0]?.id ?? ''
+  }
+}
+
 async function loadCatalog() {
+  if (props.chrome.catalogCategories) {
+    loaded = true
+    applyCategories(props.chrome.catalogCategories)
+    return
+  }
   loaded = true
   loading.value = true
   try {
     const raw = isTenant.value
       ? await tenantCheckoutApi.listCatalog()
       : await publicCatalogApi.listListings()
-    const all = raw.filter((c) => c.listings.length > 0).sort((a, b) => a.position - b.position)
-    const wanted = config.value.categoryIds
-    const picked = wanted.length ? all.filter((c) => wanted.includes(c.id)) : all
-    categories.value = picked.length ? picked : all
-    activeCategoryId.value = categories.value[0]?.id ?? ''
+    applyCategories(raw)
   } catch (err) {
     // Host tanpa katalog tenant (mis. pratinjau admin/galeri template di host platform yang
     // memberi orgType 'customer') menjawab 404: katalog kosong, blok disembunyikan.
@@ -95,11 +111,25 @@ async function loadCatalog() {
   }
 }
 
+// Re-apply when preloaded categories or categoryIds filter change (editor / draft preview).
+watch(
+  () => [props.chrome.catalogCategories, config.value.categoryIds] as const,
+  ([preloaded]) => {
+    if (preloaded) {
+      loaded = true
+      failed.value = false
+      loading.value = false
+      applyCategories(preloaded)
+    }
+  },
+  { immediate: true },
+)
+
 // orgType can resolve after mount (admin preview before the tenant store hydrates).
 watch(
   canShow,
   (show) => {
-    if (show && !loaded) void loadCatalog()
+    if (show && !loaded && !props.chrome.catalogCategories) void loadCatalog()
   },
   { immediate: true },
 )
@@ -159,7 +189,7 @@ function goContact(interest: string) {
     return
   }
   if (href.startsWith('/')) {
-    void router.push(href)
+    void router?.push(href)
     return
   }
   // https:, mailto:, tel: — the router cannot navigate to these.
@@ -171,10 +201,10 @@ function onCta(view: CardView) {
   switch (cta.kind) {
     case 'checkout':
       // Tenant: checkout publik di domain sendiri (login Google ada di halaman checkout).
-      void router.push(
+      void router?.push(
         isTenant.value
           ? `/checkout/${cta.productId}`
-          : checkoutTarget(cta.productId, auth.isAuthenticated),
+          : checkoutTarget(cta.productId, auth?.isAuthenticated ?? false),
       )
       return
     case 'free':
@@ -183,7 +213,7 @@ function onCta(view: CardView) {
         goContact(view.card.name)
         return
       }
-      void router.push(auth.isAuthenticated ? '/app/dashboard' : '/auth/register')
+      void router?.push(auth?.isAuthenticated ? '/app/dashboard' : '/auth/register')
       return
     case 'contact': {
       const label = frequencyLabel(activeFrequency.value)

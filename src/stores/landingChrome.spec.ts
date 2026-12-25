@@ -4,6 +4,8 @@ import { createPinia, setActivePinia } from 'pinia'
 const getMenus = vi.fn()
 const getMenuItems = vi.fn()
 const createMenu = vi.fn()
+const updateMenu = vi.fn()
+const deleteMenu = vi.fn()
 const createMenuItem = vi.fn()
 const updateMenuItem = vi.fn()
 const deleteMenuItem = vi.fn()
@@ -16,6 +18,8 @@ vi.mock('@/features/landing/shared/api/landing.api', () => ({
     getMenus: (...a: unknown[]) => getMenus(...a),
     getMenuItems: (...a: unknown[]) => getMenuItems(...a),
     createMenu: (...a: unknown[]) => createMenu(...a),
+    updateMenu: (...a: unknown[]) => updateMenu(...a),
+    deleteMenu: (...a: unknown[]) => deleteMenu(...a),
     createMenuItem: (...a: unknown[]) => createMenuItem(...a),
     updateMenuItem: (...a: unknown[]) => updateMenuItem(...a),
     deleteMenuItem: (...a: unknown[]) => deleteMenuItem(...a),
@@ -154,7 +158,7 @@ describe('useLandingChromeStore', () => {
     )
   })
 
-  it('saveBranding() forwards the patch and adopts the response', async () => {
+  it('saveBranding() merges existing branding fields so partial theme/brand saves never wipe logo or colors', async () => {
     getMenus.mockResolvedValue({ data: [{ id: 'm-head', location: 'header', is_active: true }] })
     updateDefaultBranding.mockResolvedValue({ data: { ...branding, company_name: 'Beta' } })
 
@@ -162,7 +166,13 @@ describe('useLandingChromeStore', () => {
     await store.load()
     await store.saveBranding({ company_name: 'Beta' })
 
-    expect(updateDefaultBranding).toHaveBeenCalledWith({ company_name: 'Beta' })
+    expect(updateDefaultBranding).toHaveBeenCalledWith(
+      expect.objectContaining({
+        company_name: 'Beta',
+        logo_light_url: '/logo.png',
+        colors: { primary: '#111827' },
+      }),
+    )
     expect(store.branding?.company_name).toBe('Beta')
   })
 
@@ -182,5 +192,37 @@ describe('useLandingChromeStore', () => {
 
     await store.saveBranding({ company_name: 'Gamma' })
     expect(store.canvasBranding.companyName).toBe('Gamma')
+  })
+
+  it('loads multiple footer menus as canvasFooterColumns and supports adding a new column', async () => {
+    getMenus.mockResolvedValue({
+      data: [
+        { id: 'f1', name: 'Produk', location: 'footer', is_active: true },
+        { id: 'f2', name: 'Legal', location: 'footer', is_active: true },
+      ],
+    })
+    getMenuItems.mockImplementation((menuId: string) =>
+      Promise.resolve({
+        data: [
+          navItem({
+            id: `item-${menuId}`,
+            label: menuId === 'f1' ? 'Fitur' : 'Privasi',
+            destination: menuId === 'f1' ? 'fitur' : 'privacy',
+          }),
+        ],
+      }),
+    )
+    createMenu.mockResolvedValue({
+      data: { id: 'f3', name: 'Perusahaan', location: 'footer', is_active: true },
+    })
+
+    const store = useLandingChromeStore()
+    await store.load()
+    expect(store.canvasFooterColumns).toHaveLength(2)
+    expect(store.canvasFooterColumns.map((c) => c.title)).toEqual(['Produk', 'Legal'])
+
+    const created = await store.addFooterColumn('Perusahaan')
+    expect(created?.id).toBe('f3')
+    expect(store.footerMenus.map((m) => m.name)).toEqual(['Produk', 'Legal', 'Perusahaan'])
   })
 })

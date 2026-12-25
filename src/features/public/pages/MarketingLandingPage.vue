@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { platformHost } from '@/config/env'
 import DynamicLandingPage from '@/features/landing/renderer/pages/DynamicLandingPage.vue'
+import ZyadIspLandingPage from '@/features/public/pages/ZyadIspLandingPage.vue'
 import type { LandingBranding } from '@/features/landing/shared/types/landing.types'
 
-// Root path ini dipakai baik oleh domain platform sendiri (marketing site)
-// maupun domain tenant (subdomain/custom domain yang di-bind ke landing
-// page). Host platform memakai mode beranda (`home`: halaman is_homepage,
-// fallback slug public-marketing di backend); di host lain, biarkan
-// DynamicLandingPage resolve berdasarkan Host header supaya landing page
-// tenant yang dibind ke domain itu yang tampil.
+// Host platform utama (zyad.cloud / zyad.online / zyad.localhost) menampilkan
+// halaman marketing Vue buatan tangan khusus positioning ISP & RT/RW Net agar
+// mendukung simulasi interaktif penuh dan kualitas desain setara SaaS modern.
+// Tambahkan ?cms=1 bila admin ingin melihat halaman GrapesJS platform dari DB.
+// Semua domain tenant tetap memakai DynamicLandingPage berdasarkan Host header.
+const route = useRoute()
 const isPlatformHost = computed(() => window.location.hostname === platformHost)
+const useFlagshipIspHome = computed(() => isPlatformHost.value && route?.query?.cms !== '1')
 
 type MarketingNavItem = {
   id?: string
@@ -40,7 +43,9 @@ function forwardHeaderMode(mode: 'section' | 'layout') {
 </script>
 
 <template>
+  <ZyadIspLandingPage v-if="useFlagshipIspHome" @landing-header-mode="forwardHeaderMode" />
   <DynamicLandingPage
+    v-else
     :home="isPlatformHost"
     @landing-navigation="forwardNavigation"
     @landing-branding="forwardBranding"

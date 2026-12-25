@@ -6,7 +6,8 @@ import { usePageSelection } from '@/features/landing/builder/composables/usePage
 
 /**
  * Content menu entry point. Switches by `page.builder`:
- * - `grapesjs` (default for new pages) → GrapesJS visual editor
+ * - `grapesjs` (default for new pages) → GrapesJS visual editor (Gratis)
+ * - `pro_theme` (paid non-editor engineered Vue themes) → ProThemeConfigurator
  * - `sections` (frozen legacy) → the component-based section builder, which
  *   renders its own header + page picker, so we delegate to it wholesale.
  */
@@ -21,11 +22,14 @@ const props = defineProps<{
 const GrapesEditor = defineAsyncComponent(
   () => import('@/features/landing/builder/grapes/GrapesEditor.vue'),
 )
+const ProThemeConfigurator = defineAsyncComponent(
+  () => import('@/features/landing/pro-themes/ProThemeConfigurator.vue'),
+)
 const LegacySectionBuilderPage = defineAsyncComponent(
   () => import('./LegacySectionBuilderPage.vue'),
 )
 
-const { pages, selectedPageId, errorMessage, loadPages } = usePageSelection()
+const { pages, selectedPageId, isLoading, errorMessage, loadPages } = usePageSelection()
 
 onMounted(() => void loadPages())
 
@@ -48,18 +52,43 @@ const builder = computed(() => currentPage.value?.builder ?? null)
     <div
       v-if="builder === 'grapesjs' && selectedPageId"
       class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800"
-      style="height: calc(100vh - 240px); min-height: 520px"
+      style="height: calc(100vh - 104px); min-height: 620px"
     >
       <GrapesEditor
         :key="selectedPageId"
         :page-id="selectedPageId"
         :page-status="currentPage?.status ?? null"
         :page-name="currentPage?.name"
+        :page-slug="currentPage?.slug"
       >
         <template #topbar-left>
           <LandingPagePicker v-model="selectedPageId" :pages="pages" compact />
         </template>
       </GrapesEditor>
+    </div>
+    <div
+      v-else-if="builder === 'pro_theme' && selectedPageId"
+      class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800"
+      style="height: calc(100vh - 104px); min-height: 620px"
+    >
+      <ProThemeConfigurator
+        :key="selectedPageId"
+        :page-id="selectedPageId"
+        :page-status="currentPage?.status ?? null"
+        :page-name="currentPage?.name"
+        :page-slug="currentPage?.slug"
+      >
+        <template #topbar-left>
+          <LandingPagePicker v-model="selectedPageId" :pages="pages" compact />
+        </template>
+      </ProThemeConfigurator>
+    </div>
+    <div
+      v-else-if="isLoading"
+      role="status"
+      class="rounded-xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400"
+    >
+      Memuat daftar halaman...
     </div>
     <div
       v-else-if="pages.length"
@@ -73,7 +102,7 @@ const builder = computed(() => currentPage.value?.builder ?? null)
       v-else
       class="rounded-lg border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 dark:border-gray-700"
     >
-      Belum ada landing page. Buat halaman baru di menu Pages terlebih dahulu.
+      Belum ada landing page. Buat halaman baru di menu Halaman terlebih dahulu.
     </p>
   </div>
 </template>

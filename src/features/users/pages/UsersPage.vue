@@ -77,8 +77,12 @@ const statusTabs = [
 <template>
   <div class="space-y-6">
     <PageHeader
-      title="Users"
-      description="Kelola pengguna dengan tampilan list yang cepat, detail yang jelas, dan navigasi yang tidak mengganggu."
+      :title="isPlatformMode ? 'Pengguna' : 'Users'"
+      :description="
+        isPlatformMode
+          ? 'Semua akun di Zyad Cloud, lintas tenant.'
+          : 'Kelola pengguna dengan tampilan list yang cepat, detail yang jelas, dan navigasi yang tidak mengganggu.'
+      "
     />
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

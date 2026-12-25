@@ -14,6 +14,7 @@ import {
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { isPlatformStaffAccount } from '@/features/platform-console/access'
 import {
   useAssignPermissionMutation,
   useAssignRoleMutation,
@@ -27,17 +28,25 @@ import {
   useUserDetailQuery,
 } from '@/features/users/api/users.queries'
 import { formatDate } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth.store'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const isPlatformMode = computed(() => route.path.startsWith('/platform'))
 const usersListRoute = computed(() => (isPlatformMode.value ? 'platform-users' : 'users'))
 
 const userId = computed(() => String(route.params.id || ''))
 const isNewRoute = computed(() => userId.value === 'new')
 const userQuery = useUserDetailQuery(userId)
-const rolesQuery = useRolesQuery()
-const permissionsQuery = usePermissionsQuery()
+
+// Aksi dan data hanya tampil bila izin backend-nya dimiliki, agar tidak memancing 403.
+const canReadRoles = computed(() => auth.can('role.read'))
+const canAssignRoles = computed(() => auth.can('role.assign'))
+const canReadPermissions = computed(() => auth.can('permission.read'))
+const canManagePermissions = computed(() => auth.can('permission.manage'))
+const rolesQuery = useRolesQuery({ enabled: canReadRoles })
+const permissionsQuery = usePermissionsQuery({ enabled: canReadPermissions })
 
 const updateStatusMut = useUpdateUserStatusMutation()
 const deleteUserMut = useDeleteUserMutation()
@@ -63,6 +72,25 @@ watch(
 )
 
 const user = computed(() => userQuery.data.value)
+
+// Akun staf platform hanya boleh diubah super admin (backend: PLATFORM_STAFF_PROTECTED).
+const isActorSuperAdmin = computed(() => auth.user?.roles?.includes('super_admin') ?? false)
+const isStaffLocked = computed(
+  () =>
+    isPlatformStaffAccount(user.value?.roles.map((role) => role.slug)) && !isActorSuperAdmin.value,
+)
+const canUpdateStatus = computed(() => auth.can('user.update_status') && !isStaffLocked.value)
+const canDelete = computed(() => auth.can('user.delete') && !isStaffLocked.value)
+const canRestore = computed(() => auth.can('user.restore') && !isStaffLocked.value)
+const showAccessCard = computed(() => canReadRoles.value || canReadPermissions.value)
+
+watch(
+  [canReadRoles, canReadPermissions],
+  ([roles, permissions]) => {
+    if (accessTab.value === 'roles' && !roles && permissions) accessTab.value = 'permissions'
+  },
+  { immediate: true },
+)
 
 const assignedRolesMap = computed(() => {
   const map: Record<string, string> = {}
@@ -228,8 +256,9 @@ async function handleRestore() {
               </div>
             </div>
 
-            <div class="flex flex-wrap gap-2">
+            <div v-if="canRestore || canDelete" class="flex flex-wrap gap-2">
               <BaseButton
+                v-if="canRestore"
                 variant="secondary"
                 :disabled="restoreUserMut.isPending.value"
                 @click="handleRestore"
@@ -237,6 +266,7 @@ async function handleRestore() {
                 Pulihkan
               </BaseButton>
               <BaseButton
+                v-if="canDelete"
                 variant="danger"
                 :disabled="deleteUserMut.isPending.value"
                 @click="handleDelete"
@@ -286,7 +316,7 @@ async function handleRestore() {
           </BaseCard>
         </div>
 
-        <BaseCard>
+        <BaseCard v-if="showAccessCard">
           <div class="flex items-center gap-2">
             <ShieldCheck class="size-5 text-brand-600" />
             <h3 class="text-lg font-semibold">Akses & RBAC</h3>
@@ -294,6 +324,7 @@ async function handleRestore() {
 
           <div class="mt-4 flex gap-2 border-b overflow-x-auto">
             <button
+              v-if="canReadRoles"
               class="border-b-2 px-4 py-2 text-sm font-medium transition-all"
               :class="
                 accessTab === 'roles'
@@ -305,6 +336,7 @@ async function handleRestore() {
               Roles
             </button>
             <button
+              v-if="canReadPermissions"
               class="border-b-2 px-4 py-2 text-sm font-medium transition-all"
               :class="
                 accessTab === 'permissions'
@@ -317,7 +349,7 @@ async function handleRestore() {
             </button>
           </div>
 
-          <div v-if="accessTab === 'roles'" class="mt-5 space-y-4">
+          <div v-if="accessTab === 'roles' && canReadRoles" class="mt-5 space-y-4">
             <div v-if="rolesQuery.isPending.value" class="py-10 text-center text-sm text-gray-500">
               Memuat role...
             </div>
@@ -335,6 +367,7 @@ async function handleRestore() {
                 <input
                   type="checkbox"
                   :checked="Boolean(assignedRolesMap[role.id])"
+                  :disabled="!canAssignRoles"
                   class="mt-0.5 size-4 rounded border-gray-300 accent-brand-500"
                   @change="handleRoleToggle(role.id, ($event.target as HTMLInputElement).checked)"
                 />
@@ -349,8 +382,9 @@ async function handleRestore() {
             </div>
           </div>
 
-          <div v-else class="mt-5 space-y-4">
+          <div v-else-if="canReadPermissions" class="mt-5 space-y-4">
             <div
+              v-if="canManagePermissions"
               class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
             >
               <div class="flex gap-3">
@@ -379,7 +413,7 @@ async function handleRestore() {
                   <span class="block text-xs text-gray-500">{{ permission.slug }}</span>
                 </div>
 
-                <div class="flex flex-wrap gap-2">
+                <div v-if="canManagePermissions" class="flex flex-wrap gap-2">
                   <button
                     class="rounded-md border px-3 py-1.5 text-xs font-medium"
                     :class="
@@ -421,7 +455,7 @@ async function handleRestore() {
       </div>
 
       <div class="space-y-6">
-        <BaseCard>
+        <BaseCard v-if="canUpdateStatus">
           <div class="flex items-center gap-2">
             <RefreshCw class="size-5 text-brand-600" />
             <h3 class="text-lg font-semibold">Status management</h3>
@@ -473,7 +507,7 @@ async function handleRestore() {
           </div>
         </BaseCard>
 
-        <BaseCard>
+        <BaseCard v-if="canDelete || canRestore">
           <div class="flex items-center gap-2">
             <CircleAlert class="size-5 text-red-600" />
             <h3 class="text-lg font-semibold">Danger zone</h3>
@@ -483,6 +517,7 @@ async function handleRestore() {
           </p>
           <div class="mt-4 space-y-3">
             <BaseButton
+              v-if="canDelete"
               variant="danger"
               class="w-full"
               :disabled="deleteUserMut.isPending.value"
@@ -492,6 +527,7 @@ async function handleRestore() {
               Hapus user
             </BaseButton>
             <BaseButton
+              v-if="canRestore"
               variant="secondary"
               class="w-full"
               :disabled="restoreUserMut.isPending.value"

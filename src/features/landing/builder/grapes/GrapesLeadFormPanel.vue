@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { FileText, Pencil, Trash2 } from 'lucide-vue-next'
 
 import { leadsApi, type CrmMember } from '@/features/crm/leads/api/leads.api'
 import { useTenantStore } from '@/stores/tenant.store'
@@ -39,6 +40,9 @@ const loading = ref(true)
 const busy = ref(false)
 const message = ref('')
 const newFormPreset = ref<LeadFormPreset>('ringkas')
+const renaming = ref(false)
+const renameDraft = ref('')
+const confirmingDelete = ref(false)
 
 const selected = computed(() => forms.value.find((f) => f.id === selectedId.value) ?? null)
 // Org platform tidak digerbang fitur (spec): toggle tetap aktif walau members() gagal.
@@ -133,6 +137,42 @@ function onFieldsSaved(fields: FormFieldItem[]) {
   const form = selected.value
   if (form) replaceForm({ ...form, fields })
 }
+
+function startRename() {
+  if (!selected.value) return
+  renameDraft.value = selected.value.name
+  renaming.value = true
+  confirmingDelete.value = false
+}
+
+async function submitRename() {
+  const name = renameDraft.value.trim()
+  if (!selected.value || !name) return
+  busy.value = true
+  await patch({ name })
+  busy.value = false
+  if (!message.value) renaming.value = false
+}
+
+async function deleteSelectedForm() {
+  const target = selected.value
+  if (!target) return
+  busy.value = true
+  message.value = ''
+  try {
+    await landingApi.deleteForm(props.pageId, target.id)
+    const remaining = forms.value.filter((f) => f.id !== target.id)
+    setForms(remaining)
+    confirmingDelete.value = false
+    renaming.value = false
+    selectForm(remaining[0]?.id ?? '')
+  } catch (error) {
+    console.error('GrapesLeadFormPanel: failed to delete form', error)
+    message.value = 'Gagal menghapus form. Coba lagi.'
+  } finally {
+    busy.value = false
+  }
+}
 </script>
 
 <template>
@@ -149,6 +189,55 @@ function onFieldsSaved(fields: FormFieldItem[]) {
             <option v-for="f in forms" :key="f.id" :value="f.id">{{ f.name }} ({{ f.key }})</option>
           </select>
         </label>
+        <div v-if="selected && !renaming && !confirmingDelete" class="hp-form-manage">
+          <button type="button" class="hp-mini-btn" :disabled="busy" @click="startRename">
+            <Pencil class="size-3" /> Ubah nama
+          </button>
+          <button
+            type="button"
+            class="hp-mini-btn hp-mini-btn--danger"
+            :disabled="busy"
+            @click="confirmingDelete = true"
+          >
+            <Trash2 class="size-3" /> Hapus form
+          </button>
+        </div>
+        <div v-if="renaming" class="hp-inline-box">
+          <input
+            v-model="renameDraft"
+            type="text"
+            class="hp-input"
+            aria-label="Nama form"
+            placeholder="Nama form"
+          />
+          <div class="hp-row">
+            <button
+              type="button"
+              class="hp-btn"
+              :disabled="busy || !renameDraft.trim()"
+              @click="submitRename"
+            >
+              Simpan nama
+            </button>
+            <button type="button" class="hp-mini-btn" @click="renaming = false">Batal</button>
+          </div>
+        </div>
+        <div v-if="confirmingDelete && selected" class="hp-inline-box hp-inline-box--danger">
+          <p class="hp-hint">Hapus form "{{ selected.name }}" dari halaman ini?</p>
+          <div class="hp-row">
+            <button
+              type="button"
+              class="hp-mini-btn hp-mini-btn--danger"
+              :disabled="busy"
+              @click="deleteSelectedForm"
+            >
+              Ya, hapus
+            </button>
+            <button type="button" class="hp-mini-btn" @click="confirmingDelete = false">
+              Batal
+            </button>
+          </div>
+        </div>
         <div class="hp-row">
           <select v-model="newFormPreset" class="hp-input" aria-label="Preset form baru">
             <option value="ringkas">Ringkas</option>
@@ -163,7 +252,12 @@ function onFieldsSaved(fields: FormFieldItem[]) {
       </div>
 
       <details v-if="selected" class="hp-sec" open>
-        <summary>Field</summary>
+        <summary>
+          <span class="hp-sum-label">
+            Field
+            <span class="hp-scope hp-scope--auto">Tersimpan otomatis</span>
+          </span>
+        </summary>
         <GrapesLeadFormFields
           :key="selected.id"
           :page-id="pageId"
@@ -173,12 +267,22 @@ function onFieldsSaved(fields: FormFieldItem[]) {
       </details>
 
       <details v-if="selected" class="hp-sec" open>
-        <summary>Tampilan</summary>
+        <summary>
+          <span class="hp-sum-label">
+            Tampilan
+            <span class="hp-scope hp-scope--page"><FileText class="size-2.5" /> Halaman ini</span>
+          </span>
+        </summary>
         <GrapesLeadFormAppearance :component="component" />
       </details>
 
       <details v-if="selected" class="hp-sec" open>
-        <summary>Setelah kirim</summary>
+        <summary>
+          <span class="hp-sum-label">
+            Setelah kirim
+            <span class="hp-scope hp-scope--auto">Tersimpan otomatis</span>
+          </span>
+        </summary>
         <GrapesLeadFormAfterSubmit :key="selected.id" :form="selected" @patch="patch" />
       </details>
 
@@ -247,6 +351,67 @@ function onFieldsSaved(fields: FormFieldItem[]) {
   color: #64748b;
   cursor: pointer;
 }
+.hp-sum-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hp-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.hp-scope--auto {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+}
+.hp-scope--page {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+}
+.hp-form-manage {
+  display: flex;
+  gap: 6px;
+}
+.hp-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.hp-mini-btn--danger {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+}
+.hp-inline-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+.hp-inline-box--danger {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
 .hp-body {
   display: flex;
   flex-direction: column;
@@ -261,6 +426,9 @@ function onFieldsSaved(fields: FormFieldItem[]) {
   color: #64748b;
 }
 .hp-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 7px 9px;

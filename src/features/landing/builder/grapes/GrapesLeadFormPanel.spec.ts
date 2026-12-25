@@ -209,4 +209,32 @@ describe('GrapesLeadFormPanel', () => {
     }>
     expect(lastForms[0]!.fields.find((f) => f.key === 'company')!.type).toBe('text')
   })
+
+  it('dapat mengubah nama form dan menghapus form terpilih', async () => {
+    deleteForm.mockResolvedValue({})
+    const { wrapper } = await setup({ 'data-zyad-config': '{"form_id":"f1"}' })
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Ubah nama'))!
+      .trigger('click')
+    await wrapper.get('input[aria-label="Nama form"]').setValue('Form Daftar ISP')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Simpan nama'))!
+      .trigger('click')
+    await flushPromises()
+    expect(updateForm).toHaveBeenLastCalledWith('p1', 'f1', { name: 'Form Daftar ISP' })
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Hapus form'))!
+      .trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Ya, hapus'))!
+      .trigger('click')
+    await flushPromises()
+    expect(deleteForm).toHaveBeenCalledWith('p1', 'f1')
+  })
 })

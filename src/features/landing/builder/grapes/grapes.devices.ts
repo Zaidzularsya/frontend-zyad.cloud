@@ -8,7 +8,7 @@ export interface GrapesDevicePreset {
 }
 
 export const GRAPES_DEVICES: GrapesDevicePreset[] = [
-  { id: 'desktop', name: 'Desktop', width: '' },
+  { id: 'desktop', name: 'Desktop', width: '1280px' },
   { id: 'tablet', name: 'Tablet', width: '768px', widthMedia: '992px' },
   { id: 'mobile', name: 'Mobile', width: '375px', widthMedia: '480px' },
 ]

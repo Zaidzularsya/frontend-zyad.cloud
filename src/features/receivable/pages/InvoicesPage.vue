@@ -24,8 +24,29 @@ const auth = useAuthStore()
 // Prefix menu (tenant /app/billing atau platform) diambil dari path saat ini.
 const base = computed(() => route.path.replace(/\/invoices\/?$/, ''))
 
-const statusFilter = ref<InvoiceStatus | 'all'>('all')
-const sendFailed = ref(false)
+const VALID_STATUSES: ReadonlySet<InvoiceStatus> = new Set([
+  'draft',
+  'issued',
+  'paid',
+  'overdue',
+  'void',
+])
+function parseStatusQuery(value: unknown): InvoiceStatus | 'all' {
+  const raw = Array.isArray(value) ? value[0] : value
+  return typeof raw === 'string' && VALID_STATUSES.has(raw as InvoiceStatus)
+    ? (raw as InvoiceStatus)
+    : 'all'
+}
+
+const statusFilter = ref<InvoiceStatus | 'all'>(parseStatusQuery(route.query.status))
+const sendFailed = ref(route.query.send_failed === '1')
+watch(
+  () => [route.query.status, route.query.send_failed],
+  ([nextStatus, nextSendFailed]) => {
+    statusFilter.value = parseStatusQuery(nextStatus)
+    sendFailed.value = nextSendFailed === '1'
+  },
+)
 const searchInput = ref('')
 const search = ref('')
 const page = ref(1)

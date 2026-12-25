@@ -164,6 +164,14 @@ export interface PaymentPayload {
   note?: string
 }
 
+export interface ReceivablePlatformEmailSender {
+  from_email: string
+  /** Boleh kosong. */
+  from_name: string
+  /** Boleh kosong. */
+  reply_to_email: string
+}
+
 export interface ReceivableSettings {
   invoice_lead_days: number
   payment_terms_days: number
@@ -171,6 +179,8 @@ export interface ReceivableSettings {
   default_sender_user_id: string | null
   /** Default "tanggal tagih setiap bulan" (1–31); null = tanggal hari onboarding. */
   default_billing_day?: number | null
+  /** Pengirim Tagihan platform bila email invoice tidak lewat mailbox; null/absen = mailbox. */
+  platform_email_sender?: ReceivablePlatformEmailSender | null
 }
 
 export interface Sender {

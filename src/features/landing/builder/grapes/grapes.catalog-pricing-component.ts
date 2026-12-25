@@ -1,4 +1,6 @@
 import type { Editor } from 'grapesjs'
+import { computed, ref } from 'vue'
+import { routerKey } from 'vue-router'
 
 import type { PublicListingCategory } from '@/features/public/api/public-catalog.api'
 import {
@@ -7,11 +9,16 @@ import {
   serializeCatalogPricingConfig,
   type CatalogPricingConfig,
 } from '../../renderer/catalog-pricing/catalog-pricing-config'
+import type { GrapesChrome } from '../../renderer/grapes/chrome'
+import { LANDING_PAGE_CONTEXT } from '../../renderer/shadow/page-context'
+import CatalogPricingSlot from '../../renderer/shadow/slots/CatalogPricingSlot.vue'
+import catalogPricingSlotCss from '../../renderer/shadow/slots/catalog-pricing.slot.css?inline'
 import {
   buildCards,
   defaultFrequency,
   frequenciesOf,
 } from '../../renderer/sections/pricing/pricing-view'
+import { mountCanvasSlot, unmountCanvasSlot } from './canvas-slot-mount'
 
 /**
  * `zyad-catalog-pricing` — GrapesJS component for the signed-in organization's public
@@ -86,6 +93,7 @@ export function buildCatalogPricingPreview(
 export function registerCatalogPricing(
   editor: Editor,
   getCategories: () => PublicListingCategory[],
+  getOrgType: () => string = () => 'platform',
 ): void {
   editor.Components.addType(CATALOG_PRICING_TYPE, {
     isComponent: (el: HTMLElement) =>
@@ -116,9 +124,52 @@ export function registerCatalogPricing(
     },
     view: {
       onRender(this: any) {
-        const cfg = parseCatalogPricingConfig(this.model.getAttributes()['data-zyad-config'])
-        this.el.innerHTML = buildCatalogPricingPreview(cfg, getCategories())
-        this.el.style.display = 'block'
+        const rawConfig = this.model.getAttributes()['data-zyad-config']
+        const categories = getCategories()
+        const withListings = categories.filter((c) => c.listings.length > 0)
+        if (!withListings.length) {
+          unmountCanvasSlot(this)
+          this.el.innerHTML = buildCatalogPricingPreview(
+            parseCatalogPricingConfig(rawConfig),
+            categories,
+          )
+          this.el.style.display = 'block'
+          return
+        }
+        const orgType = getOrgType() || 'platform'
+        const chrome: GrapesChrome = {
+          orgType,
+          catalogCategories: categories,
+        }
+        mountCanvasSlot(
+          this,
+          'zy-catalog-pricing-slot-css',
+          catalogPricingSlotCss,
+          CatalogPricingSlot,
+          {
+            host: this.el,
+            chrome,
+            dataset: { zyadConfig: rawConfig ?? '' },
+          },
+          (app) => {
+            app.provide(routerKey, {
+              push: () => Promise.resolve(),
+              resolve: () => ({ matched: [] }),
+            } as never)
+            app.provide(LANDING_PAGE_CONTEXT, {
+              orgType: computed(() => orgType),
+              interest: ref(''),
+              scrollToId: () => {},
+              registerLeadPopup: () => () => {},
+              openLeadPopup: () => false,
+              overlayTarget: ref(null),
+            })
+          },
+          editor.Canvas?.getDocument?.(),
+        )
+      },
+      removed(this: any) {
+        unmountCanvasSlot(this)
       },
     },
   })

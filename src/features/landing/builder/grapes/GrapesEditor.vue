@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import grapesjs, { type Editor } from 'grapesjs'
 import {
+  Eye,
   LayoutTemplate,
   Loader2,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
   Monitor,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Redo2,
   Rocket,
+  Search,
   Smartphone,
   Tablet,
   Undo2,
@@ -41,6 +49,7 @@ import {
   writeBannerDismissed,
 } from '../templates/gallery-logic'
 import { isCanvasEmpty } from './canvas-empty'
+import { ensureAllCanvasSlotStyles } from './canvas-slot-mount'
 import { registerTenantHeader, TENANT_HEADER_TYPE } from './grapes.header-component'
 import { registerTenantFooter, TENANT_FOOTER_TYPE } from './grapes.footer-component'
 import { registerTenantPricing, TENANT_PRICING_TYPE } from './grapes.pricing-component'
@@ -51,16 +60,33 @@ import {
   CATALOG_PRICING_TYPE,
   registerCatalogPricing,
 } from './grapes.catalog-pricing-component'
-import { LEAD_FORM_BLOCK_ID, LEAD_FORM_TYPE, registerLeadForm } from './grapes.lead-form-component'
+import {
+  LEAD_FORM_BLOCK_ID,
+  LEAD_FORM_TYPE,
+  parseLeadFormId,
+  registerLeadForm,
+} from './grapes.lead-form-component'
+import { withFormId } from '../../renderer/lead-form/lead-form-presentation'
+import { LEAD_FORM_BASE, nextFormKey, presetFields } from './lead-form-presets'
+import { icon } from './blocks/tokens'
 import type { LandingFormWithFields } from '../../shared/types/landing.types'
 import GrapesPricingPanel from './GrapesPricingPanel.vue'
 import GrapesCatalogPricingPanel from './GrapesCatalogPricingPanel.vue'
 import GrapesLeadFormPanel from './GrapesLeadFormPanel.vue'
 import GrapesAnimationPanel from './GrapesAnimationPanel.vue'
+import GrapesThemePanel from './GrapesThemePanel.vue'
+import GrapesQuickStylePanel, { type QuickStyleComponent } from './GrapesQuickStylePanel.vue'
 import { attachCanvasMotion, type CanvasMotion } from './grapes.motion'
+import { buildThemeCss, extraGoogleFontsUrl } from '@/features/landing/shared/theme/branding-theme'
 
-const props = defineProps<{ pageId: string; pageStatus?: string | null; pageName?: string }>()
+const props = defineProps<{
+  pageId: string
+  pageStatus?: string | null
+  pageName?: string
+  pageSlug?: string
+}>()
 
+const route = useRoute()
 const store = useLandingDocumentStore()
 const chrome = useLandingChromeStore()
 const pricing = useLandingPricingStore()
@@ -88,6 +114,7 @@ type AnimatableComponent = {
   removeClass: (c: string | string[]) => unknown
 }
 const animationComponent = shallowRef<AnimatableComponent | null>(null)
+const selectedComponent = shallowRef<QuickStyleComponent | null>(null)
 // Diisi oleh attachCanvasMotion setelah editor init; sebelum itu, refresh/replay adalah no-op.
 const motion = shallowRef<CanvasMotion | null>(null)
 const prefersReducedMotion =
@@ -107,12 +134,23 @@ const stylesRef = ref<HTMLElement | null>(null)
 const traitsRef = ref<HTMLElement | null>(null)
 
 const editor = shallowRef<Editor | null>(null)
-const leftTab = ref<'blocks' | 'layers'>('blocks')
+const leftTab = ref<'blocks' | 'layers' | 'theme'>('blocks')
 const rightTab = ref<'content' | 'styles' | 'traits' | 'animation'>('styles')
+const styleMode = ref<'easy' | 'advanced'>('easy')
+const blockQuery = ref('')
+const blockMatchCount = ref<number | null>(null)
+const leftCollapsed = ref(false)
+const rightCollapsed = ref(false)
 const activeDevice = ref('Desktop')
+const zoomMode = ref<'auto' | '50' | '75' | '100'>('auto')
+const appliedZoom = ref(100)
+const canUndo = ref(false)
+const canRedo = ref(false)
+const previewing = ref(false)
 const publishing = ref(false)
 const publishNotice = ref('')
 const assetError = ref('')
+let canvasResizeObserver: ResizeObserver | null = null
 // Galeri template: terbuka otomatis bila kanvas kosong, atau lewat tombol/banner.
 const galleryOpen = ref(false)
 const canvasEmpty = ref(true)
@@ -175,15 +213,89 @@ function replayAnimations() {
   motion.value?.replay()
 }
 
+const DEVICE_TARGET_WIDTH: Record<string, number> = {
+  Desktop: 1280,
+  Tablet: 768,
+  Mobile: 375,
+}
+
+const isFocusMode = computed(() => leftCollapsed.value && rightCollapsed.value)
+
+function applyCanvasZoom() {
+  const ed = editor.value
+  const canvasEl = canvasRef.value
+  if (!ed?.Canvas?.setZoom) return
+  if (zoomMode.value !== 'auto') {
+    const manual = Number(zoomMode.value)
+    appliedZoom.value = manual
+    ed.Canvas.setZoom(manual)
+    canvasEl?.style.setProperty('--zy-zoom-scale', String(manual / 100))
+    return
+  }
+  const targetWidth = DEVICE_TARGET_WIDTH[activeDevice.value] ?? 1280
+  const available = Math.max(240, (canvasEl?.clientWidth ?? 0) - 40)
+  const fit = Math.max(30, Math.min(100, Math.floor((available / targetWidth) * 100)))
+  appliedZoom.value = fit
+  ed.Canvas.setZoom(fit)
+  canvasEl?.style.setProperty('--zy-zoom-scale', String(fit / 100))
+}
+
+function toggleFocusMode() {
+  const next = !isFocusMode.value
+  leftCollapsed.value = next
+  rightCollapsed.value = next
+  void nextTick(applyCanvasZoom)
+}
+
+function toggleLeftPanel() {
+  leftCollapsed.value = !leftCollapsed.value
+  void nextTick(applyCanvasZoom)
+}
+
+function toggleRightPanel() {
+  rightCollapsed.value = !rightCollapsed.value
+  void nextTick(applyCanvasZoom)
+}
+
+function syncHistoryFlags() {
+  const um = editor.value?.UndoManager as
+    | { hasUndo?: () => boolean; hasRedo?: () => boolean }
+    | undefined
+  canUndo.value = Boolean(um?.hasUndo?.())
+  canRedo.value = Boolean(um?.hasRedo?.())
+}
+
 function setDevice(name: string) {
   activeDevice.value = name
   editor.value?.setDevice(name)
+  void nextTick(applyCanvasZoom)
 }
 function undo() {
   editor.value?.runCommand('core:undo')
+  syncHistoryFlags()
 }
 function redo() {
   editor.value?.runCommand('core:redo')
+  syncHistoryFlags()
+}
+
+async function openDraftPreview() {
+  previewing.value = true
+  try {
+    pushSnapshot()
+    if (store.dirty) {
+      await store.save()
+    }
+    const slug = encodeURIComponent(props.pageSlug || props.pageId)
+    const params = new URLSearchParams({
+      pageId: props.pageId,
+      mode: 'draft',
+      returnTo: route?.fullPath || '/app/landing-pages/content',
+    })
+    window.open(`/landing-preview/${slug}?${params.toString()}`, '_blank', 'noopener')
+  } finally {
+    previewing.value = false
+  }
 }
 
 function pushSnapshot() {
@@ -393,19 +505,109 @@ function confirmReplace() {
   if (template) applyTemplate(template)
 }
 
+let provisioningLeadForm = false
+
+/**
+ * Pastikan blok Form Konsultasi yang datang dari template (atau baru ditarik ke kanvas)
+ * selalu terhubung ke `form_id` nyata agar tidak hilang saat dipublish. Bila halaman sudah
+ * punya form aktif, langsung ditautkan; bila belum ada, buatkan form Ringkas otomatis.
+ */
+async function ensureLeadFormLinked(ed: Editor) {
+  const matches = ed.getWrapper()?.find('[data-zyad-slot="lead-form"]') ?? []
+  const target = matches[0] as
+    | {
+        getAttributes?: () => Record<string, string>
+        addAttributes?: (attrs: Record<string, string>) => void
+        view?: { render?: () => void }
+      }
+    | undefined
+  if (!target?.getAttributes || !target?.addAttributes) return
+
+  const rawConfig = target.getAttributes()['data-zyad-config']
+  const currentId = parseLeadFormId(rawConfig)
+  if (currentId && leadForms.value.some((f) => f.id === currentId)) return
+
+  const existing = leadForms.value.find((f) => f.is_active) ?? leadForms.value[0]
+  if (existing) {
+    target.addAttributes({ 'data-zyad-config': withFormId(rawConfig, existing.id) })
+    target.view?.render?.()
+    pushSnapshot()
+    return
+  }
+
+  if (
+    provisioningLeadForm ||
+    typeof landingApi.createForm !== 'function' ||
+    typeof landingApi.replaceFormFields !== 'function'
+  ) {
+    return
+  }
+
+  provisioningLeadForm = true
+  let createdId = ''
+  try {
+    const key = nextFormKey(leadForms.value.map((f) => f.key))
+    const created = await landingApi.createForm(props.pageId, { ...LEAD_FORM_BASE, key })
+    createdId = created?.data?.id ?? ''
+    if (!createdId) return
+    const fieldsRes = await landingApi.replaceFormFields(props.pageId, createdId, {
+      fields: presetFields('ringkas'),
+    })
+    const createdForm: LandingFormWithFields = {
+      ...created.data,
+      fields: fieldsRes?.data ?? presetFields('ringkas'),
+    }
+    leadForms.value = [...leadForms.value, createdForm]
+    target.addAttributes({ 'data-zyad-config': withFormId(rawConfig, createdId) })
+    target.view?.render?.()
+    pushSnapshot()
+  } catch (err) {
+    console.error('GrapesEditor: failed to auto-provision lead form', err)
+    if (createdId && typeof landingApi.deleteForm === 'function') {
+      await landingApi.deleteForm(props.pageId, createdId).catch(() => undefined)
+    }
+  } finally {
+    provisioningLeadForm = false
+  }
+}
+
+/**
+ * GrapesJS expands CSS shorthands (`background`, `border-radius`) via browser CSSOM, which
+ * clears longhand values whenever a shorthand contains `var(...)` — silently dropping colors
+ * and radii on save. Convert shorthand `var(...)` declarations into safe longhands first.
+ */
+function expandVarShorthands(css: string): string {
+  return css
+    .replace(
+      /(^|[;{\s])background\s*:\s*([^;{}]*\bvar\([^;{}]*)/gi,
+      (_m, prefix: string, value: string) => {
+        const prop = /gradient\s*\(/i.test(value) ? 'background-image' : 'background-color'
+        return `${prefix}${prop}: ${value.trim()}`
+      },
+    )
+    .replace(
+      /(^|[;{\s])border-radius\s*:\s*([^;{}]*\bvar\([^;{}]*)/gi,
+      (_m, prefix: string, value: string) => {
+        const v = value.trim()
+        return `${prefix}border-top-left-radius: ${v}; border-top-right-radius: ${v}; border-bottom-right-radius: ${v}; border-bottom-left-radius: ${v}`
+      },
+    )
+}
+
 function applyTemplate(template: TemplatePayload) {
   const ed = editor.value
   if (!ed) return
   // Dijamin bisa dibatalkan lewat ProjectData lama; Undo GrapesJS tidak selalu mencatat setStyle.
   previousProject = JSON.parse(JSON.stringify(ed.getProjectData())) as Record<string, unknown>
   ed.setComponents(template.html)
-  ed.setStyle(template.css)
+  ed.setStyle(expandVarShorthands(template.css))
   dedupeTenantSlots(ed)
   ready = true
   pushSnapshot()
   motion.value?.refresh()
   refreshCanvasEmpty()
   galleryOpen.value = false
+  void ensureLeadFormLinked(ed)
 
   if (noticeTimer) clearTimeout(noticeTimer)
   templateNotice.value = `Template "${template.name}" dipakai.`
@@ -469,6 +671,7 @@ onMounted(async () => {
     }),
   )
   editor.value = ed
+  syncHistoryFlags()
 
   // Live tenant header/footer: the canvas preview reads menu + branding
   // straight from the chrome store (kept fresh below via a watch).
@@ -479,7 +682,9 @@ onMounted(async () => {
   }))
   registerTenantFooter(ed, () => ({
     nav: chrome.canvasFooterNav,
+    columns: chrome.canvasFooterColumns,
     brandName: chrome.canvasBranding.companyName,
+    tagline: chrome.canvasBranding.tagline,
     logoUrl: chrome.canvasBranding.logoUrl,
   }))
   registerTenantPricing(ed, () => ({
@@ -502,10 +707,16 @@ onMounted(async () => {
   // "Pricing Katalog" tersedia untuk platform dan tenant. Datanya selalu milik org yang sedang
   // login: platform memakai listing publik, tenant memakai listing produknya sendiri (tenant
   // tidak bisa memakai /public/tenant-catalog karena editor berjalan di host platform).
-  registerCatalogPricing(ed, () => catalogCategories.value)
+  registerCatalogPricing(
+    ed,
+    () => catalogCategories.value,
+    () => (tenantStore.isPlatformOrganization ? 'platform' : 'customer'),
+  )
   ed.Blocks.add(CATALOG_PRICING_BLOCK_ID, {
-    label: 'Pricing Katalog',
-    category: 'Conversion',
+    label:
+      'Pricing Katalog<br><span style="font-weight:400;font-size:10px;color:#94a3b8">Harga &amp; checkout otomatis dari produk</span>',
+    category: 'Konversi & Harga',
+    media: icon('sell'),
     content: { type: CATALOG_PRICING_TYPE },
   })
   void (
@@ -522,8 +733,10 @@ onMounted(async () => {
   // "Form Konsultasi" tersedia untuk semua organisasi (platform dan tenant).
   registerLeadForm(ed, () => leadForms.value)
   ed.Blocks.add(LEAD_FORM_BLOCK_ID, {
-    label: 'Form Konsultasi',
-    category: 'Conversion',
+    label:
+      'Form Konsultasi<br><span style="font-weight:400;font-size:10px;color:#94a3b8">Kontak &amp; prospek masuk otomatis ke CRM</span>',
+    category: 'Konversi & Harga',
+    media: icon('contact_mail'),
     content: { type: LEAD_FORM_TYPE },
   })
   landingApi
@@ -548,6 +761,7 @@ onMounted(async () => {
     pricingComponent.value = type === TENANT_PRICING_TYPE ? (component as never) : null
     catalogPricingComponent.value = type === CATALOG_PRICING_TYPE ? (component as never) : null
     leadFormComponent.value = type === LEAD_FORM_TYPE ? (component as never) : null
+    selectedComponent.value = component ? (component as QuickStyleComponent) : null
     animationComponent.value =
       typeof (component as Partial<AnimatableComponent> | undefined)?.getClasses === 'function'
         ? (component as AnimatableComponent)
@@ -566,6 +780,7 @@ onMounted(async () => {
     pricingComponent.value = null
     catalogPricingComponent.value = null
     leadFormComponent.value = null
+    selectedComponent.value = null
     animationComponent.value = null
     if (rightTab.value === 'content' || rightTab.value === 'animation') rightTab.value = 'styles'
   })
@@ -600,6 +815,10 @@ onMounted(async () => {
       model?.remove?.()
       duplicateNotice.value = `${TENANT_LABEL_BY_TYPE[type]} sudah ada di halaman ini — hanya boleh satu.`
       window.setTimeout(() => (duplicateNotice.value = ''), 4000)
+      return
+    }
+    if (type === LEAD_FORM_TYPE && ready) {
+      void ensureLeadFormLinked(ed)
     }
   })
 
@@ -618,7 +837,7 @@ onMounted(async () => {
   } else if (hasMarkup(store.html)) {
     // Halaman tanpa ProjectData tapi berisi HTML (mis. hasil "salin template ke halaman").
     ed.setComponents(store.html)
-    ed.setStyle(store.css)
+    ed.setStyle(expandVarShorthands(store.css))
   }
 
   // A page saved before the component:add guard above existed (or from a
@@ -646,6 +865,7 @@ onMounted(async () => {
   }, 400)
 
   const onChange = () => {
+    syncHistoryFlags()
     if (saveDebounce) clearTimeout(saveDebounce)
     saveDebounce = setTimeout(pushSnapshot, 600)
   }
@@ -655,7 +875,89 @@ onMounted(async () => {
   ed.on('component:add', onChange)
   ed.on('component:remove', onChange)
   ed.on('style:update', onChange)
+  ed.on('canvas:frame:load', () => {
+    applyCanvasZoom()
+    syncCanvasTheme()
+  })
+  if (typeof ResizeObserver === 'function' && canvasRef.value) {
+    canvasResizeObserver = new ResizeObserver(() => applyCanvasZoom())
+    canvasResizeObserver.observe(canvasRef.value)
+  }
+  syncHistoryFlags()
+  applyCanvasZoom()
+  syncCanvasTheme()
 })
+
+watch(zoomMode, applyCanvasZoom)
+
+function syncCanvasTheme() {
+  const ed = editor.value as unknown as {
+    Canvas?: { getDocument?: () => Document | null }
+  } | null
+  const doc = ed?.Canvas?.getDocument?.()
+  if (!doc?.head) return
+  ensureAllCanvasSlotStyles(doc)
+  let styleEl = doc.getElementById('zy-site-theme-css') as HTMLStyleElement | null
+  if (!styleEl) {
+    styleEl = doc.createElement('style')
+    styleEl.id = 'zy-site-theme-css'
+    doc.head.prepend(styleEl)
+  }
+  styleEl.textContent = buildThemeCss(chrome.canvasTheme)
+
+  const fontUrl = extraGoogleFontsUrl(chrome.canvasTheme)
+  const existingLink = doc.getElementById('zy-site-theme-font') as HTMLLinkElement | null
+  if (fontUrl) {
+    if (existingLink) {
+      if (existingLink.href !== fontUrl) existingLink.href = fontUrl
+    } else {
+      const link = doc.createElement('link')
+      link.id = 'zy-site-theme-font'
+      link.rel = 'stylesheet'
+      link.href = fontUrl
+      doc.head.appendChild(link)
+    }
+  } else if (existingLink) {
+    existingLink.remove()
+  }
+}
+
+function applyBlockSearch() {
+  const container = blocksRef.value
+  if (!container) return
+  const q = blockQuery.value.trim().toLowerCase()
+  const categories = Array.from(container.querySelectorAll<HTMLElement>('.gjs-block-category'))
+  if (!categories.length) {
+    blockMatchCount.value = null
+    return
+  }
+  let matchedTotal = 0
+  for (const cat of categories) {
+    const blocks = Array.from(cat.querySelectorAll<HTMLElement>('.gjs-block'))
+    let visibleInCat = 0
+    for (const block of blocks) {
+      const label = (block.textContent ?? '').toLowerCase()
+      const matches = !q || label.includes(q)
+      block.style.display = matches ? '' : 'none'
+      if (matches) visibleInCat++
+    }
+    cat.style.display = !q || visibleInCat > 0 ? '' : 'none'
+    if (q && visibleInCat > 0) {
+      cat.classList.add('gjs-open')
+      const itemsEl = cat.querySelector<HTMLElement>('.gjs-blocks-c')
+      if (itemsEl) itemsEl.style.display = ''
+    }
+    matchedTotal += visibleInCat
+  }
+  blockMatchCount.value = q ? matchedTotal : null
+}
+
+watch(blockQuery, applyBlockSearch)
+watch(
+  () => chrome.canvasTheme,
+  () => syncCanvasTheme(),
+  { deep: true },
+)
 
 function onLeadFormsChange(forms: LandingFormWithFields[]) {
   leadForms.value = forms
@@ -680,7 +982,7 @@ watch(
 
 /** Re-render every tenant-footer preview when the tenant footer menu / branding changes. */
 watch(
-  () => [chrome.canvasFooterNav, chrome.canvasBranding],
+  () => [chrome.canvasFooterNav, chrome.canvasFooterColumns, chrome.canvasBranding],
   () => rerenderTenantSlot('tenant-footer'),
   { deep: true },
 )
@@ -696,6 +998,8 @@ onBeforeUnmount(() => {
   if (saveDebounce) clearTimeout(saveDebounce)
   if (emptyCheckTimer) clearTimeout(emptyCheckTimer)
   if (noticeTimer) clearTimeout(noticeTimer)
+  canvasResizeObserver?.disconnect()
+  canvasResizeObserver = null
   motion.value?.detach()
   motion.value = null
   editor.value?.destroy()
@@ -731,12 +1035,67 @@ defineExpose({ editor })
             <component :is="DEVICE_ICONS[d.name as keyof typeof DEVICE_ICONS]" class="size-4" />
           </button>
         </div>
+        <select
+          v-model="zoomMode"
+          class="grapes-zoom-select"
+          aria-label="Zoom kanvas"
+          title="Zoom kanvas"
+        >
+          <option value="auto">Pas ({{ appliedZoom }}%)</option>
+          <option value="50">50%</option>
+          <option value="75">75%</option>
+          <option value="100">100%</option>
+        </select>
+        <div class="grapes-panel-toggles">
+          <button
+            type="button"
+            class="grapes-icon-btn"
+            :title="leftCollapsed ? 'Tampilkan panel blok' : 'Sembunyikan panel blok'"
+            :aria-pressed="!leftCollapsed"
+            @click="toggleLeftPanel"
+          >
+            <PanelLeftOpen v-if="leftCollapsed" class="size-4" />
+            <PanelLeftClose v-else class="size-4" />
+          </button>
+          <button
+            type="button"
+            class="grapes-icon-btn"
+            :title="isFocusMode ? 'Keluar mode fokus' : 'Mode fokus (kanvas lebar)'"
+            :aria-pressed="isFocusMode"
+            @click="toggleFocusMode"
+          >
+            <Minimize2 v-if="isFocusMode" class="size-4" />
+            <Maximize2 v-else class="size-4" />
+          </button>
+          <button
+            type="button"
+            class="grapes-icon-btn"
+            :title="rightCollapsed ? 'Tampilkan panel style' : 'Sembunyikan panel style'"
+            :aria-pressed="!rightCollapsed"
+            @click="toggleRightPanel"
+          >
+            <PanelRightOpen v-if="rightCollapsed" class="size-4" />
+            <PanelRightClose v-else class="size-4" />
+          </button>
+        </div>
       </div>
       <div class="grapes-actions">
-        <button type="button" class="grapes-icon-btn" title="Urungkan" @click="undo">
+        <button
+          type="button"
+          class="grapes-icon-btn"
+          title="Urungkan"
+          :disabled="!canUndo"
+          @click="undo"
+        >
           <Undo2 class="size-4" />
         </button>
-        <button type="button" class="grapes-icon-btn" title="Ulangi" @click="redo">
+        <button
+          type="button"
+          class="grapes-icon-btn"
+          title="Ulangi"
+          :disabled="!canRedo"
+          @click="redo"
+        >
           <Redo2 class="size-4" />
         </button>
         <button
@@ -751,6 +1110,17 @@ defineExpose({ editor })
           @click="replayAnimations"
         >
           ▶ Putar animasi
+        </button>
+        <button
+          type="button"
+          class="grapes-preview-btn"
+          :disabled="previewing"
+          title="Buka pratinjau draft di tab baru"
+          @click="openDraftPreview"
+        >
+          <Loader2 v-if="previewing" class="size-4 animate-spin" />
+          <Eye v-else class="size-4" />
+          Preview
         </button>
         <div v-if="canManageTemplates" class="grapes-more">
           <button
@@ -833,7 +1203,7 @@ defineExpose({ editor })
     </div>
 
     <div class="grapes-body">
-      <aside class="grapes-left">
+      <aside v-show="!leftCollapsed" class="grapes-left">
         <div class="grapes-tabs">
           <button
             type="button"
@@ -849,14 +1219,44 @@ defineExpose({ editor })
           >
             Layer
           </button>
+          <button
+            type="button"
+            :class="{ 'is-active': leftTab === 'theme' }"
+            @click="leftTab = 'theme'"
+          >
+            Tema
+          </button>
         </div>
+        <div v-show="leftTab === 'blocks'" class="grapes-block-search">
+          <Search class="grapes-block-search__icon size-3.5" />
+          <input
+            v-model="blockQuery"
+            type="text"
+            class="grapes-block-search__input"
+            placeholder="Cari blok (hero, harga, kontak...)"
+            aria-label="Cari blok"
+          />
+          <button
+            v-if="blockQuery"
+            type="button"
+            class="grapes-block-search__clear"
+            title="Hapus pencarian"
+            @click="blockQuery = ''"
+          >
+            <X class="size-3.5" />
+          </button>
+        </div>
+        <p v-if="leftTab === 'blocks' && blockMatchCount === 0" class="grapes-block-empty">
+          Tidak ada blok cocok dengan "{{ blockQuery }}".
+        </p>
         <div v-show="leftTab === 'blocks'" ref="blocksRef" class="grapes-pane"></div>
         <div v-show="leftTab === 'layers'" ref="layersRef" class="grapes-pane"></div>
+        <GrapesThemePanel v-show="leftTab === 'theme'" class="grapes-pane" />
       </aside>
 
       <div ref="canvasRef" class="grapes-canvas"></div>
 
-      <aside class="grapes-right">
+      <aside v-show="!rightCollapsed" class="grapes-right">
         <!-- Tenant header/footer get a 3rd "Konten" tab for their custom panel
              (nav items / brand / action), alongside the normal Style/Setelan
              tabs — GrapesJS's Style Manager still works on them, so background/
@@ -937,7 +1337,34 @@ defineExpose({ editor })
           @changed="onAnimationChanged"
         />
 
-        <div v-show="rightTab === 'styles'" ref="stylesRef" class="grapes-pane"></div>
+        <div v-show="rightTab === 'styles'" class="grapes-style-mode">
+          <button
+            type="button"
+            :class="{ 'is-active': styleMode === 'easy' }"
+            @click="styleMode = 'easy'"
+          >
+            Mudah
+          </button>
+          <button
+            type="button"
+            :class="{ 'is-active': styleMode === 'advanced' }"
+            @click="styleMode = 'advanced'"
+          >
+            Lanjutan (CSS)
+          </button>
+        </div>
+        <GrapesQuickStylePanel
+          v-show="rightTab === 'styles' && styleMode === 'easy'"
+          :component="selectedComponent"
+          :theme="chrome.canvasTheme"
+          class="grapes-pane"
+          @switch-advanced="styleMode = 'advanced'"
+        />
+        <div
+          v-show="rightTab === 'styles' && styleMode === 'advanced'"
+          ref="stylesRef"
+          class="grapes-pane"
+        ></div>
         <div v-show="rightTab === 'traits'" ref="traitsRef" class="grapes-pane"></div>
       </aside>
     </div>
@@ -1010,23 +1437,26 @@ defineExpose({ editor })
 
 .grapes-topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 8px 14px;
+  gap: 8px 12px;
+  padding: 8px 12px;
   background: #ffffff;
   border-bottom: 1px solid #e2e8f0;
 }
 .grapes-topbar-left {
   display: flex;
+  flex-wrap: wrap;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 .grapes-devices,
 .grapes-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .grapes-dev-btn,
@@ -1208,6 +1638,111 @@ defineExpose({ editor })
   background: #e0f2fe;
   color: #0c4a6e;
 }
+.grapes-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.grapes-block-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.grapes-block-search__icon {
+  position: absolute;
+  left: 16px;
+  color: #94a3b8;
+  pointer-events: none;
+}
+.grapes-block-search__input {
+  width: 100%;
+  padding: 6px 26px 6px 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
+}
+.grapes-block-search__input:focus {
+  outline: none;
+  border-color: #0058be;
+}
+.grapes-block-search__clear {
+  position: absolute;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+.grapes-block-empty {
+  margin: 0;
+  padding: 12px;
+  font-size: 12px;
+  color: #64748b;
+  text-align: center;
+}
+.grapes-style-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.grapes-style-mode button {
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.grapes-style-mode button.is-active {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0058be;
+}
+.grapes-preview-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+.grapes-preview-btn:disabled,
+.grapes-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.grapes-zoom-select {
+  padding: 5px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+}
+.grapes-panel-toggles {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
 .grapes-banner,
 .grapes-template-notice {
   display: flex;
@@ -1250,7 +1785,7 @@ defineExpose({ editor })
 .grapes-right {
   display: flex;
   flex-direction: column;
-  width: 264px;
+  width: 240px;
   flex-shrink: 0;
   background: #ffffff;
   border-right: 1px solid #e2e8f0;
@@ -1307,15 +1842,20 @@ defineExpose({ editor })
    top/right/bottom/left actually govern its size (otherwise the still-active
    width:100%/height:100% from the library wins the over-constrained case). */
 .grapes-shell :deep(.gjs-cv-canvas__frames) {
-  top: 20px;
-  right: 20px;
-  bottom: 20px;
-  left: 20px;
-  width: auto;
-  height: auto;
+  top: 12px;
+  left: 12px;
+  right: auto;
+  bottom: auto;
+  width: calc((100% - 24px) / var(--zy-zoom-scale, 1));
+  height: calc((100% - 24px) / var(--zy-zoom-scale, 1));
+  transform-origin: top left !important;
 }
 .grapes-shell :deep(.gjs-frame-wrapper) {
   padding: 0;
+  left: 0 !important;
+  top: 0 !important;
+  height: 100% !important;
+  margin: 0 auto;
 }
 .grapes-shell :deep(.gjs-frame) {
   border-radius: 10px;

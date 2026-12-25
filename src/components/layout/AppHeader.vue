@@ -5,15 +5,19 @@ import {
   ChevronDown,
   LifeBuoy,
   LogOut,
+  Mail,
   Menu,
   Moon,
   Search,
-  ShieldCheck,
   KeyRound,
   Sun,
   UserCircle2,
 } from 'lucide-vue-next'
 
+import CommandPalette from '@/features/platform-console/components/CommandPalette.vue'
+import { platformRoleLabel } from '@/features/platform-console/access'
+import { useCommandPalette } from '@/features/platform-console/composables/useCommandPalette'
+import TenantCommandPalette from '@/features/tenant-console/components/TenantCommandPalette.vue'
 import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
@@ -28,6 +32,15 @@ const isPlatformMode = computed(() => route.path.startsWith('/platform'))
 const profileRouteName = computed(() => (isPlatformMode.value ? 'platform-profile' : 'profile'))
 const accountRouteName = computed(() => (isPlatformMode.value ? 'platform-account' : 'account'))
 const userInitial = computed(() => auth.user?.name?.charAt(0).toUpperCase() ?? '')
+
+const roleLabel = computed(() =>
+  isPlatformMode.value ? platformRoleLabel(auth.user?.roles) : null,
+)
+const palette = useCommandPalette()
+const palettePlaceholder = computed(() =>
+  isPlatformMode.value ? 'Cari tenant, pengguna, atau menu' : 'Cari menu, kontak, deal, invoice...',
+)
+const canSeeEmailAccounts = computed(() => auth.can('email.read'))
 
 const accountMenuOpen = ref(false)
 const accountMenuRef = ref<HTMLElement | null>(null)
@@ -45,12 +58,23 @@ function closeAccountMenu(event: MouseEvent) {
   accountMenuOpen.value = false
 }
 
+const menuButtonRef = ref<HTMLButtonElement | null>(null)
+
+// Escape menutup drawer mobile dan mengembalikan fokus ke hamburger.
+function closeDrawerOnEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !app.sidebarOpen) return
+  app.sidebarOpen = false
+  menuButtonRef.value?.focus()
+}
+
 onMounted(() => {
   document.addEventListener('click', closeAccountMenu)
+  document.addEventListener('keydown', closeDrawerOnEscape)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', closeAccountMenu)
+  document.removeEventListener('keydown', closeDrawerOnEscape)
 })
 </script>
 
@@ -59,29 +83,43 @@ onBeforeUnmount(() => {
     class="sticky top-0 z-30 flex h-18 items-center gap-4 border-b bg-white/90 px-4 backdrop-blur dark:bg-gray-950/90 sm:px-6"
   >
     <button
-      class="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-900 lg:hidden"
+      ref="menuButtonRef"
+      type="button"
+      class="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:bg-gray-900 lg:hidden"
+      aria-label="Buka menu"
+      :aria-expanded="app.sidebarOpen ? 'true' : 'false'"
       @click="app.sidebarOpen = true"
     >
-      <Menu class="size-5" />
+      <Menu class="size-5" aria-hidden="true" />
     </button>
 
-    <label class="relative hidden max-w-md flex-1 md:block">
-      <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
-      <input
-        type="search"
-        placeholder="Cari customer, deal, atau kontak..."
-        class="w-full rounded-lg border bg-gray-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 dark:bg-gray-900"
-      />
-    </label>
+    <button
+      type="button"
+      class="hidden max-w-md flex-1 items-center gap-2 rounded-lg border bg-gray-50 px-3 py-2 text-left text-sm text-gray-500 outline-none hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand-500 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 md:flex"
+      :aria-label="palettePlaceholder"
+      @click="palette.show()"
+    >
+      <Search class="size-4 shrink-0 text-gray-400" aria-hidden="true" />
+      <span class="flex-1 truncate">{{ palettePlaceholder }}</span>
+      <kbd class="rounded border px-1.5 text-xs text-gray-400">Ctrl K</kbd>
+    </button>
+    <button
+      type="button"
+      data-testid="palette-trigger-mobile"
+      class="grid size-11 shrink-0 place-items-center rounded-lg border bg-gray-50 text-gray-500 outline-none hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand-500 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 md:hidden"
+      :aria-label="palettePlaceholder"
+      @click="palette.show()"
+    >
+      <Search class="size-5" aria-hidden="true" />
+    </button>
 
     <div class="ml-auto flex items-center gap-3">
-      <div
-        v-if="isPlatformMode"
-        class="hidden items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300 lg:flex"
+      <span
+        v-if="roleLabel"
+        class="hidden rounded-full bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200 sm:inline"
       >
-        <ShieldCheck class="size-3.5" />
-        Platform Admin Mode
-      </div>
+        {{ roleLabel }}
+      </span>
       <button
         class="grid size-10 place-items-center rounded-full border hover:bg-gray-50 dark:hover:bg-gray-900"
         aria-label="Ganti tema"
@@ -139,6 +177,15 @@ onBeforeUnmount(() => {
             Akun &amp; keamanan
           </RouterLink>
           <RouterLink
+            v-if="isPlatformMode && canSeeEmailAccounts"
+            :to="{ name: 'platform-email-accounts' }"
+            class="flex items-center gap-3 border-b px-4 py-3 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-900"
+            @click="accountMenuOpen = false"
+          >
+            <Mail class="size-4 text-gray-500" aria-hidden="true" />
+            Akun Email saya
+          </RouterLink>
+          <RouterLink
             v-if="!isPlatformMode && tenant.activeTenantId"
             :to="{ name: 'ticketing' }"
             class="flex items-center gap-3 border-b px-4 py-3 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-900"
@@ -157,5 +204,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+    <CommandPalette v-if="isPlatformMode" />
+    <TenantCommandPalette v-else />
   </header>
 </template>

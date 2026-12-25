@@ -19,10 +19,24 @@ const saving = ref(false)
 const errorMessage = ref('')
 const notice = ref('')
 const limitInputMb = ref<number | null>(null)
+const until = ref('')
+const reason = ref('')
+const untilError = ref('')
+const reasonError = ref('')
+
+function minLocalNow(): string {
+  const d = new Date()
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
+  return d.toISOString().slice(0, 16)
+}
 
 watch(selectedOrg, async (org) => {
   usage.value = null
   limitInputMb.value = null
+  until.value = ''
+  reason.value = ''
+  untilError.value = ''
+  reasonError.value = ''
   errorMessage.value = ''
   if (!org) return
   loadingUsage.value = true
@@ -49,12 +63,26 @@ function apiMessage(error: unknown, fallback: string) {
 
 async function saveQuota() {
   if (!selectedOrg.value || !limitInputMb.value || limitInputMb.value <= 0) return
+  untilError.value = ''
+  reasonError.value = ''
+  if (!until.value) {
+    untilError.value = 'Isi tanggal berakhir'
+  } else {
+    const t = new Date(until.value).getTime()
+    if (Number.isNaN(t) || t <= Date.now())
+      untilError.value = 'Tanggal berakhir harus di masa depan'
+  }
+  if (!reason.value.trim()) reasonError.value = 'Alasan wajib diisi'
+  if (untilError.value || reasonError.value) return
   saving.value = true
   errorMessage.value = ''
   notice.value = ''
   try {
     const limitBytes = Math.round(limitInputMb.value * 1024 * 1024)
-    await storageQuotaApi.setQuota(selectedOrg.value.id, limitBytes)
+    await storageQuotaApi.setQuota(selectedOrg.value.id, limitBytes, {
+      effectiveUntil: new Date(until.value).toISOString(),
+      reason: reason.value,
+    })
     usage.value = { ...(usage.value ?? { used_bytes: 0 }), limit_bytes: limitBytes }
     notice.value = `Kuota storage untuk ${selectedOrg.value.name} berhasil diperbarui.`
   } catch (error) {
@@ -116,7 +144,11 @@ async function saveQuota() {
             </p>
           </template>
 
-          <form class="mt-4 flex items-end gap-3" @submit.prevent="saveQuota">
+          <form
+            class="mt-4 flex flex-wrap items-start gap-3"
+            novalidate
+            @submit.prevent="saveQuota"
+          >
             <label class="block text-sm font-medium">
               Batas kuota (MB)
               <input
@@ -127,7 +159,30 @@ async function saveQuota() {
                 class="mt-1 w-40 rounded-lg border px-3 py-2 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950"
               />
             </label>
-            <BaseButton type="submit" :disabled="saving || !limitInputMb">
+            <label class="block text-sm font-medium">
+              Berlaku sampai
+              <input
+                v-model="until"
+                type="datetime-local"
+                :min="minLocalNow()"
+                class="mt-1 w-56 rounded-lg border px-3 py-2 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950 dark:[color-scheme:dark]"
+              />
+              <span v-if="untilError" class="mt-1 block text-xs text-red-600 dark:text-red-400">{{
+                untilError
+              }}</span>
+            </label>
+            <label class="block text-sm font-medium">
+              Alasan
+              <input
+                v-model="reason"
+                type="text"
+                class="mt-1 w-64 rounded-lg border px-3 py-2 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950"
+              />
+              <span v-if="reasonError" class="mt-1 block text-xs text-red-600 dark:text-red-400">{{
+                reasonError
+              }}</span>
+            </label>
+            <BaseButton class="self-end" type="submit" :disabled="saving || !limitInputMb">
               {{ saving ? 'Menyimpan...' : 'Simpan kuota' }}
             </BaseButton>
           </form>

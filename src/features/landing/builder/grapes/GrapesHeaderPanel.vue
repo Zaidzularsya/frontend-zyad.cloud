@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { ChevronDown, ChevronUp, Loader2, Pencil, Plus, Trash2 } from 'lucide-vue-next'
+import {
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Globe,
+  Loader2,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-vue-next'
 
 import LogoUploadField from '@/features/landing/builder/components/fields/LogoUploadField.vue'
 import {
@@ -226,7 +235,13 @@ async function submitItem() {
 
     <!-- ── Logo & Brand ─────────────────────────────────────────────────── -->
     <details class="hp-sec" open>
-      <summary>Logo &amp; Brand<ChevronDown class="hp-chev" /></summary>
+      <summary>
+        <span class="hp-sum-label">
+          Logo &amp; Brand
+          <span class="hp-scope hp-scope--global"><Globe class="size-2.5" /> Global</span>
+        </span>
+        <ChevronDown class="hp-chev" />
+      </summary>
       <div class="hp-body">
         <label class="hp-label">
           Nama brand
@@ -263,7 +278,13 @@ async function submitItem() {
 
     <!-- ── Navigation ──────────────────────────────────────────────────── -->
     <details class="hp-sec" open>
-      <summary>Navigation<ChevronDown class="hp-chev" /></summary>
+      <summary>
+        <span class="hp-sum-label">
+          Navigasi
+          <span class="hp-scope hp-scope--global"><Globe class="size-2.5" /> Global</span>
+        </span>
+        <ChevronDown class="hp-chev" />
+      </summary>
       <div class="hp-body">
         <ul v-if="topLevelItems.length" class="hp-items">
           <li v-for="(item, idx) in topLevelItems" :key="item.id" class="hp-item">
@@ -359,7 +380,13 @@ async function submitItem() {
 
     <!-- ── Action & Tampilan (per halaman) ─────────────────────────────── -->
     <details class="hp-sec" open>
-      <summary>Action &amp; Tampilan<ChevronDown class="hp-chev" /></summary>
+      <summary>
+        <span class="hp-sum-label">
+          Action &amp; Tampilan
+          <span class="hp-scope hp-scope--page"><FileText class="size-2.5" /> Halaman ini</span>
+        </span>
+        <ChevronDown class="hp-chev" />
+      </summary>
       <div class="hp-body">
         <label class="hp-check">
           <input
@@ -533,6 +560,32 @@ async function submitItem() {
 .hp-sec > summary::-webkit-details-marker {
   display: none;
 }
+.hp-sum-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hp-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.hp-scope--global {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+}
+.hp-scope--page {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+}
 .hp-chev {
   width: 14px;
   height: 14px;
@@ -555,6 +608,9 @@ async function submitItem() {
   color: #64748b;
 }
 .hp-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 7px 9px;

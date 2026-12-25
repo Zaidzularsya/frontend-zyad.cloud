@@ -6,6 +6,7 @@ import type {
   ActivityParams,
   ApplySetupPayload,
   CreateRouterPayload,
+  CreateVpnRouterPayload,
   OnboardPayload,
   PairBulkItem,
   PreviewParams,
@@ -15,6 +16,7 @@ import type {
   SetupPayload,
   TaskListParams,
   UpdateRouterPayload,
+  VpnScriptPayload,
 } from '@/features/mikrotik/types'
 
 export const mikrotikKeys = {
@@ -43,6 +45,7 @@ export const mikrotikKeys = {
   taskSummary: () => [...mikrotikKeys.all, 'task-summary'] as const,
   allowlistHealth: (routerId: string) =>
     [...mikrotikKeys.all, 'allowlist-health', routerId] as const,
+  vpnConfig: () => [...mikrotikKeys.all, 'vpn-config'] as const,
 }
 
 // Router, secret, tugas, onboarding, dan status pelanggan saling terkait: mutation menyegarkan semuanya.
@@ -59,20 +62,75 @@ export function useInvalidateMikrotik() {
 export function useRoutersQuery(
   params: Ref<{ page?: number; per_page?: number }> = ref({}),
   enabled: Ref<boolean> = ref(true),
+  refetchInterval: Ref<number | false> = ref(false),
 ) {
   return useQuery({
     enabled,
     queryKey: computed(() => mikrotikKeys.routers(params.value)),
     queryFn: () => mikrotikApi.routers.list(params.value),
     placeholderData: keepPreviousData,
+    refetchInterval: () => refetchInterval.value,
   })
 }
 
-export function useRouterQuery(id: Ref<string>, enabled: Ref<boolean> = ref(true)) {
+export function useRouterQuery(
+  id: Ref<string>,
+  enabled: Ref<boolean> = ref(true),
+  refetchInterval: Ref<number | false> = ref(false),
+) {
   return useQuery({
     enabled: computed(() => enabled.value && !!id.value),
     queryKey: computed(() => mikrotikKeys.router(id.value)),
     queryFn: () => mikrotikApi.routers.get(id.value),
+    refetchInterval: () => refetchInterval.value,
+  })
+}
+
+export function useVpnConfigQuery(enabled: Ref<boolean> = ref(true)) {
+  return useQuery({
+    enabled,
+    queryKey: mikrotikKeys.vpnConfig(),
+    queryFn: () => mikrotikApi.vpn.config(),
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useCreateVpnRouterMutation() {
+  const queryClient = useQueryClient()
+  const invalidate = useInvalidateMikrotik()
+  return useMutation({
+    mutationFn: (payload: CreateVpnRouterPayload) => mikrotikApi.vpn.createRouter(payload),
+    onSuccess: (result) => {
+      queryClient.setQueryData(mikrotikKeys.router(result.router.id), result.router)
+      invalidate()
+    },
+  })
+}
+
+export function useEnableRouterVpnMutation() {
+  const queryClient = useQueryClient()
+  const invalidate = useInvalidateMikrotik()
+  return useMutation({
+    mutationFn: (v: { id: string; payload: VpnScriptPayload }) =>
+      mikrotikApi.vpn.enable(v.id, v.payload),
+    onSuccess: (result) => {
+      queryClient.setQueryData(mikrotikKeys.router(result.router.id), result.router)
+      invalidate()
+    },
+  })
+}
+
+export function useVpnScriptMutation() {
+  const queryClient = useQueryClient()
+  const invalidate = useInvalidateMikrotik()
+  return useMutation({
+    mutationFn: (v: { id: string; payload: VpnScriptPayload }) =>
+      mikrotikApi.vpn.script(v.id, v.payload),
+    onSuccess: (result) => {
+      // Timpa cache router lama (mis. connected=true sebelum rotasi) sebelum RouterVpnScript polling.
+      queryClient.setQueryData(mikrotikKeys.router(result.router.id), result.router)
+      invalidate()
+    },
   })
 }
 

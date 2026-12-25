@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import LegalPageShell from '../components/LegalPageShell.vue'
+
+const emit = defineEmits<{
+  (event: 'landing-header-mode', mode: 'section' | 'layout'): void
+}>()
 </script>
 
 <template>
-  <LegalPageShell title="Syarat & Ketentuan Layanan" updated-at="11 Juli 2026" doc-version="1.0">
+  <LegalPageShell
+    title="Syarat & Ketentuan Layanan"
+    updated-at="24 Desember 2026"
+    doc-version="1.1"
+    summary="Ketentuan resmi penggunaan platform Zyad Cloud, aktivasi layanan, penagihan, hak & kewajiban pelanggan, serta penyelesaian sengketa."
+    @landing-header-mode="emit('landing-header-mode', $event)"
+  >
     <p>
       Dokumen ini mengatur penggunaan layanan <strong>Zyad Cloud</strong>, yaitu platform berbasis
       Software as a Service (SaaS) untuk pembuatan dan pengelolaan landing page, company profile,
@@ -386,19 +396,19 @@ import LegalPageShell from '../components/LegalPageShell.vue'
     <ul>
       <li>
         Email dukungan:
-        <a href="mailto:yulianto.personal@outlook.com" class="text-primary underline"
-          >yulianto.personal@outlook.com</a
-        >
+        <a href="mailto:yulianto@zyad.cloud">yulianto@zyad.cloud</a>
       </li>
       <li>
         Email pelaporan abuse:
-        <a href="mailto:yulianto.personal@outlook.com" class="text-primary underline"
-          >yulianto.personal@outlook.com</a
-        >
+        <a href="mailto:yulianto@zyad.cloud">yulianto@zyad.cloud</a>
       </li>
       <li>
-        Website: <a href="https://zyad.cloud" class="text-primary underline">https://zyad.cloud</a>
+        WhatsApp resmi:
+        <a href="https://wa.me/6289656144397" target="_blank" rel="noopener noreferrer"
+          >+62 89656144397</a
+        >
       </li>
+      <li>Website: <a href="https://zyad.cloud">https://zyad.cloud</a></li>
       <li>Alamat merchant: Desa Lumpang, Kec. Karanganyar, Kab. Purbalingga, Jawa Tengah</li>
     </ul>
     <p>

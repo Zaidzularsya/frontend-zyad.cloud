@@ -21,9 +21,9 @@ function setField(name: string, value: string) {
 }
 
 let wrapper: ReturnType<typeof mount>
-async function mountPanel() {
+async function mountPanel(canManage?: boolean) {
   wrapper = mount(OrgPayoutPanel, {
-    props: { organizationId: 'org-1' },
+    props: { organizationId: 'org-1', ...(canManage === undefined ? {} : { canManage }) },
     attachTo: document.body,
     global: {
       plugins: [
@@ -117,9 +117,14 @@ describe('OrgPayoutPanel', () => {
     expect(wrapper.find('[data-testid="payout-history-row"]').exists()).toBe(false)
   })
 
+  it('defaults to read-only: no assign action without canManage', async () => {
+    await mountPanel()
+    expect(wrapper.find('[data-testid="assign-account"]').exists()).toBe(false)
+  })
+
   it('assigns an account with a required note', async () => {
     api.assignPayoutAccount.mockResolvedValue({})
-    await mountPanel()
+    await mountPanel(true)
     body().querySelector<HTMLElement>('[data-testid="assign-account"]')!.click()
     await flushPromises()
     body().querySelector<HTMLElement>('button[name=bank_code]')!.click()

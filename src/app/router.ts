@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import { env } from '@/config/env'
+import { platformRoutePermissions } from '@/config/menu'
 import { buildCrmRoutes } from '@/features/crm/config/crm-routes'
 import { buildSalesOrderRoutes } from '@/features/crm/sales-orders/config/sales-order-routes'
 import { buildMikrotikRoutes } from '@/features/mikrotik/config/mikrotik-routes'
@@ -165,25 +166,25 @@ const routes: RouteRecordRaw[] = [
         path: 'legal/terms',
         name: 'legal-terms',
         component: () => import('@/features/public/pages/TermsOfServicePage.vue'),
-        meta: { title: 'Syarat & Ketentuan', layoutFooter: true },
+        meta: { title: 'Syarat & Ketentuan', ownHeader: true },
       },
       {
         path: 'legal/privacy',
         name: 'legal-privacy',
         component: () => import('@/features/public/pages/PrivacyPolicyPage.vue'),
-        meta: { title: 'Kebijakan Privasi', layoutFooter: true },
+        meta: { title: 'Kebijakan Privasi', ownHeader: true },
       },
       {
         path: 'legal/refund',
         name: 'legal-refund',
         component: () => import('@/features/public/pages/RefundPolicyPage.vue'),
-        meta: { title: 'Kebijakan Refund', layoutFooter: true },
+        meta: { title: 'Kebijakan Refund', ownHeader: true },
       },
       {
         path: 'legal/aup',
         name: 'legal-aup',
         component: () => import('@/features/public/pages/AcceptableUsePolicyPage.vue'),
-        meta: { title: 'Acceptable Use Policy', layoutFooter: true },
+        meta: { title: 'Acceptable Use Policy', ownHeader: true },
       },
       {
         path: ':slug',
@@ -416,7 +417,49 @@ const routes: RouteRecordRaw[] = [
         path: 'dashboard',
         name: 'platform-dashboard',
         component: () => import('@/features/platform/pages/PlatformDashboardPage.vue'),
-        meta: { title: 'Platform Overview' },
+        meta: { title: 'Platform Overview', permissions: ['platform.console.access'] },
+      },
+      {
+        path: 'tenants',
+        name: 'platform-tenants',
+        component: () => import('@/features/platform-console/pages/TenantsPage.vue'),
+        meta: { title: 'Tenant' },
+      },
+      {
+        path: 'tenants/:id',
+        name: 'platform-tenant-detail',
+        component: () => import('@/features/platform-console/pages/TenantDetailPage.vue'),
+        meta: { title: 'Detail Tenant', permissions: ['platform.organization.read'] },
+      },
+      {
+        path: 'team',
+        name: 'platform-team',
+        component: () => import('@/features/platform-console/pages/TeamPage.vue'),
+        meta: { title: 'Tim' },
+      },
+      {
+        path: 'notification-templates',
+        name: 'platform-notification-templates',
+        component: () => import('@/features/notifications/pages/NotificationTemplatesPage.vue'),
+        meta: { title: 'Template Pesan' },
+      },
+      {
+        path: 'mail-senders',
+        name: 'platform-mail-senders',
+        component: () => import('@/features/platform-console/pages/MailSendersPage.vue'),
+        meta: { title: 'Email & Pengirim', permissions: ['platform.mail.sender.read'] },
+      },
+      {
+        path: 'domain-registrar',
+        name: 'platform-domain-registrar',
+        component: () => import('@/features/platform-console/pages/DomainRegistrarPage.vue'),
+        meta: { title: 'Reseller Domain', permissions: ['platform.domain_registrar.read'] },
+      },
+      {
+        path: 'notification-logs',
+        name: 'platform-notification-logs',
+        component: () => import('@/features/notifications/pages/NotificationLogsPage.vue'),
+        meta: { title: 'Riwayat Pengiriman' },
       },
       {
         path: 'profile',
@@ -460,7 +503,7 @@ const routes: RouteRecordRaw[] = [
         path: 'users/:id',
         name: 'platform-user-detail',
         component: () => import('@/features/users/pages/UserDetailPage.vue'),
-        meta: { title: 'Member Detail' },
+        meta: { title: 'Member Detail', permissions: ['user.read'] },
       },
       {
         path: 'features',
@@ -522,11 +565,13 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'notifications',
         name: 'platform-notifications',
-        component: () => import('@/features/notifications/pages/NotificationManagementPage.vue'),
-        meta: {
-          title: 'Notification Management',
-          permissions: ['notification_template.read'],
-        },
+        // Halaman lama dipecah jadi Template dan Riwayat; tautan/bookmark lama tetap hidup.
+        redirect: (to) => ({
+          name:
+            to.query.tab === 'logs'
+              ? 'platform-notification-logs'
+              : 'platform-notification-templates',
+        }),
       },
       {
         path: 'audit-logs',
@@ -685,6 +730,17 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Halaman Tidak Ditemukan' },
   },
 ]
+
+// Izin route platform diturunkan dari menu agar item menu dan guard route tidak bisa berbeda.
+function applyPlatformRoutePermissions(list: RouteRecordRaw[]) {
+  for (const record of list) {
+    const name = typeof record.name === 'string' ? record.name : undefined
+    const mapped = name ? platformRoutePermissions[name] : undefined
+    if (mapped) record.meta = { ...record.meta, permissions: [mapped].flat() }
+    if (record.children) applyPlatformRoutePermissions(record.children)
+  }
+}
+applyPlatformRoutePermissions(routes.filter((r) => r.path === '/platform'))
 
 export const router = createRouter({
   history: createWebHistory(),

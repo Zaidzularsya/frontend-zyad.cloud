@@ -31,7 +31,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 <template>
   <div
     role="tablist"
-    class="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-800"
+    class="flex gap-1 overflow-x-auto overflow-y-hidden pb-px border-b border-gray-200 dark:border-gray-800"
   >
     <button
       v-for="(tab, index) in tabs"

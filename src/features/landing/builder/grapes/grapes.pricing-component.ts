@@ -1,5 +1,10 @@
 import type { Editor } from 'grapesjs'
 
+import type { GrapesChrome } from '../../renderer/grapes/chrome'
+import TenantPricingSlot from '../../renderer/shadow/slots/TenantPricingSlot.vue'
+import tenantPricingSlotCss from '../../renderer/shadow/slots/tenant-pricing.slot.css?inline'
+import { mountCanvasSlot, unmountCanvasSlot } from './canvas-slot-mount'
+
 /**
  * `zyad-pricing-plans` — a locked GrapesJS component for the tenant's own
  * pricing-plan cards (NOT the platform's own subscription plans — see the
@@ -116,8 +121,30 @@ export function registerTenantPricing(editor: Editor, getData: () => TenantPrici
     },
     view: {
       onRender(this: any) {
-        this.el.innerHTML = buildPricingPreview(getData())
-        this.el.style.display = 'block'
+        const data = getData()
+        if (!data.plans.length) {
+          unmountCanvasSlot(this)
+          this.el.innerHTML = buildPricingPreview(data)
+          this.el.style.display = 'block'
+          return
+        }
+        const chrome: GrapesChrome = { pricingPlans: data.plans }
+        mountCanvasSlot(
+          this,
+          'zy-tenant-pricing-slot-css',
+          tenantPricingSlotCss,
+          TenantPricingSlot,
+          {
+            host: this.el,
+            chrome,
+            dataset: {},
+          },
+          undefined,
+          editor.Canvas?.getDocument?.(),
+        )
+      },
+      removed(this: any) {
+        unmountCanvasSlot(this)
       },
     },
   })

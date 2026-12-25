@@ -79,18 +79,58 @@ export function buildCrmRoutes(
       component: () => import('@/features/crm/quotations/pages/QuotationEditorPage.vue'),
       meta: { title: 'Quotation', permissions: ['quotation.read'] },
     },
-    {
-      path: `${pathPrefix}/products`,
-      name: `${namePrefix}-products`,
-      component: () => import('@/features/catalog/pages/ProductsPage.vue'),
-      props: { mode: namePrefix.startsWith('platform') ? 'platform' : 'workspace' },
-      meta: { title: 'Produk', permissions: ['catalog_product.read'] },
-    },
+    ...productRoutes(pathPrefix, namePrefix),
     {
       path: `${pathPrefix}/integrations`,
       name: `${namePrefix}-integrations`,
       component: () => import('@/features/crm/integrations/pages/IntegrationsPage.vue'),
       meta: { title: 'Integrations', permissions: ['integration.read'] },
+    },
+  ]
+}
+
+// Platform menjual paket: satu form untuk isi, harga, dan kartu harga. Produk lain (untuk penawaran) dan
+// katalog tenant tetap memakai tabel produk.
+function productRoutes(pathPrefix: string, namePrefix: string): RouteRecordRaw[] {
+  const products = () => import('@/features/catalog/pages/ProductsPage.vue')
+  if (!namePrefix.startsWith('platform')) {
+    return [
+      {
+        path: `${pathPrefix}/products`,
+        name: `${namePrefix}-products`,
+        component: products,
+        props: { mode: 'workspace' },
+        meta: { title: 'Produk', permissions: ['catalog_product.read'] },
+      },
+    ]
+  }
+  const menu = `${namePrefix}-products`
+  const editor = () => import('@/features/catalog/pages/PackageEditorPage.vue')
+  return [
+    {
+      path: `${pathPrefix}/products`,
+      name: `${namePrefix}-products`,
+      component: () => import('@/features/catalog/pages/PackagesPage.vue'),
+      meta: { title: 'Paket & Harga', permissions: ['catalog_product.read'] },
+    },
+    {
+      path: `${pathPrefix}/products/new`,
+      name: `${namePrefix}-package-new`,
+      component: editor,
+      meta: { title: 'Buat paket', permissions: ['catalog_product.create'], menu },
+    },
+    {
+      path: `${pathPrefix}/products/:id/edit`,
+      name: `${namePrefix}-package-edit`,
+      component: editor,
+      meta: { title: 'Ubah paket', permissions: ['catalog_product.update'], menu },
+    },
+    {
+      path: `${pathPrefix}/products/lainnya`,
+      name: `${namePrefix}-products-other`,
+      component: products,
+      props: { mode: 'platform' },
+      meta: { title: 'Produk lain', permissions: ['catalog_product.read'], menu },
     },
   ]
 }

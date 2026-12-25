@@ -1,19 +1,27 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { Archive, Layers, Plus, RotateCcw, Star, Trash2, Waypoints } from 'lucide-vue-next'
+import {
+  Archive,
+  ChevronRight,
+  Layers,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  Star,
+  Trash2,
+  Waypoints,
+} from 'lucide-vue-next'
 
 import PageHeader from '@/components/common/PageHeader.vue'
-import QuotaActionButton from '@/features/entitlements/components/QuotaActionButton.vue'
-import QuotaLimitBanner from '@/features/entitlements/components/QuotaLimitBanner.vue'
-import {
-  isQuotaExceededError,
-  quotaExceededMessage,
-} from '@/features/entitlements/utils/quota-error'
+import TextField from '@/components/form/TextField.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
-import TextField from '@/components/form/TextField.vue'
-
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { useToast } from '@/components/ui/toast'
+import CrmTermTooltip from '@/features/crm/deals/components/CrmTermTooltip.vue'
+import PipelineIllustrations from '@/features/crm/deals/components/PipelineIllustrations.vue'
+import { defaultBeginnerStages, resolveStageTheme } from '@/features/crm/deals/utils/pipeline-ux'
 import type { Pipeline, StageInput } from '@/features/crm/pipelines/api/pipelines.api'
 import {
   useArchivePipelineMutation,
@@ -23,7 +31,14 @@ import {
   useReplaceStagesMutation,
   useRestorePipelineMutation,
 } from '@/features/crm/pipelines/api/pipelines.queries'
+import QuotaActionButton from '@/features/entitlements/components/QuotaActionButton.vue'
+import QuotaLimitBanner from '@/features/entitlements/components/QuotaLimitBanner.vue'
+import {
+  isQuotaExceededError,
+  quotaExceededMessage,
+} from '@/features/entitlements/utils/quota-error'
 
+const toast = useToast()
 const params = computed(() => ({ page: 1, per_page: 50, include_archived: true }))
 const pipelinesQuery = usePipelinesQuery(params)
 const createMutation = useCreatePipelineMutation()
@@ -55,14 +70,11 @@ function extractError(error: unknown): string {
 const isCreateModalOpen = ref(false)
 const createErrorMessage = ref('')
 const createForm = reactive({ name: '' })
-const createStages = ref<StageInput[]>([
-  { name: 'New', position: 0, probability: '10', is_won: false, is_lost: false },
-  { name: 'Won', position: 1, probability: '100', is_won: true, is_lost: false },
-  { name: 'Lost', position: 2, probability: '0', is_won: false, is_lost: true },
-])
+const createStages = ref<StageInput[]>(defaultBeginnerStages())
 
 function openCreateModal() {
   createForm.name = ''
+  createStages.value = defaultBeginnerStages()
   createErrorMessage.value = ''
   isCreateModalOpen.value = true
 }
@@ -71,7 +83,7 @@ function addCreateStage() {
   createStages.value.push({
     name: '',
     position: createStages.value.length,
-    probability: '0',
+    probability: '50',
     is_won: false,
     is_lost: false,
   })
@@ -83,11 +95,16 @@ function removeCreateStage(index: number) {
 
 async function submitCreate() {
   createErrorMessage.value = ''
+  if (!createForm.name.trim()) {
+    createErrorMessage.value = 'Nama alur penjualan (pipeline) wajib diisi.'
+    return
+  }
   try {
     await createMutation.mutateAsync({
-      name: createForm.name,
+      name: createForm.name.trim(),
       stages: createStages.value.map((stage, index) => ({ ...stage, position: index })),
     })
+    toast.success(`Pipeline "${createForm.name.trim()}" berhasil dibuat.`)
     isCreateModalOpen.value = false
   } catch (error) {
     createErrorMessage.value = isQuotaExceededError(error)
@@ -113,7 +130,7 @@ function addEditStage() {
   editStages.value.push({
     name: '',
     position: editStages.value.length,
-    probability: '0',
+    probability: '50',
     is_won: false,
     is_lost: false,
   })
@@ -131,31 +148,56 @@ async function submitStages() {
       id: editingPipeline.value.id,
       stages: editStages.value.map((stage, index) => ({ ...stage, position: index })),
     })
+    toast.success(`Tahapan untuk "${editingPipeline.value.name}" berhasil disimpan.`)
     isStageModalOpen.value = false
   } catch (error) {
     stageErrorMessage.value = extractError(error)
   }
 }
 
-async function handleDelete(pipeline: Pipeline) {
-  if (!confirm(`Hapus pipeline "${pipeline.name}"?`)) return
-  await deleteMutation.mutateAsync(pipeline.id)
+const deleteTarget = ref<Pipeline | null>(null)
+
+function handleDelete(pipeline: Pipeline) {
+  deleteTarget.value = pipeline
+}
+
+async function confirmDelete() {
+  if (!deleteTarget.value) return
+  const target = deleteTarget.value
+  try {
+    await deleteMutation.mutateAsync(target.id)
+    toast.success(`Pipeline "${target.name}" berhasil dihapus.`)
+  } catch (error) {
+    toast.error(extractError(error))
+  } finally {
+    deleteTarget.value = null
+  }
 }
 
 async function handleRestore(pipeline: Pipeline) {
-  await restoreMutation.mutateAsync(pipeline.id)
+  try {
+    await restoreMutation.mutateAsync(pipeline.id)
+    toast.success(`Pipeline "${pipeline.name}" dipulihkan.`)
+  } catch (error) {
+    toast.error(extractError(error))
+  }
 }
 
 async function handleArchive(pipeline: Pipeline) {
-  await archiveMutation.mutateAsync(pipeline.id)
+  try {
+    await archiveMutation.mutateAsync(pipeline.id)
+    toast.success(`Pipeline "${pipeline.name}" diarsipkan.`)
+  } catch (error) {
+    toast.error(extractError(error))
+  }
 }
 </script>
 
 <template>
   <div class="space-y-6">
     <PageHeader
-      title="Pipelines"
-      description="Kelola tahapan penjualan (sales stages) per pipeline."
+      title="Alur Penjualan (Sales Pipeline)"
+      description="Atur urutan tahapan penjualan yang dipakai tim Anda di papan Peluang Penjualan."
     >
       <QuotaActionButton
         feature-key="crm.max_pipelines"
@@ -163,199 +205,318 @@ async function handleArchive(pipeline: Pipeline) {
         upgrade-label="Upgrade untuk tambah pipeline"
         @click="openCreateModal"
       >
-        <template #icon><Plus class="size-4" /></template>
+        <template #icon><Plus class="size-4" aria-hidden="true" /></template>
       </QuotaActionButton>
     </PageHeader>
     <QuotaLimitBanner feature-key="crm.max_pipelines" noun="pipeline" />
 
+    <!-- Helper inline untuk pengguna baru -->
+    <div
+      class="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200/80 bg-white px-4 py-3 text-xs text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300"
+    >
+      <span class="inline-flex items-center gap-1 font-semibold text-gray-800 dark:text-gray-100">
+        Panduan singkat:
+        <CrmTermTooltip term="pipeline" />
+      </span>
+      <span>
+        Setiap pipeline berisi langkah bertahap (misalnya Prospek, Kontak, Proposal, Negosiasi,
+        Menang, Kalah) beserta persentase peluang berhasil.
+      </span>
+      <CrmTermTooltip term="probabilitas" align="right" />
+    </div>
+
     <div v-if="!pipelinesQuery.isPending.value" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <BaseCard class="!p-4">
         <div class="flex items-center gap-3">
-          <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-600">
-            <Waypoints class="size-5" />
+          <span
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-400"
+          >
+            <Waypoints class="size-5" aria-hidden="true" />
           </span>
-          <div>
-            <p class="text-sm text-gray-500">Total Pipeline</p>
-            <p class="text-2xl font-bold">{{ activePipelines.length }}</p>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Total Pipeline</p>
+            <p class="text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
+              {{ activePipelines.length }}
+            </p>
           </div>
         </div>
       </BaseCard>
       <BaseCard class="!p-4">
         <div class="flex items-center gap-3">
           <span
-            class="grid size-11 place-items-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300"
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300"
           >
-            <Star class="size-5" />
+            <Star class="size-5" aria-hidden="true" />
           </span>
-          <div>
-            <p class="text-sm text-gray-500">Default Pipeline</p>
-            <p class="truncate text-2xl font-bold">{{ defaultPipelineName }}</p>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Pipeline Utama</p>
+            <p class="truncate text-2xl font-bold text-gray-900 dark:text-white">
+              {{ defaultPipelineName }}
+            </p>
           </div>
         </div>
       </BaseCard>
       <BaseCard class="!p-4">
         <div class="flex items-center gap-3">
           <span
-            class="grid size-11 place-items-center rounded-2xl bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
           >
-            <Archive class="size-5" />
+            <Archive class="size-5" aria-hidden="true" />
           </span>
-          <div>
-            <p class="text-sm text-gray-500">Archived</p>
-            <p class="text-2xl font-bold">{{ archivedCount }}</p>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Diarsipkan</p>
+            <p class="text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
+              {{ archivedCount }}
+            </p>
           </div>
         </div>
       </BaseCard>
       <BaseCard class="!p-4">
         <div class="flex items-center gap-3">
           <span
-            class="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"
           >
-            <Layers class="size-5" />
+            <Layers class="size-5" aria-hidden="true" />
           </span>
-          <div>
-            <p class="text-sm text-gray-500">Total Stage</p>
-            <p class="text-2xl font-bold">{{ totalStages }}</p>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Total Tahap (Stage)</p>
+            <p class="text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
+              {{ totalStages }}
+            </p>
           </div>
         </div>
       </BaseCard>
     </div>
 
-    <div v-if="pipelinesQuery.isPending.value" class="p-12 text-center text-sm text-gray-500">
-      Memuat data...
+    <div v-if="pipelinesQuery.isPending.value" class="space-y-4" aria-busy="true">
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div
+          v-for="n in 4"
+          :key="n"
+          class="h-20 animate-pulse rounded-2xl border bg-gray-100/80 dark:border-gray-800 dark:bg-gray-900/60"
+        />
+      </div>
+      <div class="grid gap-4 md:grid-cols-2">
+        <div
+          v-for="n in 2"
+          :key="n"
+          class="h-44 animate-pulse rounded-2xl border bg-gray-100/80 dark:border-gray-800 dark:bg-gray-900/60"
+        />
+      </div>
     </div>
-    <div v-else-if="pipelinesQuery.isError.value" class="p-12 text-center">
-      <p class="font-semibold text-red-700">Data pipeline tidak dapat dimuat.</p>
-      <button class="mt-2 text-sm font-medium text-brand-600" @click="pipelinesQuery.refetch()">
-        Coba lagi
-      </button>
-    </div>
-    <div v-else-if="pipelines.length === 0" class="p-12 text-center text-sm text-gray-500">
-      <Waypoints class="mx-auto mb-3 size-8 text-gray-300" />
-      Belum ada pipeline.
-    </div>
+    <BaseCard v-else-if="pipelinesQuery.isError.value" class="py-10 text-center" role="alert">
+      <PipelineIllustrations variant="error" />
+      <p class="mt-4 font-semibold text-red-700 dark:text-red-300">
+        Data alur penjualan tidak dapat dimuat.
+      </p>
+      <div class="mt-4">
+        <BaseButton variant="secondary" @click="pipelinesQuery.refetch()">Coba lagi</BaseButton>
+      </div>
+    </BaseCard>
+    <BaseCard v-else-if="pipelines.length === 0" class="py-12 text-center">
+      <PipelineIllustrations variant="empty-pipeline" />
+      <p class="mt-4 font-semibold text-gray-900 dark:text-white">Belum ada alur penjualan.</p>
+      <p class="mx-auto mt-1 max-w-md text-xs text-gray-600 dark:text-gray-400">
+        Buat pipeline pertama (sudah dilengkapi contoh tahapan Prospek hingga Menang/Kalah) untuk
+        mulai mengelola peluang penjualan.
+      </p>
+      <div class="mt-5">
+        <BaseButton @click="openCreateModal">
+          <Plus class="size-4" aria-hidden="true" />
+          Buat Pipeline Pertama
+        </BaseButton>
+      </div>
+    </BaseCard>
     <div v-else class="grid gap-4 md:grid-cols-2">
-      <BaseCard v-for="pipeline in pipelines" :key="pipeline.id" class="space-y-3">
-        <div class="flex items-start justify-between">
-          <div>
-            <h3 class="font-semibold">{{ pipeline.name }}</h3>
-            <div class="mt-1 flex gap-2">
+      <BaseCard
+        v-for="pipeline in pipelines"
+        :key="pipeline.id"
+        class="flex flex-col justify-between gap-4"
+      >
+        <div class="space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
               <span
-                v-if="pipeline.is_default"
-                class="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-600"
+                class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-400"
               >
-                Default
+                <Waypoints class="size-5" aria-hidden="true" />
               </span>
-              <span
-                v-if="pipeline.archived_at"
-                class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500"
-              >
-                Archived
-              </span>
-              <span
-                v-if="pipeline.deleted_at"
-                class="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600"
-              >
-                Deleted
-              </span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="truncate text-base font-semibold text-gray-900 dark:text-white">
+                    {{ pipeline.name }}
+                  </h3>
+                  <span
+                    v-if="pipeline.is_default"
+                    class="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200/70 ring-inset dark:bg-brand-950 dark:text-brand-300 dark:ring-brand-800"
+                  >
+                    Utama
+                  </span>
+                  <span
+                    v-if="pipeline.archived_at"
+                    class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                  >
+                    Diarsipkan
+                  </span>
+                  <span
+                    v-if="pipeline.deleted_at"
+                    class="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/50 dark:text-red-300"
+                  >
+                    Terhapus
+                  </span>
+                </div>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ pipeline.stages.length }} tahapan penjualan
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="flex flex-wrap gap-2">
-          <span
-            v-for="stage in pipeline.stages"
-            :key="stage.id"
-            class="rounded-full border px-2.5 py-1 text-xs font-medium"
-            :class="{
-              'border-emerald-200 bg-emerald-50 text-emerald-700': stage.is_won,
-              'border-red-200 bg-red-50 text-red-700': stage.is_lost,
-              'border-gray-200 bg-gray-50 text-gray-600': !stage.is_won && !stage.is_lost,
-            }"
+          <div
+            class="flex flex-wrap items-center gap-1.5 rounded-xl border border-gray-100 bg-gray-50/70 p-3 dark:border-gray-800 dark:bg-gray-900/50"
           >
-            {{ stage.name }}
-          </span>
+            <template v-for="(stage, idx) in pipeline.stages" :key="stage.id">
+              <span
+                class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium"
+                :class="resolveStageTheme(stage, idx).badgeClass"
+                :title="resolveStageTheme(stage, idx).shortMeaning"
+              >
+                <span class="text-[10px] font-semibold opacity-70">{{ idx + 1 }}</span>
+                <span>{{ stage.name }}</span>
+                <span class="text-[10px] opacity-75">({{ stage.probability || '0' }}%)</span>
+              </span>
+              <ChevronRight
+                v-if="idx < pipeline.stages.length - 1"
+                class="size-3.5 shrink-0 text-gray-300 dark:text-gray-600"
+                aria-hidden="true"
+              />
+            </template>
+          </div>
         </div>
 
-        <div class="flex flex-wrap gap-2 pt-2">
+        <div
+          class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3.5 dark:border-gray-800"
+        >
           <template v-if="!pipeline.deleted_at">
-            <BaseButton variant="outline" @click="openStageModal(pipeline)"
-              >Kelola Stage</BaseButton
-            >
+            <BaseButton variant="outline" @click="openStageModal(pipeline)">
+              <SlidersHorizontal class="size-4" aria-hidden="true" />
+              Kelola Tahap
+            </BaseButton>
             <BaseButton
               v-if="!pipeline.archived_at"
               variant="secondary"
               @click="handleArchive(pipeline)"
             >
-              <Archive class="size-4" />
-              Archive
+              <Archive class="size-4" aria-hidden="true" />
+              Arsipkan
             </BaseButton>
-            <BaseButton variant="danger" @click="handleDelete(pipeline)">
-              <Trash2 class="size-4" />
-            </BaseButton>
+            <button
+              type="button"
+              :aria-label="`Hapus pipeline ${pipeline.name}`"
+              title="Hapus pipeline"
+              class="ml-auto inline-flex size-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-700 dark:text-gray-400 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              @click="handleDelete(pipeline)"
+            >
+              <Trash2 class="size-4" aria-hidden="true" />
+            </button>
           </template>
           <BaseButton v-else variant="secondary" @click="handleRestore(pipeline)">
-            <RotateCcw class="size-4" />
-            Restore
+            <RotateCcw class="size-4" aria-hidden="true" />
+            Pulihkan
           </BaseButton>
         </div>
       </BaseCard>
     </div>
 
-    <BaseModal :open="isCreateModalOpen" title="Pipeline Baru" @close="isCreateModalOpen = false">
+    <ConfirmDialog
+      :open="!!deleteTarget"
+      title="Hapus alur penjualan?"
+      :message="`Pipeline &quot;${deleteTarget?.name ?? ''}&quot; akan dihapus.`"
+      confirm-label="Hapus"
+      tone="danger"
+      :loading="deleteMutation.isPending.value"
+      @confirm="confirmDelete"
+      @cancel="deleteTarget = null"
+    />
+
+    <BaseModal
+      :open="isCreateModalOpen"
+      title="Buat Pipeline Penjualan Baru"
+      width-class="max-w-xl"
+      @close="isCreateModalOpen = false"
+    >
       <form class="space-y-4" @submit.prevent="submitCreate">
         <TextField
           v-model="createForm.name"
           name="name"
           label="Nama Pipeline"
-          placeholder="Sales Pipeline"
+          placeholder="Contoh: Penjualan Internet Bisnis"
         />
 
         <div class="space-y-2">
-          <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Stages</span>
-          <div v-for="(stage, index) in createStages" :key="index" class="flex items-center gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span
+              class="inline-flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-gray-300"
+            >
+              Urutan Tahap (Stage)
+              <CrmTermTooltip term="stage" />
+            </span>
+            <span class="text-xs text-gray-500 dark:text-gray-400">
+              Peluang (%) menunjukkan perkiraan berhasil
+            </span>
+          </div>
+          <div
+            v-for="(stage, index) in createStages"
+            :key="index"
+            class="flex flex-wrap items-center gap-2"
+          >
             <input
               v-model="stage.name"
               type="text"
-              placeholder="Nama stage"
-              class="flex-1 rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
+              :aria-label="`Nama tahap ${index + 1}`"
+              placeholder="Nama tahap"
+              class="min-w-[140px] flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950"
             />
             <input
               v-model="stage.probability"
               type="text"
+              :aria-label="`Persentase peluang tahap ${index + 1}`"
               placeholder="%"
-              class="w-16 rounded-lg border bg-white px-2 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
+              class="w-16 rounded-lg border border-gray-200 bg-white px-2 py-2 text-sm tabular-nums outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950"
             />
-            <label class="flex items-center gap-1 text-xs text-gray-500">
-              <input v-model="stage.is_won" type="checkbox" />
-              Won
+            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+              <input v-model="stage.is_won" type="checkbox" class="accent-emerald-600" />
+              Menang
             </label>
-            <label class="flex items-center gap-1 text-xs text-gray-500">
-              <input v-model="stage.is_lost" type="checkbox" />
-              Lost
+            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+              <input v-model="stage.is_lost" type="checkbox" class="accent-red-600" />
+              Kalah
             </label>
             <button
               type="button"
-              class="text-gray-400 hover:text-red-600"
+              :aria-label="`Hapus tahap ${stage.name || index + 1}`"
+              class="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
               @click="removeCreateStage(index)"
             >
-              <Trash2 class="size-4" />
+              <Trash2 class="size-4" aria-hidden="true" />
             </button>
           </div>
           <BaseButton type="button" variant="outline" @click="addCreateStage">
-            <Plus class="size-4" />
-            Tambah Stage
+            <Plus class="size-4" aria-hidden="true" />
+            Tambah Tahap
           </BaseButton>
         </div>
 
-        <p v-if="createErrorMessage" class="text-sm text-red-600">{{ createErrorMessage }}</p>
+        <p v-if="createErrorMessage" role="alert" class="text-sm text-red-600 dark:text-red-400">
+          {{ createErrorMessage }}
+        </p>
 
         <div class="flex justify-end gap-3 pt-2">
-          <BaseButton type="button" variant="secondary" @click="isCreateModalOpen = false"
-            >Batal</BaseButton
-          >
+          <BaseButton type="button" variant="secondary" @click="isCreateModalOpen = false">
+            Batal
+          </BaseButton>
           <BaseButton type="submit" :disabled="createMutation.isPending.value">
-            {{ createMutation.isPending.value ? 'Menyimpan...' : 'Simpan' }}
+            {{ createMutation.isPending.value ? 'Menyimpan...' : 'Simpan Pipeline' }}
           </BaseButton>
         </div>
       </form>
@@ -363,58 +524,68 @@ async function handleArchive(pipeline: Pipeline) {
 
     <BaseModal
       :open="isStageModalOpen"
-      :title="`Kelola Stage — ${editingPipeline?.name ?? ''}`"
+      :title="`Kelola Tahap: ${editingPipeline?.name ?? ''}`"
+      width-class="max-w-xl"
       @close="isStageModalOpen = false"
     >
       <form class="space-y-4" @submit.prevent="submitStages">
         <div class="space-y-2">
-          <div v-for="(stage, index) in editStages" :key="index" class="flex items-center gap-2">
+          <div
+            v-for="(stage, index) in editStages"
+            :key="index"
+            class="flex flex-wrap items-center gap-2"
+          >
             <input
               v-model="stage.name"
               type="text"
-              placeholder="Nama stage"
-              class="flex-1 rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
+              :aria-label="`Nama tahap ${index + 1}`"
+              placeholder="Nama tahap"
+              class="min-w-[140px] flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950"
             />
             <input
               v-model="stage.probability"
               type="text"
+              :aria-label="`Persentase peluang tahap ${index + 1}`"
               placeholder="%"
-              class="w-16 rounded-lg border bg-white px-2 py-2 text-sm outline-none focus:border-brand-500 dark:bg-gray-950"
+              class="w-16 rounded-lg border border-gray-200 bg-white px-2 py-2 text-sm tabular-nums outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950"
             />
-            <label class="flex items-center gap-1 text-xs text-gray-500">
-              <input v-model="stage.is_won" type="checkbox" />
-              Won
+            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+              <input v-model="stage.is_won" type="checkbox" class="accent-emerald-600" />
+              Menang
             </label>
-            <label class="flex items-center gap-1 text-xs text-gray-500">
-              <input v-model="stage.is_lost" type="checkbox" />
-              Lost
+            <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+              <input v-model="stage.is_lost" type="checkbox" class="accent-red-600" />
+              Kalah
             </label>
             <button
               type="button"
-              class="text-gray-400 hover:text-red-600"
+              :aria-label="`Hapus tahap ${stage.name || index + 1}`"
+              class="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
               @click="removeEditStage(index)"
             >
-              <Trash2 class="size-4" />
+              <Trash2 class="size-4" aria-hidden="true" />
             </button>
           </div>
           <BaseButton type="button" variant="outline" @click="addEditStage">
-            <Plus class="size-4" />
-            Tambah Stage
+            <Plus class="size-4" aria-hidden="true" />
+            Tambah Tahap
           </BaseButton>
         </div>
 
-        <p v-if="stageErrorMessage" class="text-sm text-red-600">{{ stageErrorMessage }}</p>
-        <p class="text-xs text-gray-500">
-          Stage yang dihapus di sini akan disembunyikan (soft delete), bukan dihapus permanen — deal
-          yang masih ada di stage tersebut tidak akan hilang.
+        <p v-if="stageErrorMessage" role="alert" class="text-sm text-red-600 dark:text-red-400">
+          {{ stageErrorMessage }}
+        </p>
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          Tahap yang dihapus akan disembunyikan secara aman (soft delete), sehingga peluang yang
+          masih berada di tahap tersebut tidak akan hilang.
         </p>
 
         <div class="flex justify-end gap-3 pt-2">
-          <BaseButton type="button" variant="secondary" @click="isStageModalOpen = false"
-            >Batal</BaseButton
-          >
+          <BaseButton type="button" variant="secondary" @click="isStageModalOpen = false">
+            Batal
+          </BaseButton>
           <BaseButton type="submit" :disabled="replaceStagesMutation.isPending.value">
-            {{ replaceStagesMutation.isPending.value ? 'Menyimpan...' : 'Simpan' }}
+            {{ replaceStagesMutation.isPending.value ? 'Menyimpan...' : 'Simpan Tahapan' }}
           </BaseButton>
         </div>
       </form>

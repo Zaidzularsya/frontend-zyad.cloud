@@ -6,21 +6,26 @@ withDefaults(
     inactiveLabel?: string
   }>(),
   {
-    activeLabel: 'active',
-    inactiveLabel: 'inactive',
+    activeLabel: 'Aktif',
+    inactiveLabel: 'Nonaktif',
   },
 )
 </script>
 
 <template>
   <span
-    class="rounded-full px-2.5 py-1 text-xs font-semibold ring-1"
+    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
     :class="
       active
-        ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900'
-        : 'bg-gray-100 text-gray-600 ring-gray-200 dark:bg-gray-900 dark:text-gray-400 dark:ring-gray-800'
+        ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300'
+        : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
     "
   >
+    <span
+      class="size-1.5 rounded-full"
+      :class="active ? 'bg-teal-500' : 'bg-gray-400'"
+      aria-hidden="true"
+    />
     {{ active ? activeLabel : inactiveLabel }}
   </span>
 </template>

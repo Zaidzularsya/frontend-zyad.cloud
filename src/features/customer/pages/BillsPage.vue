@@ -122,7 +122,9 @@ const nextDueHint = computed(() => summary.value.nextDue?.number)
           <EmptyState
             v-if="emptyKind === 'free'"
             :icon="FileText"
-            title="Paket Free tidak punya tagihan"
+            :title="
+              subscription?.base_access ? 'Belum ada tagihan' : 'Paket Free tidak punya tagihan'
+            "
             description="Kalau nanti berlangganan, semua tagihan muncul di sini dan dikirim ke email Anda."
           >
             <template #actions>

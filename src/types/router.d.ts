@@ -14,5 +14,7 @@ declare module 'vue-router' {
     // Halaman publik berbasis token (mis. link penawaran): tanpa login/tenant.
     public?: boolean
     permissions?: Permission[]
+    // Nama rute menu yang tetap menyala saat halaman turunan ini dibuka.
+    menu?: string
   }
 }

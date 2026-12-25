@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { ChevronDown, ChevronUp, Pencil, Plus, Star, Trash2 } from 'lucide-vue-next'
+import { ChevronDown, ChevronUp, Globe, Pencil, Plus, Star, Trash2 } from 'lucide-vue-next'
 
 import { useLandingPricingStore } from '@/stores/landingPricing'
 import type { LandingPricingPlan } from '@/features/landing/shared/types/landing.types'
@@ -20,6 +20,9 @@ const pricing = useLandingPricingStore()
 const showForm = ref(false)
 const editingId = ref('')
 const formError = ref('')
+const showWaHelper = ref(false)
+const waPhone = ref('')
+const waMessage = ref('')
 const form = reactive({
   name: '',
   price_label: '',
@@ -35,6 +38,9 @@ const form = reactive({
 function resetForm() {
   editingId.value = ''
   formError.value = ''
+  showWaHelper.value = false
+  waPhone.value = ''
+  waMessage.value = ''
   form.name = ''
   form.price_label = ''
   form.interval_label = ''
@@ -71,6 +77,19 @@ function cancel() {
   showForm.value = false
 }
 
+function applyWaUrl() {
+  const digits = waPhone.value.replace(/\D/g, '')
+  if (!digits) return
+  const normalized = digits.startsWith('0') ? `62${digits.slice(1)}` : digits
+  const msg =
+    waMessage.value.trim() ||
+    (form.name.trim() ? `Halo, saya tertarik dengan paket ${form.name.trim()}.` : '')
+  form.cta_url = msg
+    ? `https://wa.me/${normalized}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/${normalized}`
+  showWaHelper.value = false
+}
+
 async function submit() {
   formError.value = ''
   if (!form.name.trim()) {
@@ -103,7 +122,13 @@ async function submit() {
 
 <template>
   <div class="hp">
-    <p class="hp-title">Pricing</p>
+    <div class="hp-head-row">
+      <p class="hp-title">Pricing</p>
+      <span class="hp-scope hp-scope--global">
+        <Globe class="size-3" />
+        Global (semua halaman)
+      </span>
+    </div>
     <p v-if="pricing.readOnly" class="hp-note">
       Anda tidak punya izin mengedit paket harga tenant.
     </p>
@@ -113,7 +138,10 @@ async function submit() {
     <details class="hp-sec" open>
       <summary>Paket harga<ChevronDown class="hp-chev" /></summary>
       <div class="hp-body">
-        <p class="hp-hint">Hapus block ini dari kanvas kalau halaman ini tidak perlu pricing.</p>
+        <p class="hp-hint">
+          Hapus block ini dari kanvas kalau halaman ini tidak perlu pricing. Untuk paket &amp;
+          checkout otomatis dari katalog, gunakan blok <strong>Pricing Katalog</strong>.
+        </p>
 
         <ul v-if="pricing.orderedPlans.length" class="hp-items">
           <li v-for="(plan, idx) in pricing.orderedPlans" :key="plan.id" class="hp-item">
@@ -220,8 +248,38 @@ async function submit() {
           </label>
           <label class="hp-label">
             URL tombol
-            <input v-model="form.cta_url" type="text" class="hp-input" placeholder="/daftar" />
+            <input
+              v-model="form.cta_url"
+              type="text"
+              class="hp-input"
+              placeholder="/daftar atau https://wa.me/..."
+            />
           </label>
+          <button
+            type="button"
+            class="hp-btn--ghost hp-wa-toggle"
+            @click="showWaHelper = !showWaHelper"
+          >
+            {{ showWaHelper ? 'Tutup generator WhatsApp' : 'Buat tautan WhatsApp otomatis' }}
+          </button>
+          <div v-if="showWaHelper" class="hp-wa-box">
+            <label class="hp-label">
+              Nomor WhatsApp
+              <input v-model="waPhone" type="text" class="hp-input" placeholder="081234567890" />
+            </label>
+            <label class="hp-label">
+              Pesan pembuka (opsional)
+              <input
+                v-model="waMessage"
+                type="text"
+                class="hp-input"
+                :placeholder="`Halo, saya tertarik dengan paket ${form.name || 'Starter'}.`"
+              />
+            </label>
+            <button type="button" class="hp-btn" :disabled="!waPhone.trim()" @click="applyWaUrl">
+              Pakai tautan WhatsApp
+            </button>
+          </div>
           <label class="hp-check">
             <input v-model="form.is_featured" type="checkbox" />
             Tandai sebagai paling populer
@@ -256,6 +314,53 @@ async function submit() {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #94a3b8;
+}
+.hp-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.hp-head-row .hp-title {
+  margin: 0;
+}
+.hp-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hp-scope--global {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+}
+.hp-wa-toggle {
+  align-self: flex-start;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #0058be;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hp-wa-toggle:hover {
+  text-decoration: underline;
+}
+.hp-wa-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
 }
 .hp-note {
   margin: 0 0 10px;
@@ -309,6 +414,9 @@ async function submit() {
   color: #64748b;
 }
 .hp-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 7px 9px;

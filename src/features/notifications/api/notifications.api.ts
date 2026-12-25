@@ -1,3 +1,4 @@
+import type { MailCategory } from '@/features/platform-console/api/mail.api'
 import { http } from '@/lib/http'
 
 export type NotificationChannel = 'email' | 'whatsapp' | 'in_app' | 'discord'
@@ -21,6 +22,8 @@ export interface NotificationListMeta {
   limit: number
   offset: number
   count: number
+  /** Belum dikirim API untuk semua daftar (P-12); tampilkan "dari N" hanya bila ada. */
+  total?: number
 }
 
 export interface NotificationTemplateResponse {
@@ -29,6 +32,7 @@ export interface NotificationTemplateResponse {
   name: string
   description?: string
   channel: NotificationChannel
+  category: MailCategory
   locale: string
   subject_template?: string
   body_template: string
@@ -50,6 +54,7 @@ export interface CreateNotificationTemplatePayload {
   name: string
   description?: string
   channel: NotificationChannel
+  category?: MailCategory
   locale?: string
   subject_template?: string
   body_template: string
@@ -63,6 +68,7 @@ export interface CreateNotificationTemplatePayload {
 export interface UpdateNotificationTemplatePayload {
   name?: string
   description?: string
+  category?: MailCategory
   locale?: string
   subject_template?: string
   body_template?: string
@@ -79,6 +85,7 @@ export interface PreviewNotificationTemplatePayload {
 export interface PreviewNotificationTemplateResponse {
   subject?: string
   body: string
+  html?: string
   payload?: Record<string, unknown>
 }
 
@@ -140,6 +147,7 @@ export interface NotificationTemplateListParams {
   offset: number
   code?: string
   channel?: NotificationChannel
+  category?: MailCategory
   locale?: string
   status?: NotificationTemplateStatus
   is_active?: boolean

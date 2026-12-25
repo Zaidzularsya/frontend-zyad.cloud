@@ -7,6 +7,7 @@ const invoicesList = vi.hoisted(() => vi.fn())
 const statusFn = vi.hoisted(() => vi.fn())
 const push = vi.hoisted(() => vi.fn())
 const manual = vi.hoisted(() => ({ enabled: true }))
+const routeQuery = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 vi.mock('@/features/entitlements/api/entitlements.api', () => ({ entitlementsApi: { summary } }))
 vi.mock('@/features/mikrotik/api/mikrotik.api', () => ({
   mikrotikApi: { onboarding: { customerStatus: statusFn } },
@@ -21,7 +22,7 @@ vi.mock('@/features/receivable/config/manual-creation', () => ({
 }))
 vi.mock('@/stores/auth.store', () => ({ useAuthStore: () => ({ can: () => true }) }))
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ path: '/app/billing/invoices' }),
+  useRoute: () => ({ path: '/app/billing/invoices', query: routeQuery.value }),
   useRouter: () => ({ push }),
   RouterLink: { props: ['to'], template: '<a><slot /></a>' },
 }))
@@ -73,7 +74,25 @@ describe('InvoicesPage quota', () => {
   beforeEach(() => {
     push.mockClear()
     manual.enabled = true
+    routeQuery.value = {}
     invoicesList.mockResolvedValue({ data: [invoice], meta: { total: 1 } })
+  })
+
+  it('?send_failed=1 mencentang filter dan mengirim send_failed ke API', async () => {
+    summary.mockResolvedValue(quota(false))
+    routeQuery.value = { send_failed: '1' }
+    const w = await mountPage()
+    expect(invoicesList).toHaveBeenLastCalledWith(expect.objectContaining({ send_failed: true }))
+    expect((w.get('input[name="send_failed"]').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('tanpa query send_failed filter tidak aktif', async () => {
+    summary.mockResolvedValue(quota(false))
+    const w = await mountPage()
+    expect((w.get('input[name="send_failed"]').element as HTMLInputElement).checked).toBe(false)
+    expect(invoicesList).toHaveBeenLastCalledWith(
+      expect.objectContaining({ send_failed: undefined }),
+    )
   })
 
   it('shows banner and upgrade button when invoice quota is full', async () => {

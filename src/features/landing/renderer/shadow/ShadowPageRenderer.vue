@@ -20,6 +20,11 @@ import {
 } from 'vue'
 import { useRouter } from 'vue-router'
 
+import {
+  DEFAULT_SITE_THEME,
+  buildThemeCss,
+  extraGoogleFontsUrl,
+} from '../../shared/theme/branding-theme'
 import type { GrapesChrome } from '../grapes/chrome'
 import { rewritePageCss } from '../grapes/page-css'
 import { LANDING_PAGE_CONTEXT, LEAD_FORM_ANCHOR } from './page-context'
@@ -103,13 +108,47 @@ function makeStyle(css: string): HTMLStyleElement {
   return style
 }
 
+const SAFE_VIDEO_IFRAME_RE =
+  /^https:\/\/(?:www\.youtube\.com\/embed\/|www\.youtube-nocookie\.com\/embed\/|player\.vimeo\.com\/video\/)[A-Za-z0-9_-]+(?:\?[A-Za-z0-9_=&%-]+)?$/
+
+function extractBodyAttrs(html: string): { id: string; classes: string[]; style: string } {
+  const match = /<body\b([^>]*)>/i.exec(html || '')
+  if (!match) return { id: '', classes: [], style: '' }
+  const raw = match[1] ?? ''
+  const attr = (name: string) => {
+    const m = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(raw)
+    return (m?.[1] ?? m?.[2] ?? '').trim()
+  }
+  const id = attr('id')
+  const classes = attr('class')
+    .split(/\s+/)
+    .filter((c) => /^[A-Za-z0-9_-]+$/.test(c))
+  const style = attr('style')
+  return { id, classes, style }
+}
+
 function sanitize(html: string): string {
-  return DOMPurify.sanitize(html || '', {
-    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'base', 'meta', 'link'],
+  const clean = DOMPurify.sanitize(html || '', {
+    ADD_TAGS: ['iframe'],
+    ADD_ATTR: ['target', 'allow', 'allowfullscreen', 'frameborder', 'referrerpolicy'],
+    FORBID_TAGS: ['script', 'style', 'object', 'embed', 'base', 'meta', 'link'],
     FORBID_ATTR: ['srcdoc'],
-    ADD_ATTR: ['target'],
     ALLOW_DATA_ATTR: true,
   })
+  // Hanya izinkan iframe embed video YouTube/Vimeo yang lolos allowlist ketat;
+  // iframe lain (termasuk src kosong / domain asing) dibuang total.
+  if (!/<iframe\b/i.test(clean)) return clean
+  const doc = new DOMParser().parseFromString(clean, 'text/html')
+  doc.querySelectorAll('iframe').forEach((frame) => {
+    const src = (frame.getAttribute('src') ?? '').trim()
+    if (!SAFE_VIDEO_IFRAME_RE.test(src)) {
+      frame.remove()
+      return
+    }
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
+    frame.setAttribute('loading', 'lazy')
+  })
+  return doc.body.innerHTML
 }
 
 function hashId(hash: string): string {
@@ -204,15 +243,33 @@ async function render() {
   // 2. Shadow root hanya dibuat sekali.
   root ??= host.attachShadow({ mode: 'open' })
   const { css, fontFaces } = rewritePageCss(props.css || '')
+  const bodyAttrs = extractBodyAttrs(props.html)
   const page = document.createElement('div')
   page.className = 'zy-page'
+  // Pertahankan id/class/style milik <body> dari GrapesJS supaya style pada Body
+  // (mis. warna latar halaman di Style Manager) tetap tampil saat dipublish.
+  if (bodyAttrs.id && /^[A-Za-z0-9_-]+$/.test(bodyAttrs.id)) {
+    page.id = bodyAttrs.id
+  }
+  if (bodyAttrs.classes.length) {
+    page.classList.add(...bodyAttrs.classes)
+  }
+  if (bodyAttrs.style) {
+    const safeBodyStyle = DOMPurify.sanitize(
+      `<div style="${bodyAttrs.style.replace(/"/g, '&quot;')}"></div>`,
+    )
+    const m = /style="([^"]*)"/i.exec(safeBodyStyle)
+    if (m?.[1]) page.setAttribute('style', m[1])
+  }
   page.innerHTML = sanitize(props.html)
   // Overlay di tingkat shadow root: launcher/dialog popup memakai position:fixed dan tidak boleh
   // berada di dalam section beranimasi (transform membuat containing block baru).
   const overlay = document.createElement('div')
   overlay.className = 'zy-overlay-root'
+  const themeTokens = props.chrome?.theme ?? DEFAULT_SITE_THEME
+  const themeCss = buildThemeCss(themeTokens)
   root.replaceChildren(
-    makeStyle(`${baseCss}\n${motionCss}\n${slotStyles()}`),
+    makeStyle(`${baseCss}\n${themeCss}\n${motionCss}\n${slotStyles()}`),
     makeStyle(css),
     page,
     overlay,
@@ -221,6 +278,14 @@ async function render() {
   rendered = true
 
   // 3. Font tidak jalan di dalam shadow root: hoist ke head.
+  const googleFontHref = extraGoogleFontsUrl(themeTokens)
+  if (googleFontHref && !document.head.querySelector(`link[href="${googleFontHref}"]`)) {
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = googleFontHref
+    link.setAttribute('data-zy-fonts', instanceId)
+    document.head.appendChild(link)
+  }
   if (fontFaces.trim()) {
     const style = makeStyle(fontFaces)
     style.setAttribute('data-zy-fonts', instanceId)
@@ -269,7 +334,7 @@ onMounted(() => {
 
 // Chrome tidak memicu render ulang: ia mengalir reaktif ke komponen slot lewat prop.
 watch(
-  () => [props.html, props.css],
+  () => [props.html, props.css, props.chrome?.theme],
   () => {
     void render()
   },

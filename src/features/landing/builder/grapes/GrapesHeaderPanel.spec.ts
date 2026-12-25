@@ -38,7 +38,7 @@ describe('GrapesHeaderPanel', () => {
     const wrapper = mount(GrapesHeaderPanel, { props: { component: fakeComponent() } })
     const text = wrapper.text()
     expect(text).toContain('Logo & Brand')
-    expect(text).toContain('Navigation')
+    expect(text).toContain('Navigasi')
     expect(text).toContain('Action & Tampilan')
   })
 

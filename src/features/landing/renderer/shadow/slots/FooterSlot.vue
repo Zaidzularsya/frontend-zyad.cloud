@@ -15,13 +15,18 @@ function isNewTab(target?: string): boolean {
 <template>
   <div v-if="chrome.footer" class="zyad-tenant-footer">
     <div class="zyad-tenant-footer__top">
-      <div class="zyad-tenant-footer__brand">
-        <img
-          v-if="chrome.footer.logoUrl"
-          :src="safeHref(chrome.footer.logoUrl)"
-          :alt="chrome.footer.brandName || ''"
-        />
-        <span v-if="chrome.footer.brandName">{{ chrome.footer.brandName }}</span>
+      <div class="zyad-tenant-footer__brand-wrap">
+        <div class="zyad-tenant-footer__brand">
+          <img
+            v-if="chrome.footer.logoUrl"
+            :src="safeHref(chrome.footer.logoUrl)"
+            :alt="chrome.footer.brandName || ''"
+          />
+          <span v-if="chrome.footer.brandName">{{ chrome.footer.brandName }}</span>
+        </div>
+        <p v-if="chrome.footer.description" class="zyad-tenant-footer__desc">
+          {{ chrome.footer.description }}
+        </p>
       </div>
       <div
         v-for="(column, ci) in chrome.footer.columns ?? []"

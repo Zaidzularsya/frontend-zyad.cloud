@@ -62,6 +62,20 @@ const popup = ref<InstanceType<typeof LeadFormPopup> | null>(null)
 // Form contoh (preview template) tetap inline supaya thumbnail tidak kosong.
 const isPopup = computed(() => presentation.value.display === 'popup' && !isPreview.value)
 
+// Link Kebijakan Privasi: platform punya /legal/privacy; tenant mencari link privasi di
+// navigasi/footer situsnya sendiri agar tidak pernah menaut ke 404 /legal/privacy.
+const privacyHref = computed(() => {
+  if (!ctx.orgType.value || ctx.orgType.value === 'platform') return '/legal/privacy'
+  const allLinks = [
+    ...(props.chrome.footer?.columns?.flatMap((c) => c.links) ?? []),
+    ...(props.chrome.nav ?? []),
+  ]
+  const match = allLinks.find(
+    (l) => /privac|privasi/i.test(l.label) || /privac|privasi/i.test(l.href),
+  )
+  return match?.href ?? ''
+})
+
 const viewProps = computed(() => ({
   form: form.value!,
   presentation: presentation.value,
@@ -72,6 +86,7 @@ const viewProps = computed(() => ({
   successHref: whatsappUrl.value,
   disabled: isPreview.value,
   hint: isPreview.value ? PREVIEW_HINT : '',
+  privacyHref: privacyHref.value,
 }))
 
 // Class di sentinel + daftar ke konteks (untuk #konsultasi dan "Hubungi sales").

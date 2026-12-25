@@ -45,11 +45,11 @@ export type { GrapesBlockDef } from './blocks/tokens'
 const MARKETING_SECTION_BLOCKS: GrapesBlockDef[] = [
   ...NAVIGATION_BLOCKS,
   ...INTRODUCTION_BLOCKS,
+  ...CONVERSION_BLOCKS,
   ...PRODUCT_SERVICE_BLOCKS,
   ...TRUST_SOCIAL_PROOF_BLOCKS,
-  ...CONVERSION_BLOCKS,
-  ...INFORMATION_CONTENT_BLOCKS,
   ...ECOSYSTEM_BLOCKS,
+  ...INFORMATION_CONTENT_BLOCKS,
   ...FOOTER_BLOCKS,
   ...ANIMATED_BLOCKS,
 ]
@@ -59,7 +59,7 @@ const LAYOUT_BLOCKS: GrapesBlockDef[] = [
   {
     id: 'zy-section',
     label: 'Section',
-    category: 'Layout',
+    category: 'Tata Letak & Dasar',
     media: icon('crop_landscape'),
     content:
       '<section style="padding:64px 24px"><div style="max-width:1120px;margin:0 auto"></div></section>',
@@ -67,29 +67,29 @@ const LAYOUT_BLOCKS: GrapesBlockDef[] = [
   {
     id: 'zy-container',
     label: 'Container',
-    category: 'Layout',
+    category: 'Tata Letak & Dasar',
     media: icon('check_box_outline_blank'),
     content: '<div style="max-width:960px;margin:0 auto;padding:24px"></div>',
   },
   {
     id: 'zy-grid',
     label: 'Grid 3',
-    category: 'Layout',
+    category: 'Tata Letak & Dasar',
     media: icon('grid_on'),
     content:
-      '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px"><div></div><div></div><div></div></div>',
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px"><div></div><div></div><div></div></div>',
   },
   {
     id: 'zy-spacer',
     label: 'Spacer',
-    category: 'Layout',
+    category: 'Tata Letak & Dasar',
     media: icon('height'),
     content: '<div style="height:48px"></div>',
   },
   {
     id: 'zy-divider',
     label: 'Divider',
-    category: 'Layout',
+    category: 'Tata Letak & Dasar',
     media: icon('horizontal_rule'),
     content: '<hr style="border:0;border-top:1px solid #e2e8f0;margin:24px 0" />',
   },
@@ -100,21 +100,21 @@ const DASAR_BLOCKS: GrapesBlockDef[] = [
   {
     id: 'zy-heading',
     label: 'Judul',
-    category: 'Dasar',
+    category: 'Tata Letak & Dasar',
     media: icon('title'),
     content: '<h2 style="font-size:32px;font-weight:700;margin:0">Judul baru</h2>',
   },
   {
     id: 'zy-text',
     label: 'Teks',
-    category: 'Dasar',
+    category: 'Tata Letak & Dasar',
     media: icon('notes'),
     content: '<p style="font-size:16px;line-height:1.6;margin:0">Tulis teks di sini.</p>',
   },
   {
     id: 'zy-button',
     label: 'Tombol',
-    category: 'Dasar',
+    category: 'Tata Letak & Dasar',
     media: icon('smart_button'),
     content:
       '<a href="#" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;text-decoration:none">Klik di sini</a>',
@@ -122,14 +122,14 @@ const DASAR_BLOCKS: GrapesBlockDef[] = [
   {
     id: 'zy-link',
     label: 'Tautan',
-    category: 'Dasar',
+    category: 'Tata Letak & Dasar',
     media: icon('link'),
     content: '<a href="#" style="color:#2563eb;text-decoration:underline">Tautan teks</a>',
   },
   {
     id: 'zy-list',
     label: 'Daftar',
-    category: 'Dasar',
+    category: 'Tata Letak & Dasar',
     media: icon('format_list_bulleted'),
     content:
       '<ul style="margin:0;padding-left:20px;line-height:1.8"><li>Butir pertama</li><li>Butir kedua</li><li>Butir ketiga</li></ul>',
@@ -137,7 +137,7 @@ const DASAR_BLOCKS: GrapesBlockDef[] = [
   {
     id: 'zy-quote',
     label: 'Kutipan',
-    category: 'Dasar',
+    category: 'Tata Letak & Dasar',
     media: icon('format_quote'),
     content:
       '<blockquote style="margin:0;padding-left:16px;border-left:3px solid #2563eb;color:#475569;font-style:italic">Kutipan singkat.</blockquote>',
@@ -149,19 +149,19 @@ const MEDIA_BLOCKS: GrapesBlockDef[] = [
   {
     id: 'zy-image',
     label: 'Gambar',
-    category: 'Media',
+    category: 'Tata Letak & Dasar',
     media: icon('image'),
     content: { type: 'image' },
   },
   {
     id: 'zy-video',
     label: 'Video',
-    category: 'Media',
+    category: 'Tata Letak & Dasar',
     media: icon('smart_display'),
     content: {
       type: 'video',
       provider: 'yt',
-      src: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      src: '',
       style: { width: '100%', 'aspect-ratio': '16 / 9', height: 'auto' },
     },
   },
