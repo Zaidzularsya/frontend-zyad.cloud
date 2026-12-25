@@ -1631,19 +1631,63 @@ async function runPageAction(
             Close
           </BaseButton>
         </div>
+        <div
+          class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-gray-900/60"
+        >
+          <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+            Pratinjau Hasil Pencarian Google
+          </p>
+          <p class="truncate text-xs text-emerald-700 dark:text-emerald-400">
+            {{
+              seoForm.canonical_url.trim() ||
+              `https://zyad.cloud/${selectedSeoPage?.is_homepage ? '' : selectedSeoPage?.slug || ''}`
+            }}
+          </p>
+          <p class="mt-0.5 truncate text-base font-semibold text-blue-700 dark:text-blue-400">
+            {{
+              seoForm.meta_title.trim() ||
+              (selectedSeoPage ? displayTitle(selectedSeoPage) : 'Judul Halaman')
+            }}
+          </p>
+          <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+            {{
+              seoForm.meta_description.trim() ||
+              'Tambahkan meta description 120 sampai 160 karakter agar halaman tampil meyakinkan di hasil pencarian Google.'
+            }}
+          </p>
+        </div>
+
         <label class="block text-sm font-medium">
-          Meta title
+          <span class="flex items-center justify-between gap-2">
+            <span>Meta title</span>
+            <span
+              class="text-xs font-normal"
+              :class="seoForm.meta_title.length > 60 ? 'text-amber-600' : 'text-gray-500'"
+            >
+              {{ seoForm.meta_title.length }}/60 karakter ideal
+            </span>
+          </span>
           <input
             v-model="seoForm.meta_title"
             class="mt-1 w-full rounded-lg border px-3 py-2 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950"
+            placeholder="Contoh: NusaFiber | Internet Fiber RT/RW Net Stabil"
           />
         </label>
         <label class="block text-sm font-medium">
-          Meta description
+          <span class="flex items-center justify-between gap-2">
+            <span>Meta description</span>
+            <span
+              class="text-xs font-normal"
+              :class="seoForm.meta_description.length > 160 ? 'text-amber-600' : 'text-gray-500'"
+            >
+              {{ seoForm.meta_description.length }}/160 karakter ideal
+            </span>
+          </span>
           <textarea
             v-model="seoForm.meta_description"
             rows="3"
             class="mt-1 w-full rounded-lg border px-3 py-2 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950"
+            placeholder="Jelaskan layanan, cakupan area, dan keunggulan paket internet Anda dalam 1 sampai 2 kalimat."
           ></textarea>
         </label>
         <label class="block text-sm font-medium">

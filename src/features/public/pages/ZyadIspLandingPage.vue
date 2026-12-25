@@ -2,6 +2,8 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { currentCanonicalUrl, usePageSeo } from '@/composables/usePageSeo'
+
 import AutoIsolirSimulator from '../components/isp-landing/AutoIsolirSimulator.vue'
 import IspConsultationSection from '../components/isp-landing/IspConsultationSection.vue'
 import IspLivePricingSection from '../components/isp-landing/IspLivePricingSection.vue'
@@ -97,6 +99,62 @@ const YEAR = new Date().getFullYear()
 const pageRoot = ref<HTMLElement | null>(null)
 let revealObserver: IntersectionObserver | null = null
 
+usePageSeo(() => ({
+  title: 'Zyad Cloud | Platform Manajemen Bisnis ISP & RT/RW Net Indonesia',
+  description:
+    'Kelola bisnis ISP dan RT/RW Net dalam satu sistem: website pasang baru (PSB), CRM pelanggan, import PPPoE MikroTik RouterOS v6/v7, tagihan WhatsApp & DOKU, hingga auto-isolir otomatis.',
+  canonical: currentCanonicalUrl('/'),
+  ogImage: 'https://zyad.cloud/branding/og-image.png',
+  ogImageAlt: 'Zyad Cloud - Platform Manajemen Bisnis ISP dan RT/RW Net Indonesia',
+  jsonLd: [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Zyad Cloud',
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web',
+      inLanguage: 'id-ID',
+      url: 'https://zyad.cloud/',
+      image: 'https://zyad.cloud/branding/og-image.png',
+      description:
+        'Platform manajemen bisnis ISP dan RT/RW Net end-to-end: website PSB, CRM, import PPPoE MikroTik RouterOS v6/v7, tagihan WhatsApp & DOKU, dan auto-isolir otomatis.',
+      offers: {
+        '@type': 'AggregateOffer',
+        priceCurrency: 'IDR',
+        lowPrice: '0',
+        highPrice: '299000',
+        offerCount: 4,
+      },
+      featureList: [
+        'Website ISP & Form Pasang Baru (PSB)',
+        'Tema Pro Non-Editor & Custom Domain SSL',
+        'Import Akun PPPoE MikroTik RouterOS v6 & v7 via VPN',
+        'Tagihan Berulang Otomatis via WhatsApp & DOKU QRIS/VA',
+        'Auto-Isolir Tunggakan & Halaman /isolir Custom',
+      ],
+      publisher: {
+        '@type': 'Organization',
+        name: 'PT Zyad Technovation Indonesia',
+        url: 'https://zyad.cloud/',
+        email: 'yulianto@zyad.cloud',
+        telephone: '+62-896-5614-4397',
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: FAQS.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.a,
+        },
+      })),
+    },
+  ],
+}))
+
 function setupScrollReveal() {
   const root = pageRoot.value
   if (!root) return
@@ -154,7 +212,6 @@ function onKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   emit('landing-header-mode', 'section')
-  document.title = 'Zyad Cloud | Platform Manajemen Bisnis ISP & RT/RW Net'
   window.addEventListener('keydown', onKeydown)
   setupScrollReveal()
 })

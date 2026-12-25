@@ -2,7 +2,9 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
-defineProps<{
+import { currentCanonicalUrl, usePageSeo } from '@/composables/usePageSeo'
+
+const props = defineProps<{
   title: string
   updatedAt: string
   docVersion?: string
@@ -15,6 +17,37 @@ const emit = defineEmits<{
 emit('landing-header-mode', 'section')
 
 const route = useRoute()
+
+usePageSeo(() => {
+  const canonical = currentCanonicalUrl(route.path)
+  const desc =
+    props.summary?.trim() ||
+    `${props.title} layanan Zyad Cloud oleh PT Zyad Technovation Indonesia.`
+  return {
+    title: `${props.title} | Zyad Cloud`,
+    description: desc,
+    canonical,
+    ogImage: 'https://zyad.cloud/branding/og-image.png',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: props.title,
+        description: desc,
+        url: canonical,
+        inLanguage: 'id-ID',
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Beranda', item: currentCanonicalUrl('/') },
+          { '@type': 'ListItem', position: 2, name: props.title, item: canonical },
+        ],
+      },
+    ],
+  }
+})
 const contentRef = ref<HTMLElement | null>(null)
 const headings = ref<Array<{ id: string; text: string }>>([])
 const activeHeadingId = ref('')

@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /platform/
+Disallow: /auth/
+Disallow: /api/
+Disallow: /checkout/
+Disallow: /isolir
+Disallow: /preview/
+
+Sitemap: https://zyad.cloud/sitemap.xml

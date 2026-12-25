@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { applyPageSeo, currentCanonicalUrl } from '@/composables/usePageSeo'
 import { http } from '@/lib/http'
 import { normalizeBranding } from '../../shared/api/landing.api'
 import LandingPageRenderer from '../components/LandingPageRenderer.vue'
@@ -140,14 +141,20 @@ async function fetchPage(slug: string) {
 
     if (builder.value === 'pro_theme') {
       const rawProject = pickObject(result, 'Project', 'project')
+      const branding = normalizeBranding(pickObject(result, 'Branding', 'branding'))
       grapesChrome.value = buildGrapesChrome(result, pageData.value.title ?? '')
       proThemeConfig.value = parseProThemeConfig(
         rawProject,
         grapesChrome.value.brand?.name || pageData.value.title || '',
       )
-      applyGrapesSeo(pickObject(rawPage, 'seo', 'SEO'), pageData.value.title ?? '')
+      applyTenantPageSeo(
+        pickObject(rawPage, 'seo', 'SEO'),
+        branding,
+        pageData.value.title ?? '',
+        proThemeConfig.value,
+      )
       emit('landing-header-mode', 'section')
-      emit('landing-branding', normalizeBranding(pickObject(result, 'Branding', 'branding')))
+      emit('landing-branding', branding)
       emit(
         'landing-navigation',
         getHeaderNavigation(normalizeMenus(pickArray(result, 'Menus', 'menus'))),
@@ -156,14 +163,15 @@ async function fetchPage(slug: string) {
     }
 
     if (builder.value === 'grapesjs') {
+      const branding = normalizeBranding(pickObject(result, 'Branding', 'branding'))
       grapesHtml.value = pickString(result, 'HTML', 'html', 'Html')
       grapesCss.value = pickString(result, 'CSS', 'css', 'Css')
       grapesChrome.value = buildGrapesChrome(result, pageData.value.title ?? '')
-      applyGrapesSeo(pickObject(rawPage, 'seo', 'SEO'), pageData.value.title ?? '')
+      applyTenantPageSeo(pickObject(rawPage, 'seo', 'SEO'), branding, pageData.value.title ?? '')
       // The GrapesJS page owns its full chrome; never stack the layout <nav>.
       emit('landing-header-mode', 'section')
       // Forward tenant branding/nav for the layout (favicon etc.).
-      emit('landing-branding', normalizeBranding(pickObject(result, 'Branding', 'branding')))
+      emit('landing-branding', branding)
       emit(
         'landing-navigation',
         getHeaderNavigation(normalizeMenus(pickArray(result, 'Menus', 'menus'))),
@@ -180,6 +188,7 @@ async function fetchPage(slug: string) {
 
     const rawBranding = pickObject(result, 'Branding', 'branding')
     const branding = normalizeBranding(rawBranding)
+    applyTenantPageSeo(pickObject(rawPage, 'seo', 'SEO'), branding, pageData.value.title ?? '')
     emit('landing-branding', branding)
 
     // A page with its own `header` section renders the nav itself (sticky), so
@@ -212,32 +221,112 @@ async function fetchPage(slug: string) {
   }
 }
 
-// ─── SEO (GrapesJS pages) ────────────────────────────────────────────────────
+// ─── SEO (All tenant builders: pro_theme, grapesjs, sections) ────────────────
 
-function applyGrapesSeo(seo: RawRecord, fallbackTitle: string) {
-  const title = pickString(seo, 'meta_title', 'MetaTitle') || fallbackTitle
-  if (title) document.title = title
-
-  const description = pickString(seo, 'meta_description', 'MetaDescription')
-  setMetaTag('name', 'description', description)
-  setMetaTag('property', 'og:title', title)
-  setMetaTag('property', 'og:description', description)
-
-  const openGraph = pickObject(seo, 'open_graph', 'OpenGraph')
-  const ogImage =
-    pickString(openGraph, 'image_url', 'ImageURL') || pickString(seo, 'og_image_url', 'OgImageURL')
-  setMetaTag('property', 'og:image', ogImage)
+function resolveRobotsDirective(seo: RawRecord): string {
+  if (props.previewToken) return 'noindex, nofollow'
+  const rawRobots = seo.robots ?? seo.Robots
+  if (typeof rawRobots === 'string' && rawRobots.trim()) {
+    return rawRobots.trim()
+  }
+  if (rawRobots && typeof rawRobots === 'object') {
+    const rec = rawRobots as RawRecord
+    const indexPart = rec.index === false ? 'noindex' : 'index'
+    const followPart = rec.follow === false ? 'nofollow' : 'follow'
+    return `${indexPart}, ${followPart}`
+  }
+  return 'index, follow'
 }
 
-function setMetaTag(attr: 'name' | 'property', key: string, value: string) {
-  if (!value) return
-  let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`)
-  if (!tag) {
-    tag = document.createElement('meta')
-    tag.setAttribute(attr, key)
-    document.head.appendChild(tag)
+function applyTenantPageSeo(
+  seo: RawRecord,
+  branding: LandingBranding,
+  fallbackTitle: string,
+  proConfig?: ProThemeConfig | null,
+) {
+  const brandName = proConfig?.brand_name?.trim() || branding.company_name?.trim() || fallbackTitle
+  const defaultTitle =
+    proConfig && proConfig.tagline
+      ? `${proConfig.brand_name} | ${proConfig.tagline}`
+      : fallbackTitle || brandName
+  const title = pickString(seo, 'meta_title', 'MetaTitle') || defaultTitle
+  const description =
+    pickString(seo, 'meta_description', 'MetaDescription') ||
+    proConfig?.hero_subheadline?.trim() ||
+    branding.tagline?.trim() ||
+    ''
+  const canonical = pickString(seo, 'canonical_url', 'CanonicalURL') || currentCanonicalUrl()
+
+  const openGraph = pickObject(seo, 'open_graph', 'OpenGraph')
+  const ogTitle = pickString(openGraph, 'title', 'Title') || title
+  const ogDescription = pickString(openGraph, 'description', 'Description') || description
+  const ogImage =
+    pickString(openGraph, 'image_url', 'ImageURL') ||
+    pickString(seo, 'og_image_url', 'OgImageURL') ||
+    branding.social_image_url ||
+    ''
+
+  const jsonLd: Array<Record<string, unknown>> = []
+  if (proConfig) {
+    const business: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'LocalBusiness',
+      name: brandName,
+      description: description || proConfig.tagline,
+      url: canonical,
+    }
+    if (proConfig.office_address?.trim()) {
+      business.address = {
+        '@type': 'PostalAddress',
+        streetAddress: proConfig.office_address.trim(),
+        addressCountry: 'ID',
+      }
+    }
+    if (proConfig.whatsapp_number?.trim()) {
+      business.telephone = proConfig.whatsapp_number.trim()
+    }
+    const areas = (proConfig.coverage_areas ?? []).map((a) => a.area).filter(Boolean)
+    if (areas.length > 0) {
+      business.areaServed = areas
+    }
+    if (ogImage) {
+      business.image = ogImage
+    }
+    jsonLd.push(business)
+
+    if (proConfig.faqs?.length) {
+      jsonLd.push({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: proConfig.faqs.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      })
+    }
+  } else {
+    jsonLd.push({
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: title,
+      description,
+      url: canonical,
+      inLanguage: 'id-ID',
+    })
   }
-  tag.setAttribute('content', value)
+
+  applyPageSeo({
+    title,
+    description,
+    canonical,
+    robots: resolveRobotsDirective(seo),
+    siteName: brandName || 'Zyad Cloud',
+    ogTitle,
+    ogDescription,
+    ogImage: ogImage || undefined,
+    jsonLd,
+  })
 }
 
 // ─── Normalize helpers ───────────────────────────────────────────────────────
