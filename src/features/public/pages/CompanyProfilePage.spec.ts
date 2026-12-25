@@ -47,7 +47,7 @@ describe('CompanyProfilePage', () => {
     document.head.querySelectorAll('script[data-zyad-seo-ld]').forEach((el) => el.remove())
   })
 
-  it('switches hero IT tracks, pre-fills engagement models, toggles FAQs, and injects full SEO schema', async () => {
+  it('switches architecture tracks, proof layers, engagement models, FAQs, and injects host-aware SEO schema', async () => {
     const wrapper = mount(CompanyProfilePage, {
       global: { stubs: { Transition: { template: '<div><slot /></div>' } } },
     })
@@ -62,16 +62,24 @@ describe('CompanyProfilePage', () => {
     expect(wrapper.text()).toContain('yulianto@zyad.cloud')
     expect(wrapper.text()).not.toContain('yulianto.personal@outlook.com')
 
-    // Hero interactive scope track switch
+    // Hero interactive architecture track switch
     const archTab = wrapper
-      .findAll('[role="tab"]')
+      .findAll('.cp-tab[role="tab"]')
       .find((b) => b.text().includes('Arsitektur Sistem'))
     expect(archTab).toBeTruthy()
     await archTab!.trigger('click')
-    expect(wrapper.text()).toContain('Desain arsitektur, isolasi data multi-tenant')
+    expect(wrapper.text()).toContain('Perancangan arsitektur, isolasi data multi-tenant')
+
+    // Zyad Cloud production proof layer switch
+    const opsTab = wrapper
+      .findAll('.cp-proof-tab[role="tab"]')
+      .find((b) => b.text().includes('Stack & Operasional'))
+    expect(opsTab).toBeTruthy()
+    await opsTab!.trigger('click')
+    expect(wrapper.text()).toContain('Lingkungan staging dan produksi terpisah')
 
     // Engagement model selection updates the brief form select
-    const engageButtons = wrapper.findAll('.cp-engage-card button')
+    const engageButtons = wrapper.findAll('.cp-engage-row button')
     expect(engageButtons.length).toBe(4)
     await engageButtons[1]!.trigger('click')
     const selects = wrapper.findAll('form.cp-form select')
@@ -85,10 +93,10 @@ describe('CompanyProfilePage', () => {
     expect(faqButtons[2]!.attributes('aria-expanded')).toBe('true')
     expect(faqButtons[0]!.attributes('aria-expanded')).toBe('false')
 
-    // SEO metadata & structured data injected
+    // Host-aware SEO metadata & structured data injected
     expect(document.title).toContain('Jasa IT Solution, System Development')
-    expect(document.querySelector('meta[property="og:image"]')?.getAttribute('content')).toBe(
-      'https://zyad.cloud/branding/og-perusahaan.png',
+    expect(document.querySelector('meta[property="og:image"]')?.getAttribute('content')).toMatch(
+      /\/branding\/og-perusahaan\.png$/,
     )
     const ldScripts = Array.from(document.head.querySelectorAll('script[data-zyad-seo-ld]')).map(
       (el) => JSON.parse(el.textContent || '{}')['@type'],

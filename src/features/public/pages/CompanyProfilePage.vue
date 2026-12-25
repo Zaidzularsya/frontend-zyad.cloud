@@ -17,21 +17,28 @@ const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_c
 const YEAR = new Date().getFullYear()
 
 const NAV_ITEMS = [
-  { label: 'Layanan IT', href: '#layanan' },
+  { label: 'Layanan', href: '#layanan' },
   { label: 'Skema Kerja', href: '#skema-kerja' },
-  { label: 'Bukti Produksi', href: '#portofolio' },
-  { label: 'Pengalaman', href: '#pengalaman' },
+  { label: 'Zyad Cloud', href: '#portofolio' },
+  { label: 'Rekam Jejak', href: '#pengalaman' },
   { label: 'FAQ', href: '#faq' },
 ]
+
+interface ArchitectureNode {
+  tag: string
+  label: string
+  detail: string
+}
 
 interface HeroTrack {
   id: string
   tab: string
   title: string
   summary: string
+  nodes: [ArchitectureNode, ArchitectureNode, ArchitectureNode]
   deliverables: string[]
   stack: string
-  proof: string
+  reference: string
   defaultEngagement: string
 }
 
@@ -39,61 +46,82 @@ const HERO_TRACKS: HeroTrack[] = [
   {
     id: 'development',
     tab: 'System Development',
-    title: 'Aplikasi web, portal bisnis, dan SaaS multi-tenant custom',
+    title: 'Aplikasi web operasional, portal bisnis, dan SaaS multi-tenant',
     summary:
-      'Membangun sistem informasi dari nol atau mengembangkan modul lanjutan sesuai alur kerja operasional perusahaan Anda, bukan memaksa bisnis mengikuti template kaku.',
+      'Membangun aplikasi dari awal atau melanjutkan pengembangan modul sesuai alur kerja perusahaan Anda, dari struktur database, backend API, hingga antarmuka web.',
+    nodes: [
+      { tag: 'Frontend', label: 'Vue 3 + TypeScript', detail: 'Portal web desktop & mobile' },
+      { tag: 'Backend', label: 'Go Modular API', detail: 'RBAC, validasi & audit log' },
+      { tag: 'Data', label: 'PostgreSQL + Redis', detail: 'Skema relasional & worker' },
+    ],
     deliverables: [
-      'Backend API Go / Node.js dengan struktur modular dan teruji',
-      'Frontend Vue 3 / TypeScript responsif untuk desktop dan mobile',
-      'Skema database PostgreSQL, hak akses berbasis peran, dan audit log',
+      'Backend API berbasis Go atau Node.js dengan pengujian unit dan integrasi',
+      'Antarmuka web Vue 3 / TypeScript yang responsif di desktop maupun ponsel',
+      'Skema database PostgreSQL, hak akses berbasis peran, dan dokumentasi rilis',
     ],
     stack: 'Go · Vue 3 · TypeScript · PostgreSQL · Redis',
-    proof: 'Terbukti pada Zyad Cloud (CRM, billing berulang, multi-tenant RLS, dan page builder).',
+    reference: 'Diterapkan pada Zyad Cloud (CRM, billing berulang, dan isolasi data multi-tenant).',
     defaultEngagement: 'Project-Based (End-to-End)',
   },
   {
     id: 'architecture',
     tab: 'Arsitektur Sistem',
-    title: 'Desain arsitektur, isolasi data multi-tenant, dan audit teknis',
+    title: 'Perancangan arsitektur, isolasi data multi-tenant, dan audit teknis',
     summary:
-      'Membantu tim bisnis atau CTO menyusun rancangan sistem yang rapi sejak awal, mengurai bottleneck database, atau merencanakan migrasi dari sistem lama tanpa downtime.',
-    deliverables: [
-      'Blueprint arsitektur aplikasi, batas modul, dan strategi isolasi data (RLS)',
-      'Desain skema database, indeks, strategi caching Redis, dan antrean worker',
-      'Review keamanan API, alur pembayaran/webhook, dan checklist kesiapan rilis',
+      'Menyusun fondasi teknis sebelum proyek dimulai, menelusuri hambatan performa query, atau merencanakan migrasi sistem lama secara bertahap dengan jendela pemeliharaan terukur dan rencana rollback.',
+    nodes: [
+      { tag: 'Boundary', label: 'Domain & API Spec', detail: 'Kontrak layanan & keamanan' },
+      { tag: 'Isolation', label: 'PostgreSQL RLS', detail: 'Pemisahan data per tenant' },
+      { tag: 'Reliability', label: 'Worker & Backup', detail: 'Idempotency & rollback rilis' },
     ],
-    stack: 'PostgreSQL RLS · Domain Modular · Event & Worker · Nginx/TLS',
-    proof: 'Diterapkan langsung pada arsitektur multi-tenant dan sistem penagihan Zyad Cloud.',
+    deliverables: [
+      'Dokumen arsitektur sistem, pemetaan batas modul, dan strategi isolasi data',
+      'Review indeks PostgreSQL, strategi cache Redis, dan alur background worker',
+      'Pemeriksaan keamanan autentikasi, verifikasi webhook, dan alur deployment',
+    ],
+    stack: 'PostgreSQL RLS · Domain Modular · Background Worker · TLS',
+    reference: 'Struktur multi-tenant Zyad Cloud memisahkan data organisasi langsung di level DB.',
     defaultEngagement: 'Konsultasi Arsitektur & Audit',
   },
   {
     id: 'freelance',
     tab: 'Freelance Senior',
-    title: 'Senior Fullstack & DevOps Engineer siap masuk ke tim Anda',
+    title: 'Dukungan Senior Fullstack & DevOps Engineer untuk sprint tim Anda',
     summary:
-      'Butuh tenaga teknis senior untuk mempercepat rilis fitur, membereskan utang teknis, atau membantu sprint tanpa proses rekrutmen panjang? Ditangani langsung oleh engineer berpengalaman sekitar 7 tahun.',
+      'Tambahan tenaga teknis senior untuk menuntaskan fitur prioritas, membereskan kendala produksi, atau merapikan pipeline deployment tanpa harus membuka rekrutmen penuh waktu.',
+    nodes: [
+      { tag: 'Repo', label: 'Git Pull Request', detail: 'Review kode & konvensi tim' },
+      { tag: 'Delivery', label: 'Fullstack Go / Vue', detail: 'Fitur end-to-end teruji' },
+      { tag: 'Ops', label: 'Staging & Release', detail: 'Verifikasi sebelum produksi' },
+    ],
     deliverables: [
-      'Pengerjaan fitur fullstack (backend Go/API + frontend Vue/TypeScript)',
-      'Integrasi modul baru, penulisan unit/integration test, dan perbaikan bug produksi',
-      'Komunikasi langsung dengan engineer pembuat kode melalui Git PR yang rapi',
+      'Pengerjaan fitur end-to-end di backend API dan frontend sesuai backlog tim Anda',
+      'Penambahan automated test, perbaikan bug produksi, dan refactor terarah',
+      'Komunikasi langsung bersama engineer pelaksana melalui pull request yang rapi',
     ],
     stack: 'Go · Vue 3 · TypeScript · SQL · Linux · Git Workflow',
-    proof: 'Pengalaman menangani aplikasi skala enterprise Telkom (Starclick, SCONE) dan SaaS.',
+    reference: 'Berbekal pengalaman proyek enterprise Telkom (Starclick, SCONE) dan operasi SaaS.',
     defaultEngagement: 'Freelance / Dedicated Sprint',
   },
   {
     id: 'integration',
     tab: 'Integrasi & DevOps',
-    title: 'Integrasi API pihak ketiga, server Linux, CI/CD, dan jaringan MikroTik',
+    title: 'Integrasi API pihak ketiga, server Linux, dan jaringan MikroTik',
     summary:
-      'Menghubungkan sistem bisnis Anda dengan payment gateway, WhatsApp, email korporat, atau perangkat jaringan, sekaligus menata server produksi yang stabil dan rutin ter-backup.',
-    deliverables: [
-      'Integrasi payment gateway (DOKU, VA, QRIS), webhook aman, dan rekonsiliasi',
-      'Integrasi WhatsApp Gateway, sinkronisasi email Gmail/Microsoft 365 (OAuth)',
-      'Setup VPS Linux, Nginx, SSL otomatis, WireGuard VPN, backup PostgreSQL, dan MikroTik API',
+      'Menghubungkan sistem internal perusahaan dengan payment gateway, WhatsApp, email korporat, atau perangkat jaringan, sekaligus menata server produksi beserta backup terjadwal.',
+    nodes: [
+      { tag: 'Gateway', label: 'DOKU · WA · OAuth', detail: 'Webhook & sinkronisasi' },
+      { tag: 'Server', label: 'Linux · Nginx/Caddy', detail: 'SSL, backup & pemantauan' },
+      { tag: 'Network', label: 'MikroTik & VPN', detail: 'RouterOS v6/v7 & WireGuard' },
     ],
-    stack: 'DOKU · WhatsApp API · OAuth · MikroTik ROS v6/v7 · Linux · Nginx',
-    proof: 'Server produksi dan development Zyad Cloud dikelola mandiri dengan backup otomatis.',
+    deliverables: [
+      'Integrasi payment gateway (DOKU VA, QRIS) lengkap dengan verifikasi webhook',
+      'Koneksi WhatsApp Gateway serta sinkronisasi kotak masuk Gmail dan Microsoft 365',
+      'Setup VPS Linux, SSL otomatis, backup PostgreSQL, WireGuard VPN, dan MikroTik API',
+    ],
+    stack: 'DOKU · WhatsApp API · OAuth · MikroTik ROS v6/v7 · Linux',
+    reference:
+      'Server produksi dan development Zyad Cloud dikelola mandiri dengan backup pra-rilis.',
     defaultEngagement: 'Maintenance & DevOps Retainer',
   },
 ]
@@ -101,101 +129,187 @@ const HERO_TRACKS: HeroTrack[] = [
 const SERVICES = [
   {
     num: '01',
+    track: 'System Development',
     title: 'System Development & Aplikasi Bisnis Custom',
     summary:
-      'Pengembangan aplikasi web operasional, CRM, ERP ringan, sistem penagihan berulang, portal mitra, hingga platform SaaS multi-tenant yang disesuaikan dengan proses bisnis Anda.',
+      'Pengembangan aplikasi web operasional, CRM, manajemen penagihan berulang, portal mitra, dan platform SaaS multi-tenant yang disusun mengikuti alur bisnis perusahaan Anda.',
     scope: [
-      'Analisis kebutuhan dan pemetaan alur kerja bersama pemilik bisnis',
-      'Backend API yang cepat dan terstruktur (Go) dengan frontend modern (Vue 3)',
-      'Manajemen hak akses (RBAC), laporan PDF/ekspor data, dan riwayat aktivitas',
+      'Pemetaan proses kerja dan kebutuhan data bersama pemilik bisnis atau tim operasional',
+      'Backend API berbasis Go dan frontend Vue 3 + TypeScript dengan hak akses berbasis peran (RBAC)',
+      'Ekspor laporan PDF, pencatatan aktivitas, dan pengujian otomatis pada alur utama',
     ],
-    proof:
-      'Zyad Cloud: SaaS multi-tenant yang beroperasi di produksi dengan modul CRM, penawaran, sales order, penagihan berulang, dan pembayaran online.',
+    reference:
+      'Zyad Cloud: SaaS multi-tenant yang beroperasi di produksi dengan modul CRM, penawaran, sales order, invoice berulang, dan pembayaran online.',
   },
   {
     num: '02',
+    track: 'Arsitektur Sistem',
     title: 'System Architecture & Technical Advisory',
     summary:
-      'Perancangan fondasi teknis agar sistem tetap stabil saat data dan pengguna bertumbuh, termasuk penataan database relasional, pemisahan layanan, dan rencana migrasi sistem lama.',
+      'Perancangan fondasi teknis agar aplikasi tetap terawat saat volume data dan jumlah pengguna meningkat, termasuk penataan skema relasional dan rencana migrasi sistem eksisting.',
     scope: [
-      'Desain arsitektur sistem, pemodelan data PostgreSQL, dan kebijakan Row-Level Security',
-      'Audit performa query, strategi background worker, idempotency transaksi, dan keamanan API',
-      'Pendampingan pemilihan teknologi serta penyusunan dokumen spesifikasi teknis',
+      'Pemodelan data PostgreSQL, kebijakan Row-Level Security (RLS), dan pemisahan batas modul',
+      'Audit query lambat, desain antrean background worker, dan idempotency transaksi pembayaran',
+      'Penyusunan spesifikasi teknis, pemilihan stack, dan rencana jendela migrasi beserta rollback',
     ],
-    proof:
-      'Arsitektur multi-tenant Zyad Cloud memisahkan data tiap organisasi langsung di level database PostgreSQL dengan rilis bertag yang dapat di-rollback.',
+    reference:
+      'Arsitektur multi-tenant Zyad Cloud memisahkan data setiap organisasi di level database PostgreSQL dengan rilis bertag SemVer.',
   },
   {
     num: '03',
-    title: 'Integrasi API, Pembayaran & Otomasi Alur Kerja',
+    track: 'Integrasi & DevOps',
+    title: 'Integrasi API, Pembayaran & Otomasi Proses',
     summary:
-      'Menyatukan aplikasi yang sebelumnya berjalan terpisah agar data mengalir otomatis tanpa input berulang di spreadsheet atau pesan manual.',
+      'Menghubungkan sistem yang sebelumnya berjalan terpisah agar status pembayaran, notifikasi pelanggan, dan pembaruan layanan berjalan otomatis tanpa salin-tempel manual.',
     scope: [
-      'Integrasi payment gateway (DOKU Virtual Account, QRIS, kartu) lengkap dengan verifikasi webhook',
-      'Otomasi notifikasi WhatsApp, sinkronisasi kotak masuk Gmail & Microsoft 365 via OAuth',
-      'Integrasi API perangkat jaringan MikroTik (RouterOS v6 & v7) dan layanan pihak ketiga lainnya',
+      'Integrasi payment gateway DOKU (Virtual Account, QRIS, kartu) dengan verifikasi tanda tangan webhook',
+      'Integrasi WhatsApp Gateway serta sinkronisasi email Gmail dan Microsoft 365 melalui OAuth',
+      'Integrasi API perangkat jaringan MikroTik (RouterOS v6 & v7) dan layanan DNS/cloud lainnya',
     ],
-    proof:
-      'Webhook DOKU di Zyad Cloud otomatis menandai invoice lunas dan memicu pembukaan akses PPPoE MikroTik secara otomatis.',
+    reference:
+      'Webhook DOKU di Zyad Cloud otomatis menandai tagihan lunas dan memicu pemulihan profil PPPoE di router MikroTik.',
   },
   {
     num: '04',
-    title: 'Infrastruktur Cloud, DevOps & Jaringan MikroTik',
+    track: 'Integrasi & DevOps',
+    title: 'Infrastruktur Server, DevOps & Jaringan MikroTik',
     summary:
-      'Penataan server produksi yang rapi dan terukur, mulai dari konfigurasi Linux, web server Nginx, sertifikat SSL otomatis, backup database terjadwal, hingga konektivitas VPN jaringan.',
+      'Penataan lingkungan server development dan produksi secara terpisah agar pembaruan aplikasi berjalan terkendali, dengan backup database rutin dan konektivitas jaringan aman.',
     scope: [
-      'Setup VPS Linux, Nginx reverse proxy, SSL otomatis, Redis, PostgreSQL, dan MinIO S3',
-      'Alur rilis terpisah antara server staging/development dan produksi dengan backup pra-rilis',
-      'Konfigurasi jaringan MikroTik, tunnel WireGuard VPN, dan otomasi manajemen PPPoE',
+      'Setup VPS Linux, reverse proxy Nginx atau Caddy, sertifikat SSL otomatis, PostgreSQL, Redis, dan MinIO S3',
+      'Pemisahan server staging/development dan produksi lengkap dengan skrip backup pra-rilis',
+      'Konfigurasi router MikroTik, tunnel WireGuard VPN, dan otomasi pengelolaan akun PPPoE',
     ],
-    proof:
-      'Seluruh infrastruktur produksi (zyad.cloud) dan development (zyad.online) dibangun dan dioperasikan sendiri oleh tim kami.',
+    reference:
+      'Infrastruktur produksi (zyad.cloud) dan development (zyad.online) dibangun dan dioperasikan langsung oleh tim PT Zyad Technovation Indonesia.',
   },
 ]
 
 const ENGAGEMENT_MODELS = [
   {
     id: 'Project-Based (End-to-End)',
-    badge: 'Ruang lingkup jelas',
+    code: '01',
+    label: 'Ruang lingkup disepakati di awal',
     title: 'Project-Based (End-to-End)',
-    fit: 'Cocok untuk pembuatan aplikasi baru, portal bisnis, atau modul sistem lengkap dari analisis sampai live.',
+    fit: 'Untuk pembuatan sistem baru, portal operasional, atau modul aplikasi lengkap dari analisis hingga rilis.',
     points: [
-      'Dokumen ruang lingkup, pembagian milestone, dan estimasi waktu transparan',
-      'Uji coba bersama di server staging sebelum naik ke produksi',
-      'Serah terima penuh source code, akses server, dan dokumentasi',
+      'Rincian ruang lingkup, pembagian milestone, dan jadwal review di server staging',
+      'Serah terima source code ke repositori klien, akses server, dan dokumentasi teknis',
+      'Penawaran, kontrak kerja sama, NDA, dan invoice resmi PT Zyad Technovation Indonesia',
     ],
   },
   {
     id: 'Freelance / Dedicated Sprint',
-    badge: 'Fleksibel per sprint',
+    code: '02',
+    label: 'Fleksibel per sprint atau bulan',
     title: 'Freelance / Dedicated Sprint',
-    fit: 'Cocok untuk tim yang sudah punya produk berjalan dan butuh senior fullstack atau DevOps engineer tambahan.',
+    fit: 'Untuk tim produk yang sudah berjalan dan memerlukan tambahan Senior Fullstack Go/Vue atau DevOps Engineer.',
     points: [
-      'Langsung bergabung pada alur Git, issue tracker, dan pull request tim Anda',
-      'Fokus menuntaskan fitur prioritas, integrasi API, atau perbaikan performa',
-      'Tanpa komitmen rekrutmen jangka panjang, durasi mengikuti kebutuhan sprint',
+      'Langsung mengikuti alur Git, issue tracker, dan pull request di repositori tim Anda',
+      'Fokus menuntaskan fitur prioritas, integrasi API, atau perbaikan kendala produksi',
+      'Durasi fleksibel mengikuti kebutuhan sprint tanpa proses rekrutmen jangka panjang',
     ],
   },
   {
     id: 'Konsultasi Arsitektur & Audit',
-    badge: 'Keputusan teknis tepat',
+    code: '03',
+    label: 'Review teknis & rencana perbaikan',
     title: 'Konsultasi Arsitektur & Audit',
-    fit: 'Cocok sebelum memulai proyek besar atau saat sistem eksisting mulai melambat dan sulit dirawat.',
+    fit: 'Untuk proyek sebelum masuk fase coding atau sistem berjalan yang mulai berat dirawat dan lambat.',
     points: [
-      'Review arsitektur aplikasi, skema database, keamanan API, dan alur deployment',
-      'Rekomendasi perbaikan terurut berdasarkan dampak bisnis dan risiko',
-      'Sesi diskusi teknis langsung dengan owner dan tim developer Anda',
+      'Pemeriksaan skema database, struktur API, keamanan autentikasi, dan alur deployment',
+      'Laporan rekomendasi perbaikan yang diurutkan berdasarkan risiko operasional',
+      'Sesi pembahasan langsung bersama pemilik bisnis dan tim developer internal Anda',
     ],
   },
   {
     id: 'Maintenance & DevOps Retainer',
-    badge: 'Operasional terjaga',
+    code: '04',
+    label: 'Pemeliharaan berkala',
     title: 'Maintenance & DevOps Retainer',
-    fit: 'Cocok untuk perusahaan yang ingin server, backup database, dan aplikasi bisnis terus terpantau rapi.',
+    fit: 'Untuk perusahaan yang ingin server, backup database, dan aplikasi bisnis terus dirawat secara terjadwal.',
     points: [
-      'Pemantauan kesehatan server, pembaruan keamanan, dan verifikasi backup berkala',
-      'Penanganan kendala produksi serta penyesuaian fitur kecil rutin',
-      'Laporan pekerjaan berkala yang jelas dan terukur',
+      'Pengecekan kesehatan server, pembaruan keamanan, dan uji pemulihan backup database',
+      'Penanganan insiden produksi serta penyesuaian fitur minor yang disepakati bulanan',
+      'Catatan pekerjaan dan riwayat perubahan sistem yang terdokumentasi rapi',
+    ],
+  },
+]
+
+interface ProofLayer {
+  id: string
+  tab: string
+  heading: string
+  summary: string
+  specs: Array<{ label: string; value: string }>
+}
+
+const PROOF_LAYERS: ProofLayer[] = [
+  {
+    id: 'data',
+    tab: 'Data & Multi-Tenant',
+    heading: 'Isolasi data antar organisasi di level database PostgreSQL',
+    summary:
+      'Zyad Cloud dirancang untuk menampung banyak organisasi bisnis pada satu platform sambil menjaga batas akses data secara ketat di lapisan database dan aplikasi.',
+    specs: [
+      {
+        label: 'Isolasi Tenant',
+        value: 'PostgreSQL Row-Level Security (RLS) dengan scope konteks organisasi terverifikasi.',
+      },
+      {
+        label: 'Modul Bisnis',
+        value:
+          'CRM, penawaran PDF, sales order, penagihan berulang, landing page, dan paket layanan.',
+      },
+      {
+        label: 'Hak Akses',
+        value: 'Role-Based Access Control (RBAC) dan pembatasan kuota paket berbasis entitlement.',
+      },
+    ],
+  },
+  {
+    id: 'integrations',
+    tab: 'Pembayaran & Integrasi',
+    heading: 'Alur transaksi, komunikasi, dan perangkat jaringan yang saling terhubung',
+    summary:
+      'Setiap integrasi pihak ketiga dijalankan dengan verifikasi webhook dan pencatatan status sehingga admin tidak perlu menyalin data antar aplikasi secara manual.',
+    specs: [
+      {
+        label: 'Payment Gateway',
+        value: 'DOKU Virtual Account, QRIS, dan kartu dengan verifikasi webhook dan rekonsiliasi.',
+      },
+      {
+        label: 'Komunikasi & Email',
+        value:
+          'WhatsApp Gateway serta integrasi kotak masuk Gmail dan Microsoft 365 berbasis OAuth.',
+      },
+      {
+        label: 'Jaringan & Domain',
+        value: 'API MikroTik RouterOS v6/v7 via WireGuard VPN serta manajemen DNS Cloudflare.',
+      },
+    ],
+  },
+  {
+    id: 'ops',
+    tab: 'Stack & Operasional Rilis',
+    heading: 'Lingkungan staging dan produksi terpisah dengan disiplin rilis bertag',
+    summary:
+      'Pembaruan diuji terlebih dahulu di server development (zyad.online) sebelum dinaikkan ke produksi (zyad.cloud) dengan prosedur backup database dan jalur rollback.',
+    specs: [
+      {
+        label: 'Teknologi Inti',
+        value: 'Go (API & background worker), Vue 3 + TypeScript, PostgreSQL, Redis, dan MinIO S3.',
+      },
+      {
+        label: 'Disiplin Rilis',
+        value:
+          'Pull Request ke branch staging-dev, rilis produksi bertag SemVer, dan backup pra-rilis.',
+      },
+      {
+        label: 'Web Server & TLS',
+        value:
+          'Nginx dan Caddy dengan pembaruan SSL otomatis serta pemisahan kebijakan indeks SEO.',
+      },
     ],
   },
 ]
@@ -205,17 +319,17 @@ const EXPERIENCE_ROWS = [
     system: 'Zyad Cloud (Produk Produksi)',
     role: 'Founder, System Architect, Fullstack Go/Vue & DevOps',
     scope:
-      'Platform SaaS multi-tenant CRM, billing berulang DOKU, WhatsApp, email OAuth, landing page builder, dan auto-isolir MikroTik.',
+      'Perancangan, pengembangan, dan pengoperasian SaaS multi-tenant CRM, billing DOKU, WhatsApp, email OAuth, dan otomasi MikroTik.',
   },
   {
     system: 'Starclick (Aplikasi Telkom)',
     role: 'Programmer Fullstack',
-    scope: 'Pengembangan fitur aplikasi operasional berskala besar.',
+    scope: 'Pengembangan fitur aplikasi operasional di lingkungan enterprise.',
   },
   {
     system: 'Starclick (Aplikasi Telkom)',
     role: 'Support Maintenance, Ticketing & DevOps',
-    scope: 'Penanganan insiden operasional, pemeliharaan layanan, dan dukungan infrastruktur.',
+    scope: 'Penanganan tiket insiden produksi, pemeliharaan layanan, dan dukungan infrastruktur.',
   },
   {
     system: 'SCONE (Aplikasi Telkom)',
@@ -232,59 +346,61 @@ const EXPERIENCE_ROWS = [
 const WORKFLOW_STEPS = [
   {
     step: '01',
-    title: 'Diskusi Masalah & Pemetaan Scope',
-    desc: 'Anda berdiskusi langsung dengan engineer yang akan membangun sistem. Kami memetakan kebutuhan bisnis, sistem eksisting, dan target hasil sebelum menyusun penawaran.',
+    title: 'Diskusi & Pemetaan Scope',
+    desc: 'Anda berdiskusi langsung dengan engineer pelaksana untuk memetakan masalah bisnis, sistem yang sudah ada, dan ruang lingkup kerja.',
   },
   {
     step: '02',
     title: 'Rancangan Arsitektur & Milestone',
-    desc: 'Kami menyusun struktur database, alur layar utama, daftar integrasi API, serta tahapan pengerjaan beserta jadwal review yang disepakati bersama.',
+    desc: 'Kami menyusun struktur database, daftar integrasi API, pembagian tahapan pengerjaan, dan estimasi jadwal review.',
   },
   {
     step: '03',
-    title: 'Pengembangan di Server Staging Terpisah',
-    desc: 'Setiap kemajuan dapat Anda coba langsung di lingkungan staging. Perubahan kode melalui pengujian otomatis dan peninjauan rapi sebelum rilis.',
+    title: 'Pengembangan di Server Staging',
+    desc: 'Progres dapat diuji langsung di server staging terpisah. Setiap perubahan melalui pengujian otomatis dan review kode sebelum rilis.',
   },
   {
     step: '04',
-    title: 'Rilis Produksi, Serah Terima & Maintenance',
-    desc: 'Setup domain, SSL, backup database otomatis, dokumentasi operasional, serta opsi dukungan maintenance setelah sistem digunakan tim Anda.',
+    title: 'Rilis Produksi & Serah Terima',
+    desc: 'Konfigurasi domain, SSL, backup database terjadwal, dokumentasi operasional, serta opsi maintenance pasca-rilis.',
   },
 ]
 
 const FAQS = [
   {
-    q: 'Apakah bisa bekerja sama dalam skema freelance maupun kontrak resmi perusahaan (PT)?',
-    a: 'Bisa keduanya. PT Zyad Technovation Indonesia memiliki legalitas resmi (NIB 1707240085533) sehingga dapat menerbitkan penawaran, perjanjian kerja sama, NDA, dan invoice resmi perusahaan, sekaligus tetap fleksibel untuk kebutuhan freelance per proyek atau per sprint.',
+    q: 'Apakah bisa bekerja sama secara freelance maupun kontrak resmi perusahaan (PT)?',
+    a: 'Bisa keduanya. PT Zyad Technovation Indonesia memiliki legalitas resmi (NIB 1707240085533) sehingga dapat menerbitkan penawaran, perjanjian kerja sama, NDA, dan invoice resmi perusahaan, sekaligus melayani kebutuhan freelance per proyek atau per sprint.',
+  },
+  {
+    q: 'Mengapa menggunakan istilah IT Solution, bukan Digital Agency?',
+    a: 'Fokus kami adalah rekayasa perangkat lunak dan infrastruktur teknis: pengembangan aplikasi bisnis, arsitektur sistem, integrasi API, server Linux/DevOps, dan jaringan MikroTik. Kami tidak mengerjakan layanan konten media sosial atau kampanye iklan.',
   },
   {
     q: 'Apakah source code dan akses server menjadi milik klien setelah proyek selesai?',
-    a: 'Ya. Untuk pengerjaan custom development, seluruh source code di repositori klien, dokumentasi teknis, serta akses penuh ke server dan database diserahkan kepada Anda sesuai kesepakatan kontrak.',
+    a: 'Ya. Pada pengerjaan custom system development, seluruh source code di repositori klien, dokumentasi teknis, serta akses server dan database diserahkan kepada Anda sesuai kontrak kerja sama.',
   },
   {
-    q: 'Teknologi apa saja yang paling kuat dikerjakan oleh tim PT Zyad Technovation Indonesia?',
-    a: 'Fokus utama kami meliputi Go (Golang) untuk backend API dan worker berkinerja tinggi, Vue 3 dan TypeScript untuk antarmuka web modern, PostgreSQL (termasuk desain multi-tenant Row-Level Security), Redis, MinIO/S3, server Linux/Nginx, serta integrasi DOKU, WhatsApp, OAuth email, dan MikroTik RouterOS.',
+    q: 'Teknologi apa saja yang menjadi keahlian utama tim kami?',
+    a: 'Stack utama kami meliputi Go (Golang) untuk backend API dan worker, Vue 3 dan TypeScript untuk aplikasi web, PostgreSQL (termasuk desain multi-tenant Row-Level Security), Redis, MinIO/S3, server Linux (Nginx/Caddy), serta integrasi DOKU, WhatsApp, OAuth Gmail/Microsoft 365, dan MikroTik RouterOS.',
   },
   {
-    q: 'Apakah melayani klien di luar Jawa Tengah atau kerja jarak jauh (remote)?',
-    a: 'Ya. Meski berdomisili di Purbalingga, Jawa Tengah, kami melayani klien perusahaan dan UMKM dari seluruh Indonesia secara remote dengan komunikasi terstruktur melalui WhatsApp, rapat daring, dan akses langsung ke server staging.',
-  },
-  {
-    q: 'Bagaimana cara memulai diskusi jika kebutuhan sistem masih berupa gambaran awal?',
-    a: 'Anda tidak perlu menyiapkan dokumen spesifikasi lengkap terlebih dahulu. Cukup ceritakan masalah bisnis yang ingin diselesaikan melalui formulir brief di bawah atau chat WhatsApp, lalu kami bantu menyusun opsi solusi, arsitektur, dan estimasi pengerjaannya.',
+    q: 'Apakah melayani klien di luar Jawa Tengah secara remote?',
+    a: 'Ya. Kantor operasional kami berada di Purbalingga, Jawa Tengah, dan kami melayani perusahaan serta UMKM di seluruh Indonesia secara remote melalui rapat daring, WhatsApp, dan akses server staging.',
   },
 ]
 
-// SEO & Rich Structured Data (ProfessionalService + FAQPage + BreadcrumbList)
+// Host-aware SEO & Rich Structured Data (ProfessionalService + FAQPage + BreadcrumbList)
 usePageSeo(() => {
   const canonical = currentCanonicalUrl('/perusahaan')
+  const ogImage = currentCanonicalUrl('/branding/og-perusahaan.png')
+  const logoUrl = currentCanonicalUrl('/branding/zyad-logo-dark.svg')
   return {
     title:
       'Jasa IT Solution, System Development & Arsitektur Sistem | PT Zyad Technovation Indonesia',
     description:
-      'PT Zyad Technovation Indonesia (NIB 1707240085533) melayani jasa IT solution, pengembangan sistem custom, arsitektur sistem, integrasi API, DevOps, dan freelance fullstack engineer (Go, Vue 3, PostgreSQL).',
+      'PT Zyad Technovation Indonesia (NIB 1707240085533) melayani jasa IT solution, pengembangan sistem custom, arsitektur sistem, integrasi API, DevOps, dan freelance senior fullstack engineer (Go, Vue 3, PostgreSQL).',
     canonical,
-    ogImage: 'https://zyad.cloud/branding/og-perusahaan.png',
+    ogImage,
     ogImageAlt:
       'PT Zyad Technovation Indonesia - Jasa IT Solution, System Development, dan Arsitektur Sistem',
     siteName: 'PT Zyad Technovation Indonesia',
@@ -292,12 +408,12 @@ usePageSeo(() => {
       {
         '@context': 'https://schema.org',
         '@type': 'ProfessionalService',
-        '@id': 'https://zyad.cloud/perusahaan#service',
+        '@id': `${canonical}#service`,
         name: 'PT Zyad Technovation Indonesia',
         alternateName: 'Zyad Technovation',
         url: canonical,
-        image: 'https://zyad.cloud/branding/og-perusahaan.png',
-        logo: 'https://zyad.cloud/branding/zyad-logo-dark.svg',
+        image: ogImage,
+        logo: logoUrl,
         description:
           'Perusahaan jasa IT solution, pengembangan sistem custom (system development), arsitektur sistem, integrasi API, DevOps, dan layanan freelance senior fullstack engineer di Indonesia.',
         email: OFFICIAL_EMAIL,
@@ -360,16 +476,24 @@ usePageSeo(() => {
   }
 })
 
-// Interactive state
+// Interactive state & choreographed motion
 const mobileMenuOpen = ref(false)
 const activeTrackId = ref(HERO_TRACKS[0]!.id)
+const activeProofId = ref(PROOF_LAYERS[0]!.id)
+const selectedEngagementId = ref(ENGAGEMENT_MODELS[0]!.id)
 const openFaqIndex = ref<number | null>(0)
+const scrollProgress = ref(0)
+const heroReady = ref(false)
 const pageRoot = ref<HTMLElement | null>(null)
 let revealObserver: IntersectionObserver | null = null
-let scrollRevealCleanup: (() => void) | null = null
+let scrollCleanup: (() => void) | null = null
 
 const activeTrack = computed(
   () => HERO_TRACKS.find((t) => t.id === activeTrackId.value) ?? HERO_TRACKS[0]!,
+)
+
+const activeProof = computed(
+  () => PROOF_LAYERS.find((p) => p.id === activeProofId.value) ?? PROOF_LAYERS[0]!,
 )
 
 // Project Brief Inquiry Form (live CRM submission + WhatsApp fallback)
@@ -398,7 +522,17 @@ const briefErrors = reactive<Record<string, string>>({})
 
 function selectForBrief(serviceType: string, engagement?: string) {
   brief.serviceType = serviceType
-  if (engagement) brief.engagement = engagement
+  if (engagement) {
+    brief.engagement = engagement
+    selectedEngagementId.value = engagement
+  }
+  const el = document.getElementById('konsultasi')
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function chooseEngagement(modelId: string) {
+  selectedEngagementId.value = modelId
+  brief.engagement = modelId
   const el = document.getElementById('konsultasi')
   el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
@@ -534,42 +668,45 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-function setupScrollReveal() {
+function updateScrollProgress() {
+  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+  scrollProgress.value = Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100))
+}
+
+function setupScrollMotion() {
   const root = pageRoot.value
   if (!root) return
   const targets = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'))
-  if (!targets.length) return
 
   const reduceMotion =
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+  const onScroll = () => {
+    updateScrollProgress()
+    if (!reduceMotion) {
+      for (const el of targets) {
+        if (el.classList.contains('is-revealed')) continue
+        if (el.getBoundingClientRect().top <= window.innerHeight + 60) {
+          el.classList.add('is-revealed')
+          revealObserver?.unobserve(el)
+        }
+      }
+    }
+  }
+
+  window.addEventListener('scroll', onScroll, { passive: true })
+  scrollCleanup = () => window.removeEventListener('scroll', onScroll)
+  updateScrollProgress()
+
   if (reduceMotion || typeof IntersectionObserver === 'undefined') {
     targets.forEach((el) => el.classList.add('is-revealed'))
+    heroReady.value = true
     return
   }
 
   root.classList.add('cp-motion-ready')
-
-  const revealVisible = () => {
-    let remaining = 0
-    for (const el of targets) {
-      if (el.classList.contains('is-revealed')) continue
-      const rect = el.getBoundingClientRect()
-      if (rect.top <= window.innerHeight + 60) {
-        el.classList.add('is-revealed')
-        revealObserver?.unobserve(el)
-      } else {
-        remaining += 1
-      }
-    }
-    if (remaining === 0) {
-      window.removeEventListener('scroll', revealVisible)
-      revealObserver?.disconnect()
-    }
-  }
-
   revealObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -583,15 +720,16 @@ function setupScrollReveal() {
   )
 
   targets.forEach((el) => revealObserver?.observe(el))
-  revealVisible()
-  window.addEventListener('scroll', revealVisible, { passive: true })
-  scrollRevealCleanup = () => window.removeEventListener('scroll', revealVisible)
+  onScroll()
+  requestAnimationFrame(() => {
+    heroReady.value = true
+  })
 }
 
 onMounted(async () => {
   emit('landing-header-mode', 'section')
   window.addEventListener('keydown', onKeydown)
-  setupScrollReveal()
+  setupScrollMotion()
 
   try {
     const res = await http.get<{
@@ -614,40 +752,48 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
-  scrollRevealCleanup?.()
-  scrollRevealCleanup = null
+  scrollCleanup?.()
+  scrollCleanup = null
   revealObserver?.disconnect()
   revealObserver = null
 })
 </script>
 
 <template>
-  <div ref="pageRoot" class="cp-page">
+  <div ref="pageRoot" class="cp-page" :class="{ 'is-hero-ready': heroReady }">
     <a href="#konten-utama" class="cp-skip">Lewati ke konten utama</a>
 
-    <!-- FLOATING PILL NAVBAR -->
-    <header class="cp-nav-wrap">
-      <nav class="cp-nav" aria-label="Navigasi profil perusahaan">
+    <!-- FULL-WIDTH CORPORATE ENGINEERING TOPBAR (distinct from Zyad Cloud white pill nav) -->
+    <header class="cp-topbar">
+      <div
+        class="cp-scroll-bar"
+        :style="{ transform: `scaleX(${scrollProgress / 100})` }"
+        aria-hidden="true"
+      ></div>
+      <nav class="cp-container cp-topbar__inner" aria-label="Navigasi profil perusahaan">
         <a href="#konten-utama" class="cp-brand">
           <img
-            src="/branding/zyad-logo-light.svg"
+            src="/branding/zyad-logo-dark.svg"
             alt="PT Zyad Technovation Indonesia"
             class="cp-brand__logo"
-            width="30"
-            height="30"
+            width="28"
+            height="28"
           />
-          <span>Zyad Technovation</span>
+          <span class="cp-brand__text">
+            <strong>PT Zyad Technovation</strong>
+            <small>IT Solution &amp; Engineering</small>
+          </span>
         </a>
 
-        <div class="cp-nav__links">
-          <a v-for="item in NAV_ITEMS" :key="item.href" :href="item.href" class="cp-nav__link">
+        <div class="cp-nav-links">
+          <a v-for="item in NAV_ITEMS" :key="item.href" :href="item.href" class="cp-nav-link">
             {{ item.label }}
           </a>
-          <RouterLink to="/" class="cp-nav__link cp-nav__product">Produk Zyad Cloud</RouterLink>
         </div>
 
-        <div class="cp-nav__actions">
-          <a href="#konsultasi" class="cp-nav__cta">Diskusikan Proyek</a>
+        <div class="cp-nav-actions">
+          <RouterLink to="/" class="cp-nav-product">Produk: Zyad Cloud</RouterLink>
+          <a href="#konsultasi" class="cp-nav-cta">Kirim Brief</a>
         </div>
 
         <button
@@ -661,94 +807,110 @@ onBeforeUnmount(() => {
         </button>
       </nav>
 
-      <div v-if="mobileMenuOpen" id="cp-mobile-menu" class="cp-mobile-drawer">
-        <a
-          v-for="item in NAV_ITEMS"
-          :key="item.href"
-          :href="item.href"
-          class="cp-mobile-drawer__link"
-          @click="mobileMenuOpen = false"
-        >
-          {{ item.label }}
-        </a>
-        <RouterLink to="/" class="cp-mobile-drawer__link" @click="mobileMenuOpen = false">
-          Produk Zyad Cloud
-        </RouterLink>
-        <div class="cp-mobile-drawer__actions">
-          <a
-            href="#konsultasi"
-            class="cp-btn cp-btn--primary cp-btn--full"
-            @click="mobileMenuOpen = false"
-          >
-            Diskusikan Proyek
-          </a>
-          <a
-            :href="buildWhatsAppHref()"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="cp-btn cp-btn--outline cp-btn--full"
-          >
-            Chat WhatsApp
-          </a>
-        </div>
-      </div>
-    </header>
-
-    <main id="konten-utama">
-      <!-- HERO: Asymmetric Split + Interactive Service & Architecture Scope Explorer -->
-      <section class="cp-hero" aria-labelledby="cp-hero-title">
-        <div class="cp-container cp-hero__grid">
-          <div class="cp-hero__copy">
-            <div class="cp-eyebrow">
-              <span class="cp-node" aria-hidden="true"></span>
-              <span>PT Zyad Technovation Indonesia · IT Solution &amp; Engineering</span>
-            </div>
-
-            <h1 id="cp-hero-title" class="cp-h1">
-              Jasa <span class="cp-h1__accent">System Development</span>, Arsitektur Sistem, dan IT
-              Solution langsung bersama engineer.
-            </h1>
-
-            <p class="cp-lead">
-              Kami merancang, membangun, dan mengoperasikan software bisnis secara langsung:
-              aplikasi web custom, SaaS multi-tenant, integrasi API, DevOps, hingga dukungan
-              freelance senior fullstack engineer. Anda berbicara langsung dengan orang yang menulis
-              kode dan mengelola server.
-            </p>
-
-            <div class="cp-hero__ctas">
-              <a href="#konsultasi" class="cp-btn cp-btn--primary">Kirim Brief Proyek</a>
+      <Transition name="cp-drawer">
+        <div v-if="mobileMenuOpen" id="cp-mobile-menu" class="cp-mobile-drawer">
+          <div class="cp-container cp-mobile-drawer__inner">
+            <a
+              v-for="item in NAV_ITEMS"
+              :key="item.href"
+              :href="item.href"
+              class="cp-mobile-drawer__link"
+              @click="mobileMenuOpen = false"
+            >
+              {{ item.label }}
+            </a>
+            <RouterLink to="/" class="cp-mobile-drawer__link" @click="mobileMenuOpen = false">
+              Produk: Zyad Cloud
+            </RouterLink>
+            <div class="cp-mobile-drawer__actions">
+              <a
+                href="#konsultasi"
+                class="cp-btn cp-btn--teal cp-btn--full"
+                @click="mobileMenuOpen = false"
+              >
+                Kirim Brief Proyek
+              </a>
               <a
                 :href="buildWhatsAppHref()"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="cp-btn cp-btn--outline"
+                class="cp-btn cp-btn--ghost-dark cp-btn--full"
+              >
+                Chat WhatsApp
+              </a>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </header>
+
+    <main id="konten-utama">
+      <!-- DARK EDITORIAL HERO + LIVE ARCHITECTURE INSPECTOR -->
+      <section class="cp-hero" aria-labelledby="cp-hero-title">
+        <div class="cp-container cp-hero__grid">
+          <div class="cp-hero__copy">
+            <p class="cp-kicker cp-stagger cp-stagger--1">
+              <span class="cp-kicker__bar" aria-hidden="true"></span>
+              <span>PT Zyad Technovation Indonesia · NIB 1707240085533</span>
+            </p>
+
+            <h1 id="cp-hero-title" class="cp-h1 cp-stagger cp-stagger--2">
+              Jasa <span class="cp-h1__teal">IT Solution</span>, System Development, dan Arsitektur
+              Sistem.
+            </h1>
+
+            <p class="cp-lead cp-stagger cp-stagger--3">
+              Kami merancang, membangun, dan mengoperasikan perangkat lunak bisnis: aplikasi web
+              custom, SaaS multi-tenant, integrasi API, DevOps, hingga dukungan freelance senior
+              fullstack engineer. Diskusi teknis dan pengerjaan ditangani langsung oleh engineer
+              yang menulis kode dan mengelola server.
+            </p>
+
+            <div class="cp-hero__ctas cp-stagger cp-stagger--4">
+              <a href="#konsultasi" class="cp-btn cp-btn--teal">Kirim Brief Proyek</a>
+              <a
+                :href="buildWhatsAppHref()"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="cp-btn cp-btn--ghost-dark"
               >
                 Chat WhatsApp Langsung
               </a>
             </div>
 
-            <ul class="cp-cred-bar" aria-label="Identitas dan fokus teknis">
-              <li>Legalitas resmi PT (NIB 1707240085533)</li>
-              <li>Pengalaman ±7 tahun (Telkom Starclick, SCONE, &amp; SaaS)</li>
-              <li>Tersedia skema Project-Based, Freelance, maupun Retainer</li>
-            </ul>
+            <dl class="cp-meta-strip cp-stagger cp-stagger--5">
+              <div>
+                <dt>Pengalaman Founder</dt>
+                <dd>±7 tahun (Telkom Starclick, SCONE, &amp; SaaS)</dd>
+              </div>
+              <div>
+                <dt>Badan Hukum</dt>
+                <dd>PT resmi, kontrak &amp; NDA tersedia</dd>
+              </div>
+              <div>
+                <dt>Pola Kerja</dt>
+                <dd>Project-Based, Freelance, atau Retainer</dd>
+              </div>
+            </dl>
           </div>
 
-          <!-- Interactive Service & Architecture Track Panel -->
-          <div class="cp-track-card" aria-label="Eksplorasi cakupan layanan IT">
-            <div class="cp-track-card__top">
-              <span class="cp-track-card__label">Pilih kebutuhan IT Anda</span>
-              <span class="cp-track-card__meta">Go · Vue 3 · PostgreSQL</span>
+          <!-- Interactive Architecture & Scope Inspector (Dark Matte Slate) -->
+          <div
+            class="cp-inspector cp-stagger cp-stagger--3"
+            aria-label="Inspektor arsitektur dan cakupan layanan IT"
+          >
+            <div class="cp-inspector__head">
+              <span class="cp-inspector__title">Cakupan Teknis &amp; Arsitektur</span>
+              <span class="cp-inspector__stack">Go · Vue 3 · PostgreSQL</span>
             </div>
 
-            <div class="cp-track-tabs" role="tablist" aria-label="Kategori layanan IT">
+            <div class="cp-tabs" role="tablist" aria-label="Pilih bidang layanan IT">
               <button
                 v-for="track in HERO_TRACKS"
                 :key="track.id"
                 type="button"
                 role="tab"
-                class="cp-track-tab"
+                class="cp-tab"
                 :aria-selected="activeTrackId === track.id"
                 @click="activeTrackId = track.id"
               >
@@ -756,24 +918,38 @@ onBeforeUnmount(() => {
               </button>
             </div>
 
-            <Transition name="cp-panel" mode="out-in">
-              <div :key="activeTrack.id" class="cp-track-body" role="tabpanel">
-                <h2 class="cp-track-body__title">{{ activeTrack.title }}</h2>
-                <p class="cp-track-body__summary">{{ activeTrack.summary }}</p>
+            <Transition name="cp-swap" mode="out-in">
+              <div :key="activeTrack.id" class="cp-inspector__body" role="tabpanel">
+                <!-- Animated 3-Node System Architecture Flow -->
+                <div class="cp-arch-flow" aria-label="Alur lapisan arsitektur">
+                  <div
+                    v-for="(node, idx) in activeTrack.nodes"
+                    :key="node.label"
+                    class="cp-arch-node"
+                  >
+                    <span class="cp-arch-node__tag">{{ node.tag }}</span>
+                    <strong class="cp-arch-node__label">{{ node.label }}</strong>
+                    <span class="cp-arch-node__detail">{{ node.detail }}</span>
+                    <span v-if="idx < 2" class="cp-arch-connector" aria-hidden="true"></span>
+                  </div>
+                </div>
 
-                <ul class="cp-track-list">
+                <h2 class="cp-inspector__heading">{{ activeTrack.title }}</h2>
+                <p class="cp-inspector__summary">{{ activeTrack.summary }}</p>
+
+                <ul class="cp-dark-list">
                   <li v-for="item in activeTrack.deliverables" :key="item">{{ item }}</li>
                 </ul>
 
-                <div class="cp-track-proof">
-                  <strong>Bukti nyata:</strong> {{ activeTrack.proof }}
-                </div>
+                <p class="cp-inspector__ref">
+                  <strong>Referensi di produksi:</strong> {{ activeTrack.reference }}
+                </p>
 
-                <div class="cp-track-foot">
-                  <span class="cp-track-stack">{{ activeTrack.stack }}</span>
+                <div class="cp-inspector__foot">
+                  <span class="cp-inspector__tech">{{ activeTrack.stack }}</span>
                   <button
                     type="button"
-                    class="cp-track-action"
+                    class="cp-btn cp-btn--teal cp-btn--sm"
                     @click="selectForBrief(activeTrack.tab, activeTrack.defaultEngagement)"
                   >
                     Diskusikan {{ activeTrack.tab }}
@@ -785,181 +961,210 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- 4 LAYANAN INTI + BUKTI PRODUKSI NYATA -->
-      <section id="layanan" class="cp-section cp-section--white" data-reveal>
+      <!-- SECTION 2: EDITORIAL HAIRLINE SERVICE LEDGER (Warm Alabaster, distinct from SaaS 2x2 cards) -->
+      <section id="layanan" class="cp-section cp-section--stone" data-reveal>
         <div class="cp-container">
-          <div class="cp-head-split">
+          <div class="cp-head-editorial">
             <div>
-              <div class="cp-eyebrow">
-                <span class="cp-node" aria-hidden="true"></span>
+              <p class="cp-eyebrow">
+                <span class="cp-eyebrow__line" aria-hidden="true"></span>
                 <span>Layanan IT Solution</span>
-              </div>
-              <h2 class="cp-h2">Setiap layanan kami buktikan di sistem produksi sendiri</h2>
+              </p>
+              <h2 class="cp-h2">Empat bidang pekerjaan teknis yang kami tangani</h2>
             </div>
             <p class="cp-sub">
-              Kami tidak menjual daftar teknologi di atas kertas. Setiap layanan di bawah ini sudah
-              kami rancang, uji, dan jalankan sendiri di server produksi yang menangani transaksi
-              nyata.
+              Keempat cakupan layanan di bawah ini berasal dari pekerjaan harian kami dalam
+              membangun, mengintegrasikan, dan mengoperasikan sistem produksi.
             </p>
           </div>
 
-          <div class="cp-service-grid">
-            <article v-for="svc in SERVICES" :key="svc.num" class="cp-service-card">
-              <div class="cp-service-card__head">
-                <span class="cp-service-num">{{ svc.num }}</span>
-                <h3 class="cp-h3">{{ svc.title }}</h3>
+          <ol class="cp-ledger">
+            <li
+              v-for="(svc, idx) in SERVICES"
+              :key="svc.num"
+              class="cp-ledger-row"
+              :style="{ '--row-delay': `${idx * 70}ms` }"
+            >
+              <div class="cp-ledger-row__index">
+                <span class="cp-ledger-num">{{ svc.num }}</span>
+                <h3 class="cp-ledger-title">{{ svc.title }}</h3>
+                <button type="button" class="cp-ledger-trigger" @click="selectForBrief(svc.track)">
+                  Pilih layanan ini
+                </button>
               </div>
-              <p class="cp-service-summary">{{ svc.summary }}</p>
-              <ul class="cp-check-list">
-                <li v-for="point in svc.scope" :key="point">{{ point }}</li>
-              </ul>
-              <p class="cp-proof-box"><strong>Bukti di produksi:</strong> {{ svc.proof }}</p>
-            </article>
-          </div>
+
+              <div class="cp-ledger-row__detail">
+                <p class="cp-ledger-summary">{{ svc.summary }}</p>
+                <ul class="cp-light-list">
+                  <li v-for="point in svc.scope" :key="point">{{ point }}</li>
+                </ul>
+                <p class="cp-ledger-ref">
+                  <strong>Referensi di Zyad Cloud:</strong> {{ svc.reference }}
+                </p>
+              </div>
+            </li>
+          </ol>
         </div>
       </section>
 
-      <!-- SKEMA KERJA SAMA FLEKSIBEL (PROJECT, FREELANCE, ADVISORY, RETAINER) -->
-      <section id="skema-kerja" class="cp-section cp-section--tint" data-reveal>
-        <div class="cp-container">
-          <div class="cp-head-center">
-            <div class="cp-eyebrow">
-              <span class="cp-node" aria-hidden="true"></span>
+      <!-- SECTION 3: ASYMMETRIC SPLIT ENGAGEMENT SELECTOR (White surface, interactive row highlight) -->
+      <section id="skema-kerja" class="cp-section cp-section--white" data-reveal>
+        <div class="cp-container cp-split-engage">
+          <div class="cp-split-engage__aside">
+            <p class="cp-eyebrow">
+              <span class="cp-eyebrow__line" aria-hidden="true"></span>
               <span>Skema Kerja Sama</span>
-            </div>
-            <h2 class="cp-h2">Pilih pola kerja yang sesuai dengan kondisi tim Anda</h2>
-            <p class="cp-sub">
-              Mulai dari proyek sistem menyeluruh, dukungan freelance per sprint untuk tim existing,
-              konsultasi arsitektur, sampai maintenance server rutin.
             </p>
+            <h2 class="cp-h2">Pola kerja yang menyesuaikan tahap sistem dan tim Anda</h2>
+            <p class="cp-sub">
+              Pilih skema yang paling mendekati kebutuhan Anda saat ini. Setiap pilihan akan
+              otomatis mengisi formulir brief di bagian bawah agar diskusi awal lebih terarah.
+            </p>
+            <div class="cp-aside-note">
+              <strong>Kontrak PT atau Freelance:</strong> seluruh skema dapat berjalan dengan
+              perjanjian resmi PT Zyad Technovation Indonesia beserta NDA bila diperlukan.
+            </div>
           </div>
 
-          <div class="cp-engage-grid">
-            <article v-for="model in ENGAGEMENT_MODELS" :key="model.id" class="cp-engage-card">
-              <span class="cp-engage-badge">{{ model.badge }}</span>
-              <h3 class="cp-h3">{{ model.title }}</h3>
+          <div class="cp-engage-stack">
+            <article
+              v-for="model in ENGAGEMENT_MODELS"
+              :key="model.id"
+              class="cp-engage-row"
+              :class="{ 'is-selected': selectedEngagementId === model.id }"
+            >
+              <div class="cp-engage-row__top">
+                <div>
+                  <span class="cp-engage-code">{{ model.code }} · {{ model.label }}</span>
+                  <h3 class="cp-h3">{{ model.title }}</h3>
+                </div>
+                <button
+                  type="button"
+                  class="cp-btn cp-btn--outline-light cp-btn--sm"
+                  @click="chooseEngagement(model.id)"
+                >
+                  Pilih Skema Ini
+                </button>
+              </div>
               <p class="cp-engage-fit">{{ model.fit }}</p>
-              <ul class="cp-check-list cp-engage-list">
+              <ul class="cp-light-list cp-engage-points">
                 <li v-for="pt in model.points" :key="pt">{{ pt }}</li>
               </ul>
-              <button
-                type="button"
-                class="cp-btn cp-btn--outline cp-btn--full"
-                @click="selectForBrief(brief.serviceType, model.id)"
-              >
-                Pilih Skema Ini
-              </button>
             </article>
           </div>
         </div>
       </section>
 
-      <!-- BUKTI PRODUKSI NYATA: ZYAD CLOUD (DEEP NAVY CONTRAST BAND) -->
+      <!-- SECTION 4: DEEP MIDNIGHT NAVY FLAGSHIP PROOF (Interactive 3-Layer Explorer) -->
       <section id="portofolio" class="cp-section cp-section--navy" data-reveal>
-        <div class="cp-container cp-prod-grid">
-          <div>
-            <div class="cp-eyebrow cp-eyebrow--light">
-              <span class="cp-node" aria-hidden="true"></span>
-              <span>Studi Kasus &amp; Produk Produksi</span>
-            </div>
-            <h2 class="cp-h2 cp-h2--light">
-              Zyad Cloud: bukti nyata arsitektur multi-tenant yang hidup di produksi
-            </h2>
-            <p class="cp-sub cp-sub--light">
-              Selain menerima proyek klien, PT Zyad Technovation Indonesia membangun dan
-              mengoperasikan Zyad Cloud sebagai produk SaaS sendiri. Anda bisa melihat langsung
-              kualitas antarmuka, kecepatan, dan kedalaman sistem yang kami bangun.
+        <div class="cp-container cp-proof-grid">
+          <div class="cp-proof-copy">
+            <p class="cp-eyebrow cp-eyebrow--dark">
+              <span class="cp-eyebrow__line" aria-hidden="true"></span>
+              <span>Produk Produksi Kami</span>
             </p>
-            <div class="cp-prod-actions">
-              <RouterLink to="/" class="cp-btn cp-btn--mint">Lihat Produk Zyad Cloud</RouterLink>
+            <h2 class="cp-h2 cp-h2--dark">
+              Zyad Cloud: sistem produksi yang kami bangun dan jalankan sendiri
+            </h2>
+            <p class="cp-sub cp-sub--dark">
+              Selain mengerjakan proyek klien, PT Zyad Technovation Indonesia mengembangkan dan
+              mengoperasikan Zyad Cloud sebagai produk SaaS multi-tenant sendiri. Anda dapat
+              meninjau langsung kualitas antarmuka, arsitektur data, dan alur integrasinya.
+            </p>
+            <div class="cp-proof-actions">
+              <RouterLink to="/" class="cp-btn cp-btn--teal">Buka Produk Zyad Cloud</RouterLink>
               <a href="#konsultasi" class="cp-btn cp-btn--ghost-dark">
-                Bangun Sistem Serupa untuk Bisnis Anda
+                Diskusikan Sistem untuk Bisnis Anda
               </a>
             </div>
           </div>
 
-          <dl class="cp-spec-list">
-            <div class="cp-spec-row">
-              <dt>Arsitektur Data</dt>
-              <dd>
-                Multi-tenant PostgreSQL dengan isolasi Row-Level Security (RLS) di tingkat database
-                sehingga data antar organisasi terpisah ketat.
-              </dd>
+          <div class="cp-proof-explorer">
+            <div class="cp-proof-tabs" role="tablist" aria-label="Lapisan arsitektur Zyad Cloud">
+              <button
+                v-for="layer in PROOF_LAYERS"
+                :key="layer.id"
+                type="button"
+                role="tab"
+                class="cp-proof-tab"
+                :aria-selected="activeProofId === layer.id"
+                @click="activeProofId = layer.id"
+              >
+                {{ layer.tab }}
+              </button>
             </div>
-            <div class="cp-spec-row">
-              <dt>Modul Terintegrasi</dt>
-              <dd>
-                CRM &amp; pipeline, penawaran PDF, sales order, invoice berulang, landing page
-                builder, kotak masuk email, WhatsApp, domain registrar, dan auto-isolir MikroTik.
-              </dd>
-            </div>
-            <div class="cp-spec-row">
-              <dt>Pembayaran &amp; API</dt>
-              <dd>
-                DOKU (Virtual Account, QRIS, kartu) dengan webhook terverifikasi, OAuth Gmail &amp;
-                Microsoft 365, Cloudflare DNS, dan RouterOS v6/v7 via VPN.
-              </dd>
-            </div>
-            <div class="cp-spec-row">
-              <dt>Stack &amp; Operasional</dt>
-              <dd>
-                Go, Vue 3, TypeScript, PostgreSQL, Redis, MinIO S3, Nginx, lingkungan staging dan
-                produksi terpisah, rilis bertag SemVer, serta backup database sebelum rilis.
-              </dd>
-            </div>
-          </dl>
+
+            <Transition name="cp-swap" mode="out-in">
+              <div :key="activeProof.id" class="cp-proof-panel" role="tabpanel">
+                <h3 class="cp-proof-panel__title">{{ activeProof.heading }}</h3>
+                <p class="cp-proof-panel__summary">{{ activeProof.summary }}</p>
+                <dl class="cp-spec-dl">
+                  <div v-for="spec in activeProof.specs" :key="spec.label" class="cp-spec-item">
+                    <dt>{{ spec.label }}</dt>
+                    <dd>{{ spec.value }}</dd>
+                  </div>
+                </dl>
+              </div>
+            </Transition>
+          </div>
         </div>
       </section>
 
-      <!-- PENGALAMAN FOUNDER & ALUR PENGERJAAN -->
-      <section id="pengalaman" class="cp-section cp-section--white" data-reveal>
+      <!-- SECTION 5: RESPONSIVE CAREER LEDGER (No Mobile Horizontal Clip) + 4-STEP PROCESS -->
+      <section id="pengalaman" class="cp-section cp-section--stone" data-reveal>
         <div class="cp-container">
-          <div class="cp-head-split">
+          <div class="cp-head-editorial">
             <div>
-              <div class="cp-eyebrow">
-                <span class="cp-node" aria-hidden="true"></span>
+              <p class="cp-eyebrow">
+                <span class="cp-eyebrow__line" aria-hidden="true"></span>
                 <span>Rekam Jejak Teknis</span>
-              </div>
-              <h2 class="cp-h2">Sekitar 7 tahun di pengembangan aplikasi, DevOps, dan jaringan</h2>
+              </p>
+              <h2 class="cp-h2">
+                Pengalaman founder sekitar 7 tahun di aplikasi, DevOps, dan jaringan
+              </h2>
             </div>
             <p class="cp-sub">
-              Pengalaman menangani aplikasi operasional berskala besar di lingkungan Telkom,
-              membangun infrastruktur UMKM RT/RW Net, hingga mengoperasikan produk SaaS produksi
-              secara end-to-end.
+              Berangkat dari pengembangan dan pemeliharaan aplikasi operasional di lingkungan
+              Telkom, pengelolaan jaringan UMKM RT/RW Net, hingga membangun produk SaaS secara
+              mandiri.
             </p>
           </div>
 
-          <div class="cp-table-wrap">
-            <table class="cp-table">
-              <thead>
-                <tr>
-                  <th scope="col">Sistem / Lingkungan</th>
-                  <th scope="col">Peran</th>
-                  <th scope="col">Fokus Pengerjaan</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in EXPERIENCE_ROWS" :key="`${row.system}-${row.role}`">
-                  <th scope="row">{{ row.system }}</th>
-                  <td class="cp-table__role">{{ row.role }}</td>
-                  <td>{{ row.scope }}</td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="cp-career-list" role="list" aria-label="Riwayat sistem dan peran teknis">
+            <div class="cp-career-head" aria-hidden="true">
+              <span>Sistem / Lingkungan</span>
+              <span>Peran</span>
+              <span>Fokus Pengerjaan</span>
+            </div>
+            <article
+              v-for="(row, idx) in EXPERIENCE_ROWS"
+              :key="`${row.system}-${row.role}`"
+              class="cp-career-row"
+              role="listitem"
+              :style="{ '--row-delay': `${idx * 55}ms` }"
+            >
+              <h3 class="cp-career-row__sys">{{ row.system }}</h3>
+              <p class="cp-career-row__role">{{ row.role }}</p>
+              <p class="cp-career-row__scope">{{ row.scope }}</p>
+            </article>
           </div>
 
-          <!-- 4-Step Engineering Workflow -->
-          <div class="cp-workflow">
-            <div class="cp-workflow__head">
-              <h3 class="cp-h3">Cara kami bekerja bersama klien</h3>
+          <div class="cp-process">
+            <div class="cp-process__head">
+              <h3 class="cp-h3">Tahapan pengerjaan bersama klien</h3>
               <p>
-                Proyek ditangani langsung oleh founder dan engineer pelaksana, dari analisis
-                kebutuhan hingga maintenance pasca-rilis.
+                Alur komunikasi langsung antara Anda dan engineer pelaksana dari diskusi awal hingga
+                rilis produksi.
               </p>
             </div>
-            <ol class="cp-workflow-grid">
-              <li v-for="wf in WORKFLOW_STEPS" :key="wf.step" class="cp-wf-item">
-                <span class="cp-wf-num">{{ wf.step }}</span>
+            <ol class="cp-process-grid">
+              <li
+                v-for="(wf, idx) in WORKFLOW_STEPS"
+                :key="wf.step"
+                class="cp-process-step"
+                :style="{ '--row-delay': `${idx * 75}ms` }"
+              >
+                <span class="cp-process-num">{{ wf.step }}</span>
                 <h4>{{ wf.title }}</h4>
                 <p>{{ wf.desc }}</p>
               </li>
@@ -968,18 +1173,18 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- FAQ KHUSUS KLIEN PROYEK IT -->
-      <section id="faq" class="cp-section cp-section--tint" data-reveal>
+      <!-- SECTION 6: SMOOTH ANIMATED FAQ ACCORDION -->
+      <section id="faq" class="cp-section cp-section--white" data-reveal>
         <div class="cp-container cp-faq-grid">
           <div class="cp-faq-aside">
-            <div class="cp-eyebrow">
-              <span class="cp-node" aria-hidden="true"></span>
+            <p class="cp-eyebrow">
+              <span class="cp-eyebrow__line" aria-hidden="true"></span>
               <span>Pertanyaan Umum</span>
-            </div>
-            <h2 class="cp-h2">Hal yang biasa ditanyakan sebelum memulai proyek IT</h2>
+            </p>
+            <h2 class="cp-h2">Hal yang sering ditanyakan sebelum memulai kerja sama</h2>
             <p class="cp-sub">
-              Masih ada pertanyaan soal estimasi biaya, arsitektur, atau NDA? Tanyakan langsung
-              lewat formulir brief atau WhatsApp.
+              Jika ada pertanyaan mengenai cakupan proyek, estimasi biaya, atau perjanjian
+              kerahasiaan (NDA), tuliskan langsung melalui formulir brief atau WhatsApp.
             </p>
           </div>
 
@@ -998,31 +1203,35 @@ onBeforeUnmount(() => {
                 @click="toggleFaq(idx)"
               >
                 <span>{{ faq.q }}</span>
-                <span class="cp-faq-icon" aria-hidden="true">{{
-                  openFaqIndex === idx ? '−' : '+'
-                }}</span>
+                <span class="cp-faq-plus" aria-hidden="true"></span>
               </button>
-              <div v-show="openFaqIndex === idx" :id="`cp-faq-panel-${idx}`" class="cp-faq-body">
-                <p>{{ faq.a }}</p>
+              <div
+                :id="`cp-faq-panel-${idx}`"
+                class="cp-faq-collapse"
+                :aria-hidden="openFaqIndex !== idx"
+              >
+                <div class="cp-faq-body">
+                  <p>{{ faq.a }}</p>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- FORM BRIEF PROYEK (LIVE CRM + WA) & LEGALITAS RESMI -->
-      <section id="konsultasi" class="cp-section cp-section--white" data-reveal>
+      <!-- SECTION 7: PROJECT BRIEF FORM + OFFICIAL PT LEGALITAS -->
+      <section id="konsultasi" class="cp-section cp-section--stone" data-reveal>
         <div class="cp-container cp-contact-grid">
           <div class="cp-legal-aside">
-            <div class="cp-eyebrow">
-              <span class="cp-node" aria-hidden="true"></span>
-              <span>Konsultasi &amp; Legalitas Resmi</span>
-            </div>
-            <h2 class="cp-h2">Ceritakan proyek atau kebutuhan engineer Anda</h2>
+            <p class="cp-eyebrow">
+              <span class="cp-eyebrow__line" aria-hidden="true"></span>
+              <span>Konsultasi &amp; Legalitas</span>
+            </p>
+            <h2 class="cp-h2">Sampaikan kebutuhan proyek atau engineer Anda</h2>
             <p class="cp-sub">
-              Kirim gambaran singkat melalui formulir di samping atau chat langsung via WhatsApp.
-              Kami akan merespons dengan opsi pendekatan teknis, estimasi tahapan, dan jadwal
-              diskusi.
+              Kirim gambaran singkat melalui formulir di samping atau hubungi kami langsung lewat
+              WhatsApp. Kami membaca setiap brief secara langsung dan membalas untuk menyepakati
+              jadwal diskusi teknis.
             </p>
 
             <dl class="cp-legal-card">
@@ -1059,11 +1268,11 @@ onBeforeUnmount(() => {
                 :href="buildWhatsAppHref()"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="cp-btn cp-btn--outline"
+                class="cp-btn cp-btn--outline-light"
               >
                 Chat WhatsApp Sekarang
               </a>
-              <a :href="`mailto:${OFFICIAL_EMAIL}`" class="cp-btn cp-btn--outline">
+              <a :href="`mailto:${OFFICIAL_EMAIL}`" class="cp-btn cp-btn--outline-light">
                 Kirim Email Resmi
               </a>
             </div>
@@ -1081,7 +1290,7 @@ onBeforeUnmount(() => {
               <p>
                 {{
                   submittedVia === 'crm'
-                    ? 'Tim PT Zyad Technovation Indonesia akan menghubungi nomor WhatsApp atau email Anda untuk menjadwalkan diskusi teknis.'
+                    ? 'Kami akan menghubungi nomor WhatsApp atau email Anda untuk menyepakati jadwal diskusi teknis.'
                     : 'Ringkasan brief Anda sudah disiapkan di pesan WhatsApp. Klik tombol di bawah jika jendela WhatsApp belum terbuka.'
                 }}
               </p>
@@ -1090,13 +1299,13 @@ onBeforeUnmount(() => {
                   :href="waFallbackUrl || buildWhatsAppHref()"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="cp-btn cp-btn--primary cp-btn--full"
+                  class="cp-btn cp-btn--dark cp-btn--full"
                 >
                   Konfirmasi Cepat via WhatsApp
                 </a>
                 <button
                   type="button"
-                  class="cp-btn cp-btn--outline cp-btn--full"
+                  class="cp-btn cp-btn--outline-light cp-btn--full"
                   @click="resetBrief"
                 >
                   Kirim brief proyek lain
@@ -1207,11 +1416,10 @@ onBeforeUnmount(() => {
                 <span>Estimasi target waktu (opsional)</span>
                 <select v-model="brief.timeline">
                   <option value="">Belum ditentukan / fleksibel</option>
-                  <option value="Segera (< 1 bulan)">Segera (kurang dari 1 bulan)</option>
-                  <option value="1 - 3 bulan">1 sampai 3 bulan</option>
-                  <option value="3 - 6 bulan">3 sampai 6 bulan</option>
-                  <option value="Kerja sama jangka panjang / retainer">
-                    Kerja sama jangka panjang / retainer
+                  <option value="Segera (bulan ini)">Segera (bulan ini)</option>
+                  <option value="1 sampai 3 bulan ke depan">1 sampai 3 bulan ke depan</option>
+                  <option value="Eksplorasi anggaran dan arsitektur dulu">
+                    Eksplorasi anggaran dan arsitektur dulu
                   </option>
                 </select>
               </label>
@@ -1221,7 +1429,7 @@ onBeforeUnmount(() => {
                 <textarea
                   v-model="brief.details"
                   rows="4"
-                  placeholder="Contoh: ingin membangun aplikasi billing & portal pelanggan, integrasi payment gateway, atau butuh freelance Go/Vue selama 2 bulan."
+                  placeholder="Contoh: membangun portal penagihan multi-cabang, integrasi payment gateway, atau butuh freelance Go/Vue selama 2 bulan."
                   :aria-invalid="Boolean(briefErrors.details)"
                   required
                 ></textarea>
@@ -1231,11 +1439,7 @@ onBeforeUnmount(() => {
               </label>
 
               <label class="cp-consent">
-                <input
-                  v-model="brief.consent"
-                  type="checkbox"
-                  :aria-invalid="Boolean(briefErrors.consent)"
-                />
+                <input v-model="brief.consent" type="checkbox" />
                 <span>
                   Saya menyetujui data brief di atas diproses untuk keperluan diskusi proyek sesuai
                   <RouterLink :to="{ name: 'legal-privacy' }">Kebijakan Privasi</RouterLink>.
@@ -1245,7 +1449,7 @@ onBeforeUnmount(() => {
                 briefErrors.consent
               }}</span>
 
-              <div v-if="submitError" class="cp-alert" role="alert">
+              <div v-if="submitError" class="cp-submit-error" role="alert">
                 <p>{{ submitError }}</p>
                 <a
                   v-if="waFallbackUrl"
@@ -1253,16 +1457,22 @@ onBeforeUnmount(() => {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Lanjutkan lewat WhatsApp
+                  Kirim langsung lewat WhatsApp
                 </a>
               </div>
 
               <button
                 type="submit"
-                class="cp-btn cp-btn--primary cp-btn--full"
+                class="cp-btn cp-btn--dark cp-btn--full"
                 :disabled="submitting || loadingForm"
               >
-                {{ submitting ? 'Mengirim brief proyek...' : 'Kirim Brief & Jadwalkan Diskusi' }}
+                {{
+                  submitting
+                    ? 'Mengirim brief proyek...'
+                    : loadingForm
+                      ? 'Menyiapkan formulir...'
+                      : 'Kirim Brief & Jadwalkan Diskusi'
+                }}
               </button>
             </form>
           </div>
@@ -1270,7 +1480,7 @@ onBeforeUnmount(() => {
       </section>
     </main>
 
-    <!-- FOOTER (matching Zyad Cloud Deep Navy footer with contacts in left branding column) -->
+    <!-- CORPORATE MIDNIGHT FOOTER -->
     <footer class="cp-footer">
       <div class="cp-container cp-footer__grid">
         <div class="cp-footer__brand">
@@ -1278,15 +1488,14 @@ onBeforeUnmount(() => {
             <img
               src="/branding/zyad-logo-dark.svg"
               alt="PT Zyad Technovation Indonesia"
-              width="30"
-              height="30"
-              class="cp-footer__logo"
+              width="28"
+              height="28"
             />
             <span>PT Zyad Technovation Indonesia</span>
           </div>
           <p class="cp-footer__desc">
             Perusahaan jasa IT solution, system development, arsitektur sistem, integrasi API,
-            DevOps, dan pengembang platform Zyad Cloud (NIB 1707240085533).
+            DevOps, serta pengembang platform Zyad Cloud (NIB 1707240085533).
           </p>
           <ul class="cp-footer__contacts">
             <li>
@@ -1304,10 +1513,10 @@ onBeforeUnmount(() => {
         <div class="cp-footer__col">
           <p class="cp-footer__col-title">Navigasi</p>
           <ul>
-            <li><a href="#layanan">Layanan IT</a></li>
+            <li><a href="#layanan">Layanan IT Solution</a></li>
             <li><a href="#skema-kerja">Skema Kerja Sama</a></li>
-            <li><a href="#portofolio">Bukti Produksi</a></li>
-            <li><a href="#pengalaman">Pengalaman</a></li>
+            <li><a href="#portofolio">Zyad Cloud</a></li>
+            <li><a href="#pengalaman">Rekam Jejak</a></li>
             <li><RouterLink to="/">Produk Zyad Cloud</RouterLink></li>
           </ul>
         </div>
@@ -1329,8 +1538,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .cp-page {
   min-height: 100vh;
-  background: #f7f9fb;
-  color: #191c1e;
+  background: #f6f7f9;
+  color: #0b1f3a;
   font-family:
     'Inter',
     system-ui,
@@ -1345,11 +1554,11 @@ onBeforeUnmount(() => {
   top: 12px;
   z-index: 100;
   padding: 10px 16px;
-  border-radius: 10px;
-  background: #0b1f3a;
-  color: #ffffff;
+  border-radius: 8px;
+  background: #14b8a6;
+  color: #071324;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
 }
 
@@ -1363,430 +1572,666 @@ onBeforeUnmount(() => {
   padding: 0 24px;
 }
 
-.cp-tabular {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Navbar (single glass surface per R-10) */
-.cp-nav-wrap {
+/* FULL-WIDTH CORPORATE TOPBAR (1 allowed glass accent per R-10) */
+.cp-topbar {
   position: sticky;
   top: 0;
   z-index: 40;
-  padding: 14px 20px 0;
+  background: rgba(7, 19, 36, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
 }
 
-.cp-nav {
-  max-width: 1180px;
-  margin: 0 auto;
+.cp-scroll-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #14b8a6;
+  transform-origin: left center;
+  transition: transform 90ms linear;
+}
+
+.cp-topbar__inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 10px 14px 10px 20px;
-  border-radius: 999px;
-  border: 1px solid rgba(203, 213, 225, 0.85);
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 10px 28px -16px rgba(11, 31, 58, 0.2);
+  gap: 20px;
+  min-height: 68px;
 }
 
 .cp-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   text-decoration: none;
-  color: #0b1f3a;
-  font-size: 15.5px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
+  color: #ffffff;
   flex-shrink: 0;
 }
 
 .cp-brand__logo {
   display: block;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
 }
 
-.cp-nav__links {
+.cp-brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.cp-brand__text strong {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.cp-brand__text small {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+.cp-nav-links {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.cp-nav__link {
+.cp-nav-link {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
-  padding: 6px 11px;
-  border-radius: 999px;
-  font-size: 13.5px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 14px;
   font-weight: 500;
-  color: #475569;
+  color: #cbd5e1;
   text-decoration: none;
-  white-space: nowrap;
   transition:
-    background-color 150ms ease,
-    color 150ms ease;
+    color 160ms ease,
+    background-color 160ms ease;
 }
 
-.cp-nav__link:hover {
-  background: #f1f5f9;
-  color: #0b1f3a;
+.cp-nav-link:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
 }
 
-.cp-nav__product {
-  color: #0058be;
-  font-weight: 600;
-}
-
-.cp-nav__actions {
+.cp-nav-actions {
   display: flex;
   align-items: center;
+  gap: 12px;
   flex-shrink: 0;
 }
 
-.cp-nav__cta {
+.cp-nav-product {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #2dd4bf;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.cp-nav-product:hover {
+  color: #5eead4;
+}
+
+.cp-nav-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 42px;
-  padding: 8px 18px;
-  border-radius: 999px;
-  background: #0058be;
-  color: #ffffff;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #14b8a6;
+  color: #071324;
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
-  white-space: nowrap;
-  transition: background-color 150ms ease;
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
 }
 
-.cp-nav__cta:hover {
-  background: #004799;
+.cp-nav-cta:hover {
+  background: #2dd4bf;
+  transform: translateY(-1px);
 }
 
 .cp-menu-btn {
   display: none;
+  align-items: center;
+  justify-content: center;
   min-width: 72px;
   min-height: 44px;
-  padding: 6px 16px;
-  border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #0b1f3a;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .cp-mobile-drawer {
-  max-width: 1180px;
-  margin: 10px auto 0;
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid #d5dde5;
-  background: #ffffff;
-  box-shadow: 0 20px 40px -20px rgba(11, 31, 58, 0.24);
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  background: #071324;
+}
+
+.cp-mobile-drawer__inner {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  padding-top: 12px;
+  padding-bottom: 18px;
 }
 
 .cp-mobile-drawer__link {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 10px;
+  min-height: 46px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: #e2e8f0;
   font-size: 15px;
   font-weight: 600;
-  color: #0b1f3a;
   text-decoration: none;
 }
 
 .cp-mobile-drawer__link:hover {
-  background: #f1f5f9;
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .cp-mobile-drawer__actions {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 10px;
   margin-top: 10px;
   padding-top: 12px;
-  border-top: 1px solid #e6ebf0;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
 }
 
-/* Hero */
+.cp-drawer-enter-active,
+.cp-drawer-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.cp-drawer-enter-from,
+.cp-drawer-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+/* FOCUS VISIBLE (WCAG AA across dark & light surfaces) */
+.cp-topbar a:focus-visible,
+.cp-topbar button:focus-visible,
+.cp-hero a:focus-visible,
+.cp-hero button:focus-visible,
+.cp-section--navy a:focus-visible,
+.cp-section--navy button:focus-visible,
+.cp-footer a:focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: 2px;
+}
+
+.cp-section--stone a:focus-visible,
+.cp-section--stone button:focus-visible,
+.cp-section--stone input:focus-visible,
+.cp-section--stone select:focus-visible,
+.cp-section--stone textarea:focus-visible,
+.cp-section--white a:focus-visible,
+.cp-section--white button:focus-visible,
+.cp-section--white input:focus-visible,
+.cp-section--white select:focus-visible,
+.cp-section--white textarea:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+/* SHARED BUTTONS */
+.cp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 12px 22px;
+  border-radius: 8px;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.cp-btn--sm {
+  min-height: 44px;
+  padding: 9px 16px;
+  font-size: 13.5px;
+}
+
+.cp-btn--full {
+  width: 100%;
+}
+
+.cp-btn--teal {
+  border: 1px solid #14b8a6;
+  background: #14b8a6;
+  color: #071324;
+}
+
+.cp-btn--teal:hover {
+  background: #2dd4bf;
+  border-color: #2dd4bf;
+  transform: translateY(-1px);
+}
+
+.cp-btn--dark {
+  border: 1px solid #0b1f3a;
+  background: #0b1f3a;
+  color: #ffffff;
+}
+
+.cp-btn--dark:hover:not(:disabled) {
+  background: #0f766e;
+  border-color: #0f766e;
+  transform: translateY(-1px);
+}
+
+.cp-btn--dark:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.cp-btn--ghost-dark {
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: transparent;
+  color: #ffffff;
+}
+
+.cp-btn--ghost-dark:hover {
+  border-color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.08);
+}
+
+.cp-btn--outline-light {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0b1f3a;
+}
+
+.cp-btn--outline-light:hover {
+  border-color: #0f766e;
+  color: #0f766e;
+  background: #f0fdfa;
+}
+
+/* DARK EDITORIAL HERO */
 .cp-hero {
-  padding: 52px 0 80px;
-  background:
-    radial-gradient(60% 65% at 14% 12%, rgba(14, 165, 233, 0.12) 0%, transparent 65%),
-    radial-gradient(50% 60% at 88% 20%, rgba(45, 212, 191, 0.11) 0%, transparent 65%), #f7f9fb;
+  background: linear-gradient(180deg, #071324 0%, #0b1c34 100%);
+  color: #ffffff;
+  padding: 68px 0 84px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 .cp-hero__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
-  gap: 40px;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+  gap: 48px;
   align-items: start;
 }
 
-.cp-eyebrow {
+.cp-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  margin-bottom: 14px;
+  gap: 10px;
+  margin: 0 0 18px;
   font-size: 13px;
-  font-weight: 700;
-  color: #0058be;
+  font-weight: 600;
+  color: #2dd4bf;
 }
 
-.cp-eyebrow--light {
-  color: #7dd3fc;
-}
-
-.cp-node {
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: #22d3ee;
+.cp-kicker__bar {
+  width: 24px;
+  height: 2px;
+  background: #14b8a6;
   flex-shrink: 0;
 }
 
 .cp-h1 {
-  margin: 0 0 18px;
-  font-size: clamp(32px, 4.1vw, 50px);
-  line-height: 1.1;
+  margin: 0 0 20px;
+  font-size: clamp(34px, 4.3vw, 54px);
+  line-height: 1.08;
   font-weight: 800;
-  letter-spacing: -0.025em;
-  color: #0b1f3a;
+  letter-spacing: -0.03em;
+  color: #ffffff;
 }
 
-.cp-h1__accent {
-  color: #0058be;
+.cp-h1__teal {
+  color: #2dd4bf;
 }
 
 .cp-lead {
-  margin: 0 0 26px;
-  font-size: 16.5px;
-  line-height: 1.68;
-  color: #475569;
-  max-width: 56ch;
+  margin: 0 0 28px;
+  font-size: clamp(15.5px, 1.4vw, 17.5px);
+  line-height: 1.7;
+  color: #cbd5e1;
+  max-width: 54ch;
 }
 
 .cp-hero__ctas {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 34px;
 }
 
-.cp-cred-bar {
+.cp-meta-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
   margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.cp-meta-strip dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+
+.cp-meta-strip dd {
+  margin: 0;
   font-size: 13.5px;
-  color: #334155;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #e2e8f0;
 }
 
-.cp-cred-bar li {
-  position: relative;
-  padding-left: 20px;
+/* Choreographed Hero Entrance (MOTION 3) */
+.cp-motion-ready .cp-stagger {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cp-cred-bar li::before {
-  content: '\2713';
-  position: absolute;
-  left: 0;
-  color: #0058be;
-  font-weight: 700;
+.cp-motion-ready.is-hero-ready .cp-stagger {
+  opacity: 1;
+  transform: translateY(0);
 }
 
-/* Interactive Track Card */
-.cp-track-card {
-  border-radius: 16px;
-  border: 1px solid #d5dde5;
-  background: #ffffff;
-  box-shadow: 0 24px 48px -24px rgba(11, 31, 58, 0.2);
+.cp-motion-ready.is-hero-ready .cp-stagger--1 {
+  transition-delay: 20ms;
+}
+.cp-motion-ready.is-hero-ready .cp-stagger--2 {
+  transition-delay: 80ms;
+}
+.cp-motion-ready.is-hero-ready .cp-stagger--3 {
+  transition-delay: 140ms;
+}
+.cp-motion-ready.is-hero-ready .cp-stagger--4 {
+  transition-delay: 200ms;
+}
+.cp-motion-ready.is-hero-ready .cp-stagger--5 {
+  transition-delay: 260ms;
+}
+
+/* INTERACTIVE ARCHITECTURE INSPECTOR (DARK MATTE PANEL) */
+.cp-inspector {
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #0e2038;
   overflow: hidden;
+  box-shadow: 0 24px 48px -28px rgba(0, 0, 0, 0.55);
 }
 
-.cp-track-card__top {
+.cp-inspector__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 14px 20px;
-  background: #0b1f3a;
-  color: #ffffff;
+  background: #071324;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.cp-inspector__title {
   font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
 }
 
-.cp-track-card__label {
+.cp-inspector__stack {
+  font-size: 12px;
   font-weight: 600;
+  color: #5eead4;
 }
 
-.cp-track-card__meta {
-  color: #7dd3fc;
-  font-weight: 500;
-}
-
-.cp-track-tabs {
+.cp-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  padding: 12px 14px;
-  background: #f1f5f9;
-  border-bottom: 1px solid #e2e8f0;
+  gap: 8px;
+  padding: 12px 16px;
+  background: rgba(7, 19, 36, 0.5);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
-.cp-track-tab {
+.cp-tab {
   min-height: 44px;
   padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid transparent;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
   background: transparent;
-  color: #475569;
+  color: #cbd5e1;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition:
     background-color 150ms ease,
-    color 150ms ease,
-    border-color 150ms ease;
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
-.cp-track-tab:hover {
-  color: #0b1f3a;
-  background: rgba(255, 255, 255, 0.65);
+.cp-tab:hover {
+  border-color: rgba(45, 212, 191, 0.5);
+  color: #ffffff;
 }
 
-.cp-track-tab[aria-selected='true'] {
-  background: #ffffff;
-  color: #0058be;
-  border-color: #bfdbfe;
-  box-shadow: 0 4px 12px -6px rgba(0, 88, 190, 0.25);
-}
-
-.cp-track-body {
-  padding: 22px;
-}
-
-.cp-track-body__title {
-  margin: 0 0 10px;
-  font-size: 19px;
-  line-height: 1.3;
+.cp-tab[aria-selected='true'] {
+  background: #14b8a6;
+  border-color: #14b8a6;
+  color: #071324;
   font-weight: 700;
-  color: #0b1f3a;
 }
 
-.cp-track-body__summary {
-  margin: 0 0 16px;
-  font-size: 14.5px;
+.cp-inspector__body {
+  padding: 20px;
+}
+
+/* 3-Node Architecture Flow Schematic with subtle entry motion */
+.cp-arch-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.cp-arch-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  background: rgba(7, 19, 36, 0.65);
+  animation: cpNodeIn 300ms ease both;
+}
+
+.cp-arch-node:nth-child(2) {
+  animation-delay: 55ms;
+}
+
+.cp-arch-node:nth-child(3) {
+  animation-delay: 110ms;
+}
+
+@keyframes cpNodeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cp-arch-node__tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #5eead4;
+}
+
+.cp-arch-node__label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.3;
+}
+
+.cp-arch-node__detail {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.cp-arch-connector {
+  position: absolute;
+  top: 50%;
+  right: -11px;
+  width: 11px;
+  height: 2px;
+  background: #2dd4bf;
+  transform: translateY(-50%);
+}
+
+.cp-inspector__heading {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #ffffff;
+}
+
+.cp-inspector__summary {
+  margin: 0 0 14px;
+  font-size: 14px;
   line-height: 1.6;
-  color: #475569;
+  color: #cbd5e1;
 }
 
-.cp-track-list {
-  margin: 0 0 16px;
+.cp-dark-list {
+  margin: 0 0 14px;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: 13.5px;
-  color: #191c1e;
+  gap: 7px;
 }
 
-.cp-track-list li {
+.cp-dark-list li {
   position: relative;
-  padding-left: 20px;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #e2e8f0;
 }
 
-.cp-track-list li::before {
-  content: '\2713';
+.cp-dark-list li::before {
+  content: '✓';
   position: absolute;
   left: 0;
-  color: #0058be;
+  color: #2dd4bf;
   font-weight: 700;
 }
 
-.cp-track-proof {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
+.cp-inspector__ref {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(7, 19, 36, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
   font-size: 13px;
   line-height: 1.5;
-  color: #0c4a6e;
-  margin-bottom: 18px;
+  color: #e2e8f0;
 }
 
-.cp-track-foot {
+.cp-inspector__ref strong {
+  color: #5eead4;
+}
+
+.cp-inspector__foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding-top: 14px;
-  border-top: 1px solid #e6ebf0;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
 }
 
-.cp-track-stack {
+.cp-inspector__tech {
   font-size: 12.5px;
   font-weight: 600;
-  color: #475569;
+  color: #cbd5e1;
 }
 
-.cp-track-action {
-  min-height: 44px;
-  padding: 9px 16px;
-  border-radius: 10px;
-  border: 1px solid #0058be;
-  background: #0058be;
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-
-.cp-track-action:hover {
-  background: #004799;
-}
-
-/* Transitions */
-.cp-panel-enter-active,
-.cp-panel-leave-active {
+/* Panel swap transition */
+.cp-swap-enter-active,
+.cp-swap-leave-active {
   transition:
-    opacity 120ms ease,
-    transform 120ms ease;
+    opacity 130ms ease,
+    transform 130ms ease;
 }
 
-.cp-panel-enter-from {
+.cp-swap-enter-from {
   opacity: 0;
   transform: translateY(6px);
 }
 
-.cp-panel-leave-to {
+.cp-swap-leave-to {
   opacity: 0;
   transform: translateY(-4px);
 }
 
-/* Scroll reveal (MOTION 2) */
+/* SECTION SCROLL REVEAL (reliable threshold + staggered children) */
 .cp-motion-ready [data-reveal] {
   opacity: 0;
   transform: translateY(18px);
   transition:
-    opacity 420ms ease,
-    transform 420ms ease;
+    opacity 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cp-motion-ready [data-reveal].is-revealed {
@@ -1794,44 +2239,81 @@ onBeforeUnmount(() => {
   transform: translateY(0);
 }
 
-/* Shared Sections */
+.cp-motion-ready [data-reveal] .cp-ledger-row,
+.cp-motion-ready [data-reveal] .cp-career-row,
+.cp-motion-ready [data-reveal] .cp-process-step {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 400ms ease var(--row-delay, 0ms),
+    transform 400ms ease var(--row-delay, 0ms),
+    background-color 160ms ease;
+}
+
+.cp-motion-ready [data-reveal].is-revealed .cp-ledger-row,
+.cp-motion-ready [data-reveal].is-revealed .cp-career-row,
+.cp-motion-ready [data-reveal].is-revealed .cp-process-step {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* SHARED SECTION RHYTHM */
 .cp-section {
-  padding: 84px 0;
-  scroll-margin-top: 90px;
+  padding: 88px 0;
+  scroll-margin-top: 76px;
+}
+
+.cp-section--stone {
+  background: #f6f7f9;
 }
 
 .cp-section--white {
   background: #ffffff;
-  border-top: 1px solid #e6ebf0;
-  border-bottom: 1px solid #e6ebf0;
-}
-
-.cp-section--tint {
-  background: #f7f9fb;
 }
 
 .cp-section--navy {
-  background:
-    radial-gradient(50% 60% at 88% 18%, rgba(14, 165, 233, 0.2) 0%, transparent 65%), #0b1f3a;
+  background: #071324;
   color: #ffffff;
+  padding: 96px 0;
+}
+
+.cp-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f766e;
+}
+
+.cp-eyebrow--dark {
+  color: #2dd4bf;
+}
+
+.cp-eyebrow__line {
+  width: 22px;
+  height: 2px;
+  background: currentColor;
+  flex-shrink: 0;
 }
 
 .cp-h2 {
   margin: 0 0 14px;
-  font-size: clamp(26px, 3.2vw, 38px);
-  line-height: 1.18;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.16;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   color: #0b1f3a;
 }
 
-.cp-h2--light {
+.cp-h2--dark {
   color: #ffffff;
 }
 
 .cp-h3 {
   margin: 0 0 8px;
-  font-size: 18.5px;
+  font-size: 19px;
   line-height: 1.3;
   font-weight: 700;
   color: #0b1f3a;
@@ -1842,258 +2324,382 @@ onBeforeUnmount(() => {
   font-size: 15.5px;
   line-height: 1.65;
   color: #475569;
-  max-width: 60ch;
+  max-width: 56ch;
 }
 
-.cp-sub--light {
+.cp-sub--dark {
   color: #cbd5e1;
 }
 
-.cp-head-split {
+.cp-head-editorial {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 32px;
   align-items: end;
-  margin-bottom: 36px;
+  margin-bottom: 44px;
 }
 
-.cp-head-center {
-  text-align: center;
-  margin-bottom: 36px;
+/* SECTION 2: EDITORIAL HAIRLINE SERVICE LEDGER */
+.cp-ledger {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #cbd5e1;
 }
 
-.cp-head-center .cp-sub {
-  margin: 0 auto;
-}
-
-/* Services */
-.cp-service-grid {
+.cp-ledger-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  grid-template-columns: minmax(0, 0.42fr) minmax(0, 0.58fr);
+  gap: 32px;
+  padding: 32px 18px;
+  border-bottom: 1px solid #cbd5e1;
+  transition: background-color 160ms ease;
 }
 
-.cp-service-card {
+.cp-ledger-row:hover {
+  background: #ffffff;
+}
+
+.cp-ledger-row__index {
   display: flex;
   flex-direction: column;
-  padding: 28px;
-  border-radius: 16px;
-  border: 1px solid #d5dde5;
-  background: #f8fafc;
-  transition:
-    border-color 180ms ease,
-    transform 180ms ease;
+  align-items: flex-start;
+  gap: 10px;
 }
 
-.cp-service-card:hover {
-  border-color: #93c5fd;
-  transform: translateY(-2px);
-}
-
-.cp-service-card__head {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.cp-service-num {
+.cp-ledger-num {
   font-size: 13px;
   font-weight: 800;
-  color: #0058be;
+  color: #0f766e;
   font-variant-numeric: tabular-nums;
 }
 
-.cp-service-summary {
-  margin: 0 0 16px;
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: #475569;
+.cp-ledger-title {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.28;
+  font-weight: 700;
+  color: #0b1f3a;
 }
 
-.cp-check-list {
-  margin: 0 0 18px;
+.cp-ledger-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: #0f766e;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.cp-ledger-trigger:hover {
+  color: #0b1f3a;
+}
+
+.cp-ledger-summary {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #334155;
+}
+
+.cp-light-list {
+  margin: 0 0 14px;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: #191c1e;
 }
 
-.cp-check-list li {
+.cp-light-list li {
   position: relative;
-  padding-left: 20px;
-}
-
-.cp-check-list li::before {
-  content: '\2713';
-  position: absolute;
-  left: 0;
-  color: #0058be;
-  font-weight: 700;
-}
-
-.cp-proof-box {
-  margin: auto 0 0;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid #dce4ec;
-  font-size: 13px;
+  padding-left: 18px;
+  font-size: 14px;
   line-height: 1.55;
   color: #334155;
 }
 
-/* Engagement Models */
-.cp-engage-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
+.cp-light-list li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  color: #0f766e;
+  font-weight: 700;
 }
 
-.cp-engage-card {
-  display: flex;
-  flex-direction: column;
-  padding: 24px 20px;
-  border-radius: 16px;
-  border: 1px solid #d5dde5;
-  background: #ffffff;
-}
-
-.cp-engage-badge {
-  align-self: flex-start;
-  margin-bottom: 12px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #e0f2fe;
-  color: #0058be;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.cp-engage-fit {
-  margin: 0 0 16px;
+.cp-ledger-ref {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
   font-size: 13.5px;
   line-height: 1.55;
-  color: #475569;
+  color: #115e59;
 }
 
-.cp-engage-list {
-  flex: 1;
-  font-size: 13.5px;
+.cp-ledger-ref strong {
+  color: #0b1f3a;
 }
 
-/* Production Proof Band */
-.cp-prod-grid {
+/* SECTION 3: ASYMMETRIC ENGAGEMENT SELECTOR */
+.cp-split-engage {
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  gap: 40px;
+  grid-template-columns: minmax(0, 0.4fr) minmax(0, 0.6fr);
+  gap: 44px;
   align-items: start;
 }
 
-.cp-prod-actions {
+.cp-split-engage__aside {
+  position: sticky;
+  top: 96px;
+}
+
+.cp-aside-note {
+  margin-top: 22px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: #f6f7f9;
+  border: 1px solid #d5dde5;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #334155;
+}
+
+.cp-aside-note strong {
+  color: #0b1f3a;
+}
+
+.cp-engage-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cp-engage-row {
+  padding: 24px;
+  border-radius: 10px;
+  border: 1px solid #d5dde5;
+  background: #ffffff;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.cp-engage-row:hover {
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+
+.cp-engage-row.is-selected {
+  border-color: #0f766e;
+  box-shadow: 0 12px 28px -20px rgba(15, 118, 110, 0.45);
+}
+
+.cp-engage-row__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.cp-engage-code {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f766e;
+}
+
+.cp-engage-fit {
+  margin: 0 0 12px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+.cp-engage-points {
+  margin-bottom: 0;
+}
+
+/* SECTION 4: DEEP MIDNIGHT NAVY FLAGSHIP PROOF */
+.cp-proof-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 44px;
+  align-items: start;
+}
+
+.cp-proof-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 26px;
 }
 
-.cp-spec-list {
+.cp-proof-explorer {
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #0e2038;
+  overflow: hidden;
+}
+
+.cp-proof-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  background: rgba(7, 19, 36, 0.72);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.cp-proof-tab {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.cp-proof-tab:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.cp-proof-tab[aria-selected='true'] {
+  background: #14b8a6;
+  color: #071324;
+  font-weight: 700;
+}
+
+.cp-proof-panel {
+  padding: 24px;
+}
+
+.cp-proof-panel__title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.cp-proof-panel__summary {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #cbd5e1;
+}
+
+.cp-spec-dl {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
-.cp-spec-row {
-  padding: 18px 20px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+.cp-spec-item {
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: rgba(7, 19, 36, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.18);
 }
 
-.cp-spec-row dt {
-  font-size: 13px;
+.cp-spec-item dt {
+  font-size: 12.5px;
   font-weight: 700;
-  color: #7dd3fc;
-  margin-bottom: 6px;
+  color: #5eead4;
+  margin-bottom: 4px;
 }
 
-.cp-spec-row dd {
+.cp-spec-item dd {
   margin: 0;
-  font-size: 14.5px;
-  line-height: 1.58;
+  font-size: 14px;
+  line-height: 1.55;
   color: #e2e8f0;
 }
 
-/* Experience Table & Workflow */
-.cp-table-wrap {
-  overflow-x: auto;
-  border-radius: 16px;
-  border: 1px solid #d5dde5;
-  background: #ffffff;
+/* SECTION 5: RESPONSIVE CAREER LEDGER + 4-STEP PROCESS */
+.cp-career-list {
+  border-top: 1px solid #cbd5e1;
   margin-bottom: 44px;
 }
 
-.cp-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 14.5px;
+.cp-career-head,
+.cp-career-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.28fr) minmax(0, 0.28fr) minmax(0, 0.44fr);
+  gap: 20px;
+  align-items: baseline;
+  padding: 16px 14px;
+  border-bottom: 1px solid #d5dde5;
 }
 
-.cp-table th,
-.cp-table td {
-  padding: 15px 18px;
-  border-bottom: 1px solid #e6ebf0;
-  vertical-align: top;
-}
-
-.cp-table thead th {
-  background: #f8fafc;
-  font-size: 13px;
+.cp-career-head {
+  font-size: 12.5px;
   font-weight: 700;
   color: #475569;
+  background: #edf1f5;
 }
 
-.cp-table tbody th {
+.cp-career-row {
+  background: #ffffff;
+}
+
+.cp-career-row__sys {
+  margin: 0;
+  font-size: 14.5px;
   font-weight: 700;
   color: #0b1f3a;
-  white-space: nowrap;
 }
 
-.cp-table__role {
+.cp-career-row__role {
+  margin: 0;
+  font-size: 14px;
   font-weight: 600;
-  color: #0058be;
+  color: #0f766e;
 }
 
-.cp-table tbody tr:last-child th,
-.cp-table tbody tr:last-child td {
-  border-bottom: 0;
+.cp-career-row__scope {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #334155;
 }
 
-.cp-workflow {
-  padding: 30px;
-  border-radius: 16px;
+.cp-process {
+  padding: 32px;
+  border-radius: 12px;
+  background: #ffffff;
   border: 1px solid #d5dde5;
-  background: #f8fafc;
 }
 
-.cp-workflow__head {
+.cp-process__head {
   margin-bottom: 24px;
 }
 
-.cp-workflow__head p {
+.cp-process__head p {
   margin: 0;
-  font-size: 15px;
+  font-size: 14.5px;
   color: #475569;
-  max-width: 64ch;
 }
 
-.cp-workflow-grid {
+.cp-process-grid {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2102,127 +2708,152 @@ onBeforeUnmount(() => {
   gap: 18px;
 }
 
-.cp-wf-item {
-  padding: 18px;
-  border-radius: 12px;
-  background: #ffffff;
+.cp-process-step {
+  padding: 20px;
+  border-radius: 10px;
+  background: #f6f7f9;
   border: 1px solid #e2e8f0;
 }
 
-.cp-wf-num {
+.cp-process-num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 12px;
   border-radius: 8px;
   background: #0b1f3a;
-  color: #22d3ee;
-  font-size: 12px;
-  font-weight: 700;
-  margin-bottom: 12px;
+  color: #2dd4bf;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
-.cp-wf-item h4 {
+.cp-process-step h4 {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-size: 15.5px;
+  line-height: 1.35;
   font-weight: 700;
   color: #0b1f3a;
 }
 
-.cp-wf-item p {
+.cp-process-step p {
   margin: 0;
   font-size: 13.5px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: #475569;
 }
 
-/* FAQ */
+/* SECTION 6: SMOOTH ANIMATED FAQ ACCORDION */
 .cp-faq-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
-  gap: 36px;
+  grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr);
+  gap: 44px;
   align-items: start;
 }
 
-.cp-faq-aside {
-  position: sticky;
-  top: 100px;
-}
-
 .cp-faq-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  border-top: 1px solid #cbd5e1;
 }
 
 .cp-faq-item {
-  border-radius: 14px;
-  border: 1px solid #d5dde5;
-  background: #ffffff;
-}
-
-.cp-faq-item.is-open {
-  border-color: #0058be;
+  border-bottom: 1px solid #cbd5e1;
 }
 
 .cp-faq-btn {
+  width: 100%;
+  min-height: 60px;
+  padding: 18px 4px;
+  border: 0;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  width: 100%;
-  min-height: 54px;
-  padding: 16px 20px;
-  border: 0;
-  background: transparent;
-  color: #0b1f3a;
-  font-size: 15px;
-  font-weight: 600;
+  gap: 18px;
   text-align: left;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0b1f3a;
   cursor: pointer;
 }
 
-.cp-faq-icon {
-  font-size: 18px;
-  font-weight: 700;
-  color: #0058be;
+.cp-faq-btn:hover {
+  color: #0f766e;
+}
+
+.cp-faq-plus {
+  position: relative;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 
+.cp-faq-plus::before,
+.cp-faq-plus::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 2px;
+  background: #0f766e;
+  border-radius: 2px;
+  transition: transform 200ms ease;
+}
+
+.cp-faq-plus::after {
+  transform: rotate(90deg);
+}
+
+.cp-faq-item.is-open .cp-faq-plus::after {
+  transform: rotate(0deg);
+}
+
+.cp-faq-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms ease;
+}
+
+.cp-faq-item.is-open .cp-faq-collapse {
+  grid-template-rows: 1fr;
+}
+
 .cp-faq-body {
-  padding: 0 20px 18px;
+  overflow: hidden;
 }
 
 .cp-faq-body p {
   margin: 0;
+  padding: 0 4px 20px;
   font-size: 14.5px;
-  line-height: 1.65;
+  line-height: 1.68;
   color: #475569;
 }
 
-/* Contact & Legal */
+/* SECTION 7: BRIEF FORM & OFFICIAL LEGALITAS */
 .cp-contact-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-  gap: 36px;
+  grid-template-columns: minmax(0, 0.45fr) minmax(0, 0.55fr);
+  gap: 40px;
   align-items: start;
 }
 
 .cp-legal-card {
   margin: 24px 0 20px;
-  border-radius: 14px;
+  padding: 4px 18px;
+  border-radius: 10px;
+  background: #ffffff;
   border: 1px solid #d5dde5;
-  background: #f8fafc;
-  overflow: hidden;
 }
 
 .cp-legal-row {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
+  grid-template-columns: 112px minmax(0, 1fr);
   gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid #e6ebf0;
+  padding: 13px 0;
+  border-bottom: 1px solid #e2e8f0;
   font-size: 14px;
 }
 
@@ -2237,18 +2868,22 @@ onBeforeUnmount(() => {
 
 .cp-legal-row dd {
   margin: 0;
+  font-weight: 600;
   color: #0b1f3a;
-  font-weight: 500;
+  word-break: break-word;
 }
 
 .cp-legal-row a {
-  color: #0058be;
+  color: #0f766e;
   text-decoration: none;
-  font-weight: 600;
 }
 
 .cp-legal-row a:hover {
   text-decoration: underline;
+}
+
+.cp-tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 .cp-legal-actions {
@@ -2257,13 +2892,11 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
-/* Brief Form Card */
 .cp-form-card {
-  padding: 28px;
-  border-radius: 16px;
-  border: 1px solid #d5dde5;
+  padding: 30px;
+  border-radius: 12px;
   background: #ffffff;
-  box-shadow: 0 18px 36px -20px rgba(11, 31, 58, 0.14);
+  border: 1px solid #d5dde5;
 }
 
 .cp-form {
@@ -2278,6 +2911,7 @@ onBeforeUnmount(() => {
   width: 1px;
   height: 1px;
   opacity: 0;
+  pointer-events: none;
 }
 
 .cp-form-row {
@@ -2290,8 +2924,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: #0b1f3a;
 }
@@ -2300,22 +2933,32 @@ onBeforeUnmount(() => {
 .cp-field select,
 .cp-field textarea {
   width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 11px 13px;
+  border-radius: 8px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  color: #191c1e;
+  color: #0b1f3a;
   font: inherit;
   font-size: 14px;
   font-weight: 400;
+  transition: border-color 150ms ease;
+}
+
+.cp-field input:focus,
+.cp-field select:focus,
+.cp-field textarea:focus {
+  border-color: #0f766e;
 }
 
 .cp-field textarea {
-  min-height: 100px;
   resize: vertical;
+  min-height: 108px;
+}
+
+.cp-err {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b91c1c;
 }
 
 .cp-consent {
@@ -2323,56 +2966,54 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   gap: 10px;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: #475569;
   cursor: pointer;
 }
 
 .cp-consent input {
+  margin-top: 3px;
   width: 18px;
   height: 18px;
-  margin-top: 2px;
   flex-shrink: 0;
+  accent-color: #0f766e;
 }
 
 .cp-consent a {
-  color: #0058be;
-  text-decoration: underline;
+  color: #0f766e;
+  font-weight: 600;
 }
 
-.cp-err {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: #b91c1c;
-}
-
-.cp-alert {
+.cp-submit-error {
   padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid #fecaca;
+  border-radius: 8px;
   background: #fef2f2;
-  color: #b91c1c;
+  border: 1px solid #fecaca;
   font-size: 13.5px;
+  color: #991b1b;
 }
 
-.cp-alert p {
+.cp-submit-error p {
   margin: 0 0 6px;
 }
 
-.cp-alert a {
-  color: #0058be;
-  font-weight: 600;
-  text-decoration: underline;
+.cp-submit-error a {
+  color: #0f766e;
+  font-weight: 700;
+}
+
+.cp-success {
+  padding: 10px 4px;
 }
 
 .cp-success h3 {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   font-size: 20px;
   color: #0b1f3a;
 }
 
 .cp-success p {
-  margin: 0 0 18px;
+  margin: 0 0 20px;
   font-size: 14.5px;
   line-height: 1.6;
   color: #475569;
@@ -2384,111 +3025,40 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
-/* Buttons */
-.cp-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 46px;
-  padding: 11px 20px;
-  border-radius: 10px;
-  font-size: 14.5px;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease;
-}
-
-.cp-btn--full {
-  width: 100%;
-}
-
-.cp-btn--primary {
-  border: 1px solid #0058be;
-  background: #0058be;
-  color: #ffffff;
-}
-
-.cp-btn--primary:hover:not(:disabled) {
-  background: #004799;
-}
-
-.cp-btn--outline {
-  border: 1px solid #0b1f3a;
-  background: #ffffff;
-  color: #0b1f3a;
-}
-
-.cp-btn--outline:hover:not(:disabled) {
-  background: #edf2f7;
-}
-
-.cp-btn--mint {
-  border: 1px solid #2dd4bf;
-  background: #2dd4bf;
-  color: #071529;
-}
-
-.cp-btn--mint:hover {
-  background: #14b8a6;
-}
-
-.cp-btn--ghost-dark {
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: transparent;
-  color: #ffffff;
-}
-
-.cp-btn--ghost-dark:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.cp-btn:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-/* Footer */
+/* CORPORATE FOOTER */
 .cp-footer {
-  background: #071529;
+  background: #060f1d;
   color: #cbd5e1;
-  padding: 56px 0;
+  padding: 64px 0 48px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .cp-footer__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 0.7fr));
-  gap: 32px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.75fr) minmax(0, 0.75fr);
+  gap: 40px;
 }
 
 .cp-footer__logo-row {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
   margin-bottom: 12px;
+  color: #ffffff;
   font-size: 16px;
   font-weight: 700;
-  color: #ffffff;
-}
-
-.cp-footer__logo {
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
 }
 
 .cp-footer__desc {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
+  max-width: 44ch;
   font-size: 14px;
-  line-height: 1.6;
-  color: #cbd5e1;
-  max-width: 46ch;
+  line-height: 1.65;
+  color: #94a3b8;
 }
 
 .cp-footer__contacts {
-  margin: 0 0 16px;
+  margin: 0 0 18px;
   padding: 0;
   list-style: none;
   display: flex;
@@ -2497,28 +3067,25 @@ onBeforeUnmount(() => {
 }
 
 .cp-footer__contacts a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  font-size: 14px;
-  font-weight: 500;
   color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 600;
   text-decoration: none;
 }
 
 .cp-footer__contacts a:hover {
-  color: #ffffff;
+  color: #2dd4bf;
   text-decoration: underline;
 }
 
 .cp-footer__copy {
   margin: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   color: #94a3b8;
 }
 
 .cp-footer__col-title {
-  margin: 0 0 10px;
+  margin: 0 0 14px;
   font-size: 13.5px;
   font-weight: 700;
   color: #ffffff;
@@ -2530,106 +3097,134 @@ onBeforeUnmount(() => {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
 .cp-footer__col a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  font-size: 14px;
   color: #cbd5e1;
+  font-size: 14px;
   text-decoration: none;
 }
 
 .cp-footer__col a:hover {
-  color: #ffffff;
-  text-decoration: underline;
+  color: #2dd4bf;
 }
 
-/* Focus rings (R-32) */
-.cp-brand:focus-visible,
-.cp-nav__link:focus-visible,
-.cp-nav__cta:focus-visible,
-.cp-menu-btn:focus-visible,
-.cp-track-tab:focus-visible,
-.cp-track-action:focus-visible,
-.cp-faq-btn:focus-visible,
-.cp-btn:focus-visible,
-.cp-field input:focus-visible,
-.cp-field select:focus-visible,
-.cp-field textarea:focus-visible,
-.cp-footer a:focus-visible {
-  outline: 2px solid #0058be;
-  outline-offset: 2px;
-}
-
-.cp-footer a:focus-visible,
-.cp-btn--ghost-dark:focus-visible,
-.cp-btn--mint:focus-visible {
-  outline-color: #22d3ee;
-}
-
-/* Responsive */
-@media (max-width: 1080px) {
-  .cp-engage-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .cp-workflow-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 960px) {
+/* BREAKPOINTS: intentional mobile & tablet reflow (antislop-layoutmobile) */
+@media (max-width: 1040px) {
   .cp-hero__grid,
-  .cp-head-split,
-  .cp-prod-grid,
+  .cp-head-editorial,
+  .cp-split-engage,
+  .cp-proof-grid,
   .cp-faq-grid,
   .cp-contact-grid {
     grid-template-columns: 1fr;
+    gap: 28px;
   }
 
-  .cp-faq-aside {
+  .cp-split-engage__aside {
     position: static;
   }
 
-  .cp-service-grid {
+  .cp-ledger-row {
     grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 26px 8px;
+  }
+
+  .cp-process-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cp-footer__grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
   }
 }
 
-@media (max-width: 880px) {
-  .cp-nav__links,
-  .cp-nav__actions {
+@media (max-width: 860px) {
+  .cp-nav-links,
+  .cp-nav-actions {
     display: none;
   }
 
   .cp-menu-btn {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  }
+
+  .cp-career-head {
+    display: none;
+  }
+
+  .cp-career-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 18px 16px;
   }
 }
 
 @media (max-width: 640px) {
   .cp-container {
-    padding: 0 16px;
+    padding: 0 18px;
+  }
+
+  .cp-topbar__inner {
+    min-height: 60px;
   }
 
   .cp-hero {
-    padding: 36px 0 56px;
+    padding: 36px 0 48px;
   }
 
-  .cp-section {
+  .cp-hero__ctas {
+    flex-direction: column;
+  }
+
+  .cp-hero__ctas .cp-btn {
+    width: 100%;
+  }
+
+  .cp-meta-strip {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .cp-arch-flow {
+    grid-template-columns: 1fr;
+  }
+
+  .cp-arch-connector {
+    display: none;
+  }
+
+  .cp-proof-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .cp-section,
+  .cp-section--navy {
     padding: 56px 0;
   }
 
-  .cp-engage-grid,
-  .cp-workflow-grid,
-  .cp-form-row,
-  .cp-footer__grid {
+  .cp-engage-row__top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cp-process {
+    padding: 20px;
+  }
+
+  .cp-process-grid {
     grid-template-columns: 1fr;
+  }
+
+  .cp-form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .cp-form-card {
+    padding: 20px;
   }
 
   .cp-legal-row {
@@ -2637,22 +3232,35 @@ onBeforeUnmount(() => {
     gap: 4px;
   }
 
-  .cp-form-card,
-  .cp-workflow,
-  .cp-service-card {
-    padding: 20px;
+  .cp-legal-actions {
+    flex-direction: column;
+  }
+
+  .cp-legal-actions .cp-btn {
+    width: 100%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cp-motion-ready [data-reveal] {
+  .cp-motion-ready .cp-stagger,
+  .cp-motion-ready [data-reveal],
+  .cp-motion-ready [data-reveal] .cp-ledger-row,
+  .cp-motion-ready [data-reveal] .cp-career-row,
+  .cp-motion-ready [data-reveal] .cp-process-step {
     opacity: 1;
     transform: none;
     transition: none;
   }
 
-  .cp-panel-enter-active,
-  .cp-panel-leave-active {
+  .cp-arch-node {
+    animation: none;
+  }
+
+  .cp-swap-enter-active,
+  .cp-swap-leave-active,
+  .cp-drawer-enter-active,
+  .cp-drawer-leave-active,
+  .cp-faq-collapse {
     transition: none;
   }
 }

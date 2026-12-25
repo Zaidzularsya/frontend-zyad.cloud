@@ -4,19 +4,30 @@ import { fileURLToPath, URL } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+
+function resolveSiteOrigin(apiBaseUrl?: string): string {
+  if (!apiBaseUrl) return 'https://zyad.cloud'
+  try {
+    const parsed = new URL(apiBaseUrl)
+    const labels = parsed.hostname.split('.')
+    const apex =
+      labels.length > 2 && labels[0] === 'api' ? labels.slice(1).join('.') : parsed.hostname
+    const portPart = parsed.port ? `:${parsed.port}` : ''
+    return `${parsed.protocol}//${apex}${portPart}`
+  } catch {
+    return 'https://zyad.cloud'
+  }
+}
 
 /**
- * Generates dist/perusahaan-seo.html from the built dist/index.html with dedicated
+ * Generates dist/perusahaan-seo.html from the built dist/index.html with host-aware
  * Open Graph, Twitter Card, canonical, and ProfessionalService JSON-LD metadata for
- * https://zyad.cloud/perusahaan so non-JS link preview crawlers (WhatsApp, LinkedIn,
- * Telegram, X, Slack) render the IT Solution card & og-perusahaan.png accurately.
- *
- * Named perusahaan-seo.html (not perusahaan/index.html) so tenant domains using
- * try_files $uri $uri/ /index.html are never affected; apex nginx maps
- * location = /perusahaan on zyad.cloud to /perusahaan-seo.html.
+ * /perusahaan so non-JS link preview crawlers (Threads, WhatsApp, LinkedIn, Telegram, X)
+ * always load og-perusahaan.png from the active environment host (zyad.online on DEV,
+ * zyad.cloud on Prod).
  */
-function emitPerusahaanSeoHtml(): Plugin {
+function emitPerusahaanSeoHtml(siteOrigin: string): Plugin {
   let outDir = 'dist'
   return {
     name: 'emit-perusahaan-seo-html',
@@ -36,21 +47,22 @@ function emitPerusahaanSeoHtml(): Plugin {
       const title =
         'Jasa IT Solution, System Development &amp; Arsitektur Sistem | PT Zyad Technovation Indonesia'
       const desc =
-        'PT Zyad Technovation Indonesia (NIB 1707240085533) melayani jasa IT solution, pengembangan sistem custom, arsitektur sistem, integrasi API, DevOps, dan freelance fullstack engineer (Go, Vue 3, PostgreSQL).'
-      const ogImage = 'https://zyad.cloud/branding/og-perusahaan.png'
+        'PT Zyad Technovation Indonesia (NIB 1707240085533) melayani jasa IT solution, pengembangan sistem custom, arsitektur sistem, integrasi API, DevOps, dan freelance senior fullstack engineer (Go, Vue 3, PostgreSQL).'
+      const ogImage = `${siteOrigin}/branding/og-perusahaan.png`
+      const logoUrl = `${siteOrigin}/branding/zyad-logo-dark.svg`
       const ogAlt =
         'PT Zyad Technovation Indonesia - Jasa IT Solution, System Development, dan Arsitektur Sistem'
-      const canonical = 'https://zyad.cloud/perusahaan'
+      const canonical = `${siteOrigin}/perusahaan`
 
       const jsonLd = JSON.stringify({
         '@context': 'https://schema.org',
         '@type': 'ProfessionalService',
-        '@id': 'https://zyad.cloud/perusahaan#service',
+        '@id': `${canonical}#service`,
         name: 'PT Zyad Technovation Indonesia',
         alternateName: 'Zyad Technovation',
         url: canonical,
         image: ogImage,
-        logo: 'https://zyad.cloud/branding/zyad-logo-dark.svg',
+        logo: logoUrl,
         description: desc,
         email: 'yulianto@zyad.cloud',
         telephone: '+62-896-5614-4397',
@@ -100,7 +112,7 @@ function emitPerusahaanSeoHtml(): Plugin {
         )
         .replace(
           /<meta\s+property="og:image"\s+content="[^"]*"\s*\/>/,
-          `<meta property="og:image" content="${ogImage}" />`,
+          `<meta property="og:image" content="${ogImage}" />\n    <meta property="og:image:secure_url" content="${ogImage}" />\n    <meta property="og:image:type" content="image/png" />`,
         )
         .replace(
           /<meta\s+property="og:image:alt"[\s\S]*?\/>/,
@@ -128,38 +140,44 @@ function emitPerusahaanSeoHtml(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [vue(), tailwindcss(), emitPerusahaanSeoHtml()],
-  build: {
-    // grapesjs (with backbone + codemirror + underscore) is ~1.1MB minified and
-    // lands in its own chunk, loaded only on the authenticated builder route.
-    chunkSizeWarningLimit: 1200,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          three: ['three'],
-          grapesjs: ['grapesjs', 'grapesjs-blocks-basic'],
+export default defineConfig(({ mode }) => {
+  const loaded = loadEnv(mode, process.cwd(), 'VITE_')
+  const apiBase = process.env.VITE_API_BASE_URL || loaded.VITE_API_BASE_URL
+  const siteOrigin = resolveSiteOrigin(apiBase)
+
+  return {
+    plugins: [vue(), tailwindcss(), emitPerusahaanSeoHtml(siteOrigin)],
+    build: {
+      // grapesjs (with backbone + codemirror + underscore) is ~1.1MB minified and
+      // lands in its own chunk, loaded only on the authenticated builder route.
+      chunkSizeWarningLimit: 1200,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            three: ['three'],
+            grapesjs: ['grapesjs', 'grapesjs-blocks-basic'],
+          },
         },
       },
     },
-  },
-  // Pre-bundle ApexCharts' core + sub-entries together so the chart types
-  // register on the same instance in dev (see LeadGrowthChart.vue).
-  optimizeDeps: {
-    include: ['apexcharts/core', 'apexcharts/area', 'apexcharts/bar'],
-  },
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    // Pre-bundle ApexCharts' core + sub-entries together so the chart types
+    // register on the same instance in dev (see LeadGrowthChart.vue).
+    optimizeDeps: {
+      include: ['apexcharts/core', 'apexcharts/area', 'apexcharts/bar'],
     },
-  },
-  server: {
-    port: 5173,
-    allowedHosts: ['.zyad.test', 'localhost', '127.0.0.1'],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
+    },
+    server: {
+      port: 5173,
+      allowedHosts: ['.zyad.test', 'localhost', '127.0.0.1'],
 
-    hmr: {
-      host: 'app.zyad.test',
-      protocol: 'ws',
+      hmr: {
+        host: 'app.zyad.test',
+        protocol: 'ws',
+      },
     },
-  },
+  }
 })
