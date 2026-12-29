@@ -1,22 +1,33 @@
 import type { Component } from 'vue'
 import {
+  Award,
   Bell,
+  BookOpen,
+  Briefcase,
   Building2,
   Calculator,
+  CalendarClock,
+  CalendarRange,
+  CheckCircle2,
+  CheckSquare,
   CreditCard,
   ClipboardList,
   FileClock,
   FileSignature,
   FileText,
   Flag,
+  FolderKanban,
   Globe,
+  GraduationCap,
   HardDrive,
+  History,
   Inbox,
   Layers3,
   LayoutTemplate,
   Landmark,
   LayoutDashboard,
   Magnet,
+  MessageSquare,
   Network,
   Package,
   Receipt,
@@ -27,10 +38,13 @@ import {
   Settings,
   ShieldCheck,
   ShieldOff,
+  Sparkles,
+  UserRound,
   Users,
   UsersRound,
   Wallet,
   Waypoints,
+  Wrench,
   Mail,
   MessageCircle,
   Settings2,
@@ -62,6 +76,10 @@ export interface MenuItem {
   feature?: string | string[]
   // Which live counter the sidebar shows as a badge next to the label.
   badge?: SidebarBadgeKey
+  // Talent portal: item depends on currently selected batch in header switcher.
+  batchScoped?: boolean
+  // Talent portal: highlights and launches the streamlined re-enrollment flow.
+  reenrollAction?: boolean
 }
 
 export interface MenuChildItem {
@@ -129,6 +147,25 @@ export const platformMenuGroups: MenuGroup[] = [
         icon: FileClock,
         description: 'Riwayat aktivitas admin & perubahan data di seluruh platform.',
         permission: 'audit.read',
+      },
+    ],
+  },
+  {
+    label: 'Talent & Bootcamp',
+    items: [
+      {
+        label: 'Pendaftar Talent',
+        route: 'platform-talent-applications',
+        icon: GraduationCap,
+        description: 'Tinjau pendaftar bootcamp, harapan rate freelance, dan status seleksi.',
+        permission: 'platform.talent.read',
+      },
+      {
+        label: 'Batch Bootcamp',
+        route: 'platform-talent-batches',
+        icon: CalendarRange,
+        description: 'Kelola pembukaan pendaftaran dan kuota batch Zero to Project.',
+        permission: 'platform.talent.read',
       },
     ],
   },
@@ -613,6 +650,137 @@ export const customerMenuGroups: MenuGroup[] = [
         feature: 'receivable.enabled',
         icon: Settings2,
         permission: 'invoice.read',
+      },
+    ],
+  },
+]
+
+export const talentMenuGroups: MenuGroup[] = [
+  {
+    label: 'Ringkasan',
+    items: [
+      {
+        label: 'Dashboard Bootcamp',
+        route: 'talent-dashboard',
+        icon: LayoutDashboard,
+        description: 'Ringkasan status batch aktif, riwayat, dan batch terbuka.',
+      },
+    ],
+  },
+  {
+    label: 'Program Bootcamp',
+    items: [
+      {
+        label: 'Status Pendaftaran',
+        route: 'talent-status',
+        icon: CheckCircle2,
+        batchScoped: true,
+        description: 'Peta tahapan bootcamp, onboarding kondisional, materi, dan tugas.',
+      },
+      {
+        label: 'Kurikulum & Materi',
+        route: 'talent-curriculum',
+        icon: BookOpen,
+        batchScoped: true,
+        description: 'Modul pembelajaran 8 minggu fondasi hingga proyek tim.',
+      },
+      {
+        label: 'Jadwal & Sesi Live',
+        route: 'talent-schedule',
+        icon: CalendarClock,
+        batchScoped: true,
+        description: 'Agenda sesi mentoring, review progres, dan asesmen.',
+      },
+      {
+        label: 'Tugas & Proyek',
+        route: 'talent-tasks',
+        icon: Layers3,
+        batchScoped: true,
+        description: 'Pengumpulan tugas modul, asesmen, dan proyek internal pertama.',
+      },
+      {
+        label: 'Presensi',
+        route: 'talent-attendance',
+        icon: CheckSquare,
+        batchScoped: true,
+        description: 'Rekap kehadiran sesi live dan progres modul mingguan.',
+      },
+      {
+        label: 'Forum & Pengumuman',
+        route: 'talent-forum',
+        icon: MessageSquare,
+        batchScoped: true,
+        description: 'Pengumuman resmi batch dan ruang diskusi peserta.',
+      },
+      {
+        label: 'Riwayat & Evaluasi Batch',
+        route: 'talent-history',
+        icon: History,
+        description: 'Arsip batch sebelumnya, catatan evaluasi, dan checklist perbaikan.',
+      },
+      {
+        label: 'Daftar Batch Berikutnya',
+        icon: Sparkles,
+        reenrollAction: true,
+        description: 'Daftar ke periode batch baru memakai Profil Master tanpa daftar ulang.',
+      },
+    ],
+  },
+  {
+    label: 'Karier & Proyek Freelance',
+    items: [
+      {
+        label: 'Portofolio Talent',
+        route: 'talent-portfolio',
+        icon: FolderKanban,
+        description: 'Kumpulan studi kasus dan artefak proyek lulus QA.',
+      },
+      {
+        label: 'Proyek Tersedia',
+        route: 'talent-projects',
+        icon: Briefcase,
+        description: 'Kesempatan proyek internal dan klien bagi lulusan Talent Pool.',
+      },
+      {
+        label: 'Riwayat Proyek & Kontrak',
+        route: 'talent-contracts',
+        icon: FileSignature,
+        description: 'Catatan penugasan freelance, hasil QA, dan kontrak.',
+      },
+      {
+        label: 'Sertifikat Kelulusan',
+        route: 'talent-certificates',
+        icon: Award,
+        description: 'Sertifikat resmi penyelesaian Bootcamp Zero to Project.',
+      },
+    ],
+  },
+  {
+    label: 'Profil Talent',
+    items: [
+      {
+        label: 'Data Diri & Kontak',
+        route: 'talent-profile',
+        icon: UserRound,
+        description: 'Profil master identitas, WhatsApp aktif, dan domisili.',
+      },
+      {
+        label: 'Keahlian & Tools',
+        route: 'talent-skills',
+        icon: Wrench,
+        description: 'Profil kompetensi peran Solution Engineer & QA.',
+      },
+      {
+        label: 'Rate Freelance',
+        route: 'talent-rate',
+        icon: Wallet,
+        description: 'Atur harapan rate per proyek, per minggu, atau per bulan.',
+      },
+      {
+        label: 'Rekening & Pembayaran',
+        route: 'talent-payout',
+        icon: CreditCard,
+        description: 'Rekening pencairan proyek freelance lulus QA.',
       },
     ],
   },

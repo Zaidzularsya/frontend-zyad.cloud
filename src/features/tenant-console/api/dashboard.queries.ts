@@ -42,8 +42,8 @@ function useTenantGate(
   extra: () => boolean = () => true,
 ) {
   const auth = useAuthStore()
-  const entitlementSummary = useEntitlementSummaryQuery()
-  const isFeatureHidden = useHiddenFeatures()
+  const entitlementSummary = useEntitlementSummaryQuery(extra)
+  const isFeatureHidden = useHiddenFeatures(extra)
   return computed(() => {
     if (!extra()) return false
     if (permission !== null && !auth.can(permission)) return false

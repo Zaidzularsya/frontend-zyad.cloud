@@ -27,6 +27,12 @@ export const regionsApi = {
         params: { q, level: 'district', limit: options.limit ?? 20 },
       })
       .then((response) => response.data.data),
+  searchRegencies: (q: string, options: { limit?: number } = {}) =>
+    http
+      .get<RegionListResponse>('/public/regions/search', {
+        params: { q, level: 'regency', limit: options.limit ?? 20 },
+      })
+      .then((response) => response.data.data),
 }
 
 // "Cikarang Utara — Kabupaten Bekasi, Jawa Barat"

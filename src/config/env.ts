@@ -21,3 +21,9 @@ export const platformHost = (() => {
   const labels = apiHost.split('.')
   return labels.length > 2 && labels[0] === 'api' ? labels.slice(1).join('.') : apiHost
 })()
+
+export const talentHost = `talent.${platformHost}`
+
+export function isTalentHost(hostname: string = window.location.hostname): boolean {
+  return hostname.toLowerCase() === talentHost.toLowerCase()
+}

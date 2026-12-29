@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
-import { env } from '@/config/env'
+import { env, isTalentHost } from '@/config/env'
 import { clearDynamicJsonLd, setRobotsMeta } from '@/composables/usePageSeo'
 import { platformRoutePermissions } from '@/config/menu'
 import { buildCrmRoutes } from '@/features/crm/config/crm-routes'
@@ -194,6 +194,15 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Jasa IT Solution, System Development & Arsitektur Sistem' },
       },
       {
+        path: 'bootcamp',
+        name: 'bootcamp-landing',
+        component: () => import('@/features/talent/pages/TalentBootcampLandingPage.vue'),
+        meta: {
+          title: 'Bootcamp Zero to Project: Freelance Solution Engineering',
+          ownHeader: true,
+        },
+      },
+      {
         path: ':slug',
         name: 'public-landing-page',
         component: () => import('@/features/landing/renderer/pages/DynamicLandingPage.vue'),
@@ -204,9 +213,161 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/app',
     component: () => import('@/layouts/DashboardLayout.vue'),
-    redirect: { name: 'dashboard' },
+    redirect: () => (isTalentHost() ? { name: 'talent-status' } : { name: 'dashboard' }),
     meta: { requiresAuth: true, requiresTenant: true },
     children: [
+      {
+        path: 'talent',
+        redirect: { name: 'talent-dashboard' },
+        meta: { requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/dashboard',
+        name: 'talent-dashboard',
+        component: () => import('@/features/talent/pages/TalentDashboardPage.vue'),
+        meta: { title: 'Dashboard Bootcamp', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/onboarding',
+        name: 'talent-onboarding',
+        component: () => import('@/features/talent/pages/TalentOnboardingPage.vue'),
+        meta: {
+          title: 'Onboarding Talent',
+          menu: 'talent-status',
+          requiresTenant: false,
+          talentArea: true,
+        },
+      },
+      {
+        path: 'talent/status',
+        name: 'talent-status',
+        component: () => import('@/features/talent/pages/TalentStatusPage.vue'),
+        meta: { title: 'Status Pendaftaran', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/curriculum',
+        name: 'talent-curriculum',
+        component: () => import('@/features/talent/pages/TalentCurriculumPage.vue'),
+        meta: { title: 'Kurikulum & Materi', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/schedule',
+        name: 'talent-schedule',
+        component: () => import('@/features/talent/pages/TalentSchedulePage.vue'),
+        meta: { title: 'Jadwal & Timeline', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/tasks',
+        name: 'talent-tasks',
+        component: () => import('@/features/talent/pages/TalentTasksPage.vue'),
+        meta: { title: 'Tugas & Proyek', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/tasks/:taskId',
+        name: 'talent-task-detail',
+        component: () => import('@/features/talent/pages/TalentTaskDetailPage.vue'),
+        meta: {
+          title: 'Detail Tugas & Proyek',
+          menu: 'talent-tasks',
+          requiresTenant: false,
+          talentArea: true,
+        },
+      },
+      {
+        path: 'talent/attendance',
+        name: 'talent-attendance',
+        component: () => import('@/features/talent/pages/TalentAttendancePage.vue'),
+        meta: { title: 'Presensi', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/forum',
+        name: 'talent-forum',
+        component: () => import('@/features/talent/pages/TalentForumPage.vue'),
+        meta: { title: 'Forum & Pengumuman', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/history',
+        name: 'talent-history',
+        component: () => import('@/features/talent/pages/TalentHistoryPage.vue'),
+        meta: { title: 'Riwayat & Evaluasi Batch', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/reenroll/:batchId',
+        name: 'talent-reenroll',
+        component: () => import('@/features/talent/pages/TalentReenrollPage.vue'),
+        meta: {
+          title: 'Daftar Batch Berikutnya',
+          menu: 'talent-history',
+          requiresTenant: false,
+          talentArea: true,
+        },
+      },
+      {
+        path: 'talent/portfolio',
+        name: 'talent-portfolio',
+        component: () => import('@/features/talent/pages/TalentPortfolioPage.vue'),
+        meta: { title: 'Portofolio Talent', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/projects',
+        name: 'talent-projects',
+        component: () => import('@/features/talent/pages/TalentProjectsPage.vue'),
+        meta: { title: 'Proyek Tersedia', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/contracts',
+        name: 'talent-contracts',
+        component: () => import('@/features/talent/pages/TalentContractsPage.vue'),
+        meta: { title: 'Riwayat Proyek & Kontrak', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/certificates',
+        name: 'talent-certificates',
+        component: () => import('@/features/talent/pages/TalentCertificatesPage.vue'),
+        meta: { title: 'Sertifikat Kelulusan', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/profile',
+        name: 'talent-profile',
+        component: () => import('@/features/talent/pages/TalentMasterProfilePage.vue'),
+        meta: { title: 'Data Diri & Kontak', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/skills',
+        name: 'talent-skills',
+        component: () => import('@/features/talent/pages/TalentSkillsPage.vue'),
+        meta: { title: 'Keahlian & Tools', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/rate',
+        name: 'talent-rate',
+        component: () => import('@/features/talent/pages/TalentRatePage.vue'),
+        meta: { title: 'Harapan Rate Freelance', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/payout',
+        name: 'talent-payout',
+        component: () => import('@/features/talent/pages/TalentPayoutPage.vue'),
+        meta: { title: 'Rekening & Pembayaran', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/help',
+        name: 'talent-help',
+        component: () => import('@/features/talent/pages/TalentWorkspaceModulePage.vue'),
+        meta: { title: 'Pusat Bantuan / FAQ', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/support',
+        name: 'talent-support',
+        component: () => import('@/features/talent/pages/TalentWorkspaceModulePage.vue'),
+        meta: { title: 'Hubungi Support / Mentor', requiresTenant: false, talentArea: true },
+      },
+      {
+        path: 'talent/account',
+        name: 'talent-account',
+        component: () => import('@/features/talent/pages/TalentAccountPage.vue'),
+        meta: { title: 'Akun & Privasi', requiresTenant: false, talentArea: true },
+      },
       {
         path: 'profile',
         name: 'profile',
@@ -603,6 +764,18 @@ const routes: RouteRecordRaw[] = [
         name: 'platform-social-moderation',
         component: () => import('@/features/social-moderation/pages/SocialModerationPage.vue'),
         meta: { title: 'Moderasi Sosial', permissions: ['platform.social.moderate'] },
+      },
+      {
+        path: 'talent/applications',
+        name: 'platform-talent-applications',
+        component: () => import('@/features/talent/pages/PlatformTalentApplicationsPage.vue'),
+        meta: { title: 'Pendaftar Talent', permissions: ['platform.talent.read'] },
+      },
+      {
+        path: 'talent/batches',
+        name: 'platform-talent-batches',
+        component: () => import('@/features/talent/pages/PlatformTalentBatchesPage.vue'),
+        meta: { title: 'Batch Bootcamp', permissions: ['platform.talent.read'] },
       },
       {
         path: 'finance',

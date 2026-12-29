@@ -7,6 +7,7 @@ import { z } from 'zod'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import TextField from '@/components/form/TextField.vue'
+import { isTalentHost } from '@/config/env'
 import BrandLogo from '@/features/branding/components/BrandLogo.vue'
 import { useGoogleSignIn } from '@/features/auth/composables/useGoogleSignIn'
 import { resolvePostLoginRedirect } from '@/features/auth/utils/post-login-redirect'
@@ -49,10 +50,18 @@ const onSubmit = handleSubmit(async (values) => {
   }
 })
 
+const onTalentSubdomain = isTalentHost()
+
 const { googleEnabled, googleError, isGoogleSubmitting } = useGoogleSignIn({
   buttonRef: googleButton,
-  text: 'signin_with',
-  redirectPath: () => (typeof route.query.redirect === 'string' ? route.query.redirect : undefined),
+  text: onTalentSubdomain ? 'continue_with' : 'signin_with',
+  intent: () => (onTalentSubdomain ? 'social' : undefined),
+  redirectPath: () =>
+    typeof route.query.redirect === 'string'
+      ? route.query.redirect
+      : onTalentSubdomain
+        ? '/app/talent/status'
+        : undefined,
 })
 </script>
 
@@ -60,8 +69,16 @@ const { googleEnabled, googleError, isGoogleSubmitting } = useGoogleSignIn({
   <div class="w-full max-w-md">
     <div class="mb-8">
       <BrandLogo class="mb-5 h-10" />
-      <h1 class="text-3xl font-bold">Masuk ke workspace</h1>
-      <p class="mt-2 text-sm text-gray-500">Gunakan akun organisasi Zyad Cloud Anda.</p>
+      <h1 class="text-3xl font-bold">
+        {{ onTalentSubdomain ? 'Masuk Portal Talent' : 'Masuk ke workspace' }}
+      </h1>
+      <p class="mt-2 text-sm text-gray-500">
+        {{
+          onTalentSubdomain
+            ? 'Gunakan akun Google untuk pendaftaran bootcamp, atau akun Super Admin.'
+            : 'Gunakan akun organisasi Zyad Cloud Anda.'
+        }}
+      </p>
     </div>
 
     <p
