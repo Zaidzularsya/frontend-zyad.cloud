@@ -1,12 +1,24 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
+import { isTalentHost } from '@/config/env'
 import EmailComposeDock from '@/features/email/components/EmailComposeDock.vue'
+import TalentReenrollModal from '@/features/talent/components/TalentReenrollModal.vue'
 import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
 
 const app = useAppStore()
 const auth = useAuthStore()
+const route = useRoute()
+
+const isTalentMode = computed(
+  () =>
+    !route.path.startsWith('/platform') &&
+    (isTalentHost() || route.path.startsWith('/app/talent') || route.meta?.talentArea === true),
+)
 </script>
 
 <template>
@@ -23,6 +35,7 @@ const auth = useAuthStore()
         <RouterView />
       </main>
     </div>
-    <EmailComposeDock v-if="auth.can('email.send')" />
+    <EmailComposeDock v-if="!isTalentMode && auth.can('email.send')" />
+    <TalentReenrollModal v-if="isTalentMode" />
   </div>
 </template>

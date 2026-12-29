@@ -1,5 +1,6 @@
 import type { NavigationGuard } from 'vue-router'
 
+import { isTalentHost } from '@/config/env'
 import { canUsePlatformConsole } from '@/features/platform-console/access'
 import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
@@ -25,6 +26,17 @@ export const tenantGuard: NavigationGuard = async (to) => {
       }
     }
     return
+  }
+
+  // Halaman portal talent di /app/talent/* tidak membutuhkan workspace tenant.
+  if (to.meta.talentArea === true || to.meta.requiresTenant === false) {
+    return
+  }
+
+  // Pada subdomain talent.* semua route /app/* non-talent diarahkan ke portal talent agar
+  // peserta hanya melihat menu khusus talent (CRM/billing/MikroTik/tenant disembunyikan).
+  if (isTalentHost() && to.path.startsWith('/app')) {
+    return { name: 'talent-status' }
   }
 
   if (canUseConsole) return

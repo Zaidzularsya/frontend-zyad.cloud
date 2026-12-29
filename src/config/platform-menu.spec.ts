@@ -61,11 +61,12 @@ describe('platformMenuGroups per peran', () => {
     ).toEqual(['', 'Situs Zyad'])
   })
 
-  it('Super admin melihat ketujuh grup', () => {
+  it('Super admin melihat kedelapan grup termasuk Talent & Bootcamp', () => {
     const groups = filterMenuByPermission(platformMenuGroups, allPermissions(platformMenuGroups))
     expect(titles(groups)).toEqual([
       '',
       'Operasional',
+      'Talent & Bootcamp',
       'Produk & Paket',
       'Penjualan',
       'Keuangan',
@@ -88,5 +89,7 @@ describe('platformMenuGroups isi', () => {
     expect(platformRoutePermissions['platform-tenants']).toBe('platform.organization.read')
     expect(platformRoutePermissions['platform-users']).toBe('user.read')
     expect(platformRoutePermissions['platform-crm-products']).toBe('catalog_product.read')
+    expect(platformRoutePermissions['platform-talent-applications']).toBe('platform.talent.read')
+    expect(platformRoutePermissions['platform-talent-batches']).toBe('platform.talent.read')
   })
 })

@@ -1,3 +1,4 @@
+import { isTalentHost } from '@/config/env'
 import { canUsePlatformConsole } from '@/features/platform-console/access'
 import type { useAuthStore } from '@/stores/auth.store'
 
@@ -11,7 +12,14 @@ export function resolvePostLoginRedirect(
   redirectQuery: unknown,
 ): string {
   const canUseConsole = canUsePlatformConsole(auth.user)
-  const defaultRedirect = canUseConsole ? '/platform/dashboard' : '/app/dashboard'
+  const onTalentHost = isTalentHost()
+  const defaultRedirect = canUseConsole
+    ? onTalentHost
+      ? '/platform/talent/applications'
+      : '/platform/dashboard'
+    : onTalentHost
+      ? '/app/talent/status'
+      : '/app/dashboard'
 
   if (typeof redirectQuery !== 'string' || !isSafeRedirectPath(redirectQuery)) {
     return defaultRedirect

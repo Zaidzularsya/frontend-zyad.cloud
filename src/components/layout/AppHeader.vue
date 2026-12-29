@@ -14,9 +14,11 @@ import {
   UserCircle2,
 } from 'lucide-vue-next'
 
+import { isTalentHost } from '@/config/env'
 import CommandPalette from '@/features/platform-console/components/CommandPalette.vue'
 import { platformRoleLabel } from '@/features/platform-console/access'
 import { useCommandPalette } from '@/features/platform-console/composables/useCommandPalette'
+import TalentBatchSwitcher from '@/features/talent/components/TalentBatchSwitcher.vue'
 import TenantCommandPalette from '@/features/tenant-console/components/TenantCommandPalette.vue'
 import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
@@ -29,7 +31,14 @@ const router = useRouter()
 const route = useRoute()
 
 const isPlatformMode = computed(() => route.path.startsWith('/platform'))
-const profileRouteName = computed(() => (isPlatformMode.value ? 'platform-profile' : 'profile'))
+const isTalentMode = computed(
+  () =>
+    !isPlatformMode.value &&
+    (isTalentHost() || route.path.startsWith('/app/talent') || route.meta?.talentArea === true),
+)
+const profileRouteName = computed(() =>
+  isPlatformMode.value ? 'platform-profile' : isTalentMode.value ? 'talent-profile' : 'profile',
+)
 const accountRouteName = computed(() => (isPlatformMode.value ? 'platform-account' : 'account'))
 const userInitial = computed(() => auth.user?.name?.charAt(0).toUpperCase() ?? '')
 
@@ -48,7 +57,7 @@ const accountMenuRef = ref<HTMLElement | null>(null)
 async function logout() {
   accountMenuOpen.value = false
   await auth.logout()
-  await router.replace({ name: 'login' })
+  await router.replace(isTalentHost() ? { name: 'home' } : { name: 'login' })
 }
 
 function closeAccountMenu(event: MouseEvent) {
@@ -93,7 +102,20 @@ onBeforeUnmount(() => {
       <Menu class="size-5" aria-hidden="true" />
     </button>
 
+    <div v-if="isTalentMode" class="hidden min-w-0 items-center gap-2.5 md:flex">
+      <span
+        class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-[#0369A1] dark:bg-sky-950/60 dark:text-sky-300"
+      >
+        <span class="size-1.5 rounded-full bg-[#14B8A6]" aria-hidden="true" />
+        Portal Talent
+      </span>
+      <span class="truncate text-sm font-semibold text-gray-700 dark:text-gray-200">
+        {{ route.meta.title || 'Bootcamp Zero to Project' }}
+      </span>
+    </div>
+
     <button
+      v-if="!isTalentMode"
       type="button"
       class="hidden max-w-md flex-1 items-center gap-2 rounded-lg border bg-gray-50 px-3 py-2 text-left text-sm text-gray-500 outline-none hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand-500 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 md:flex"
       :aria-label="palettePlaceholder"
@@ -104,6 +126,7 @@ onBeforeUnmount(() => {
       <kbd class="rounded border px-1.5 text-xs text-gray-400">Ctrl K</kbd>
     </button>
     <button
+      v-if="!isTalentMode"
       type="button"
       data-testid="palette-trigger-mobile"
       class="grid size-11 shrink-0 place-items-center rounded-lg border bg-gray-50 text-gray-500 outline-none hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand-500 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 md:hidden"
@@ -113,7 +136,8 @@ onBeforeUnmount(() => {
       <Search class="size-5" aria-hidden="true" />
     </button>
 
-    <div class="ml-auto flex items-center gap-3">
+    <div class="ml-auto flex items-center gap-2 sm:gap-3">
+      <TalentBatchSwitcher v-if="isTalentMode" />
       <span
         v-if="roleLabel"
         class="hidden rounded-full bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200 sm:inline"
@@ -169,6 +193,7 @@ onBeforeUnmount(() => {
             Profil saya
           </RouterLink>
           <RouterLink
+            v-if="!isTalentMode"
             :to="{ name: accountRouteName }"
             class="flex items-center gap-3 border-b px-4 py-3 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-900"
             @click="accountMenuOpen = false"
@@ -186,7 +211,7 @@ onBeforeUnmount(() => {
             Akun Email saya
           </RouterLink>
           <RouterLink
-            v-if="!isPlatformMode && tenant.activeTenantId"
+            v-if="!isPlatformMode && !isTalentMode && tenant.activeTenantId"
             :to="{ name: 'ticketing' }"
             class="flex items-center gap-3 border-b px-4 py-3 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-900"
             @click="accountMenuOpen = false"
@@ -205,6 +230,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <CommandPalette v-if="isPlatformMode" />
-    <TenantCommandPalette v-else />
+    <TenantCommandPalette v-else-if="!isTalentMode" />
   </header>
 </template>

@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { ChevronDown, FileText, ShieldQuestion, UserCircle2, X } from 'lucide-vue-next'
+import {
+  ChevronDown,
+  FileText,
+  HelpCircle,
+  LifeBuoy,
+  Lock,
+  ShieldQuestion,
+  UserCircle2,
+  X,
+} from 'lucide-vue-next'
 
-import { platformMenuGroups, customerMenuGroups } from '@/config/menu'
+import { isTalentHost } from '@/config/env'
+import { platformMenuGroups, customerMenuGroups, talentMenuGroups } from '@/config/menu'
 import { filterMenuByPermission } from '@/config/menu-filter'
 import type { MenuChildItem, MenuItem } from '@/config/menu'
 import type { LandingMenuTone } from '@/features/landing/builder/config/landing-menu'
@@ -23,6 +33,7 @@ import { hasPermission } from '@/lib/permission'
 import { useAppStore } from '@/stores/app.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { useTenantStore } from '@/stores/tenant.store'
+import { useTalentBatchContext } from '@/features/talent/composables/useTalentBatchContext'
 import { useSidebarGroups } from '@/features/platform-console/composables/useSidebarGroups'
 import { isConsoleDummyEnabled } from '@/features/platform-console/dummy/flag'
 import {
@@ -36,14 +47,20 @@ const tenant = useTenantStore()
 const route = useRoute()
 const openMenus = ref(new Set<string>())
 
-const isFeatureHidden = useHiddenFeatures()
-
 const isPlatformMode = computed(() => route.path.startsWith('/platform'))
-const isTenantMode = computed(() => !isPlatformMode.value)
+const isTalentMode = computed(
+  () =>
+    !isPlatformMode.value &&
+    (isTalentHost() || route.path.startsWith('/app/talent') || route.meta?.talentArea === true),
+)
+const isTenantMode = computed(() => !isPlatformMode.value && !isTalentMode.value)
+const isFeatureHidden = useHiddenFeatures(() => !isTalentMode.value)
 const showFooter = computed(
   () =>
     isPlatformMode.value ||
-    hasPermission(auth.user?.permissions ?? [], 'organization.billing.read'),
+    isTalentMode.value ||
+    (isTenantMode.value &&
+      hasPermission(auth.user?.permissions ?? [], 'organization.billing.read')),
 )
 
 // Badge mode platform
@@ -51,6 +68,9 @@ const moderationSummary = useModerationSummaryQuery(
   () => isPlatformMode.value && auth.can('platform.social.moderate'),
 )
 const pendingPayouts = usePendingPayoutCountQuery(() => isPlatformMode.value)
+
+// Context mode talent (multi-batch switcher, lock state, re-enrollment trigger)
+const talentBatch = useTalentBatchContext(() => isTalentMode.value)
 
 // Badge mode tenant (query key bersama Beranda, selalu ter-gate entitlement + permission)
 const tenantReceivable = useTenantReceivableOverviewQuery(
@@ -108,9 +128,12 @@ function sampleBadgeCount(item: MenuItem): number {
 
 const platformSidebarGroups = useSidebarGroups('platform-sidebar-groups')
 const tenantSidebarGroups = useSidebarGroups('tenant-sidebar-groups')
-const activeSidebarGroups = computed(() =>
-  isPlatformMode.value ? platformSidebarGroups : tenantSidebarGroups,
-)
+const talentSidebarGroups = useSidebarGroups('talent-sidebar-groups')
+const activeSidebarGroups = computed(() => {
+  if (isPlatformMode.value) return platformSidebarGroups
+  if (isTalentMode.value) return talentSidebarGroups
+  return tenantSidebarGroups
+})
 
 function groupHasActiveRoute(items: (MenuItem | MenuChildItem)[]): boolean {
   return items.some(
@@ -138,12 +161,44 @@ function hasChildren(
 }
 
 const visibleGroups = computed(() => {
+  if (isTalentMode.value) {
+    return talentMenuGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => {
+          if (item.reenrollAction) return Boolean(talentBatch.eligibleOpenBatch.value)
+          return true
+        }),
+      }))
+      .filter((group) => group.items.length > 0)
+  }
   const groups = filterMenuByEntitlement(
     isPlatformMode.value ? platformMenuGroups : customerMenuGroups,
     isFeatureHidden,
   )
   return filterMenuByPermission(groups, auth.user?.permissions ?? [])
 })
+
+function isTalentItemLocked(item: MenuItem): boolean {
+  if (!isTalentMode.value || !item.batchScoped) return false
+  // Status Pendaftaran stays unlocked so talent always sees the conditional Onboarding Jumbotron or enrollment summary.
+  if (item.route === 'talent-status') return false
+  return talentBatch.isProgramLocked.value
+}
+
+function talentLockTooltip(item: MenuItem): string | undefined {
+  if (!isTalentItemLocked(item)) return undefined
+  const label = talentBatch.selectedEntry.value?.shortLabel || 'Batch Baru'
+  return `Enroll ${label} untuk membuka akses`
+}
+
+function handleTalentReenrollClick() {
+  closeMobileSidebar()
+  const target = talentBatch.eligibleOpenBatch.value
+  if (!target) return
+  talentBatch.selectBatch(target.batch.id)
+  talentBatch.openReenroll(target.batch.id)
+}
 
 function itemKey(item: MenuItem | MenuChildItem, parentKey = '') {
   return parentKey ? `${parentKey}/${item.label}` : item.label
@@ -220,10 +275,16 @@ function closeMobileSidebar() {
   >
     <div class="flex h-18 items-center justify-between border-b px-5">
       <RouterLink
-        :to="{ name: isPlatformMode ? 'platform-dashboard' : 'dashboard' }"
+        :to="{
+          name: isPlatformMode
+            ? 'platform-dashboard'
+            : isTalentMode
+              ? 'talent-dashboard'
+              : 'dashboard',
+        }"
         class="flex min-w-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       >
-        <BrandLogo v-if="isPlatformMode" class="h-6 w-auto shrink-0" />
+        <BrandLogo v-if="isPlatformMode || isTalentMode" class="h-6 w-auto shrink-0" />
         <span
           v-else
           class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-500 text-base font-bold text-white"
@@ -233,17 +294,29 @@ function closeMobileSidebar() {
         <div class="min-w-0">
           <span
             class="block truncate text-base font-bold leading-tight tracking-tight text-gray-900 dark:text-white"
-            >{{ isPlatformMode ? 'Zyad Cloud' : tenant.activeTenant?.name || 'Zyad Cloud' }}</span
+            >{{
+              isPlatformMode
+                ? 'Zyad Cloud'
+                : isTalentMode
+                  ? 'Zyad Talent'
+                  : tenant.activeTenant?.name || 'Zyad Cloud'
+            }}</span
           >
           <span
             class="mt-0.5 block truncate text-[11px] font-semibold uppercase tracking-wider"
             :class="
-              isPlatformMode
+              isPlatformMode || isTalentMode
                 ? 'text-brand-600 dark:text-brand-400'
                 : 'text-gray-500 dark:text-gray-400'
             "
           >
-            {{ isPlatformMode ? 'Super Admin Console' : 'Workspace Console' }}
+            {{
+              isPlatformMode
+                ? 'Super Admin Console'
+                : isTalentMode
+                  ? 'Portal Talent'
+                  : 'Workspace Console'
+            }}
           </span>
         </div>
       </RouterLink>
@@ -279,8 +352,38 @@ function closeMobileSidebar() {
         </button>
         <div v-if="!isGroupCollapsed(group)" :id="groupId(group.label)" class="space-y-1">
           <div v-for="item in group.items" :key="item.label">
+            <RouterLink
+              v-if="item.reenrollAction && !talentBatch.masterProfile.value"
+              :to="{ name: 'talent-onboarding' }"
+              data-testid="sidebar-reenroll-cta"
+              class="flex w-full items-center gap-3 rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-teal-50/70 px-3 py-2.5 text-left text-sm font-bold text-[#0369A1] shadow-2xs outline-none transition hover:border-[#0369A1]/50 hover:from-sky-100 hover:to-teal-50 focus-visible:ring-2 focus-visible:ring-[#0369A1] dark:border-sky-800 dark:from-sky-950/60 dark:to-teal-950/40 dark:text-sky-200"
+              @click="closeMobileSidebar"
+            >
+              <component :is="item.icon" class="size-5 shrink-0" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+              <span
+                class="shrink-0 rounded-full bg-[#0369A1] px-2 py-0.5 text-[10px] font-extrabold text-white"
+              >
+                {{ talentBatch.eligibleOpenBatch.value?.shortLabel || 'Baru' }}
+              </span>
+            </RouterLink>
             <button
-              v-if="item.children?.length"
+              v-else-if="item.reenrollAction"
+              type="button"
+              data-testid="sidebar-reenroll-cta"
+              class="flex w-full items-center gap-3 rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-teal-50/70 px-3 py-2.5 text-left text-sm font-bold text-[#0369A1] shadow-2xs outline-none transition hover:border-[#0369A1]/50 hover:from-sky-100 hover:to-teal-50 focus-visible:ring-2 focus-visible:ring-[#0369A1] dark:border-sky-800 dark:from-sky-950/60 dark:to-teal-950/40 dark:text-sky-200"
+              @click="handleTalentReenrollClick"
+            >
+              <component :is="item.icon" class="size-5 shrink-0" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+              <span
+                class="shrink-0 rounded-full bg-[#0369A1] px-2 py-0.5 text-[10px] font-extrabold text-white"
+              >
+                {{ talentBatch.eligibleOpenBatch.value?.shortLabel || 'Baru' }}
+              </span>
+            </button>
+            <button
+              v-else-if="item.children?.length"
               type="button"
               :aria-expanded="isOpen(itemKey(item))"
               class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-gray-600 outline-none hover:bg-gray-100 hover:text-gray-950 focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
@@ -300,16 +403,35 @@ function closeMobileSidebar() {
             <RouterLink
               v-else-if="item.route"
               :to="{ name: item.route }"
-              class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 outline-none hover:bg-gray-100 hover:text-gray-950 focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
+              :title="talentLockTooltip(item)"
+              class="relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              :class="
+                isTalentItemLocked(item)
+                  ? 'text-gray-400 hover:bg-gray-50 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-gray-900'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white'
+              "
               :active-class="
                 isPlatformMode
                   ? '!bg-indigo-50 !text-indigo-600 dark:!bg-indigo-950/50'
-                  : '!bg-brand-50 !text-brand-600 dark:!bg-brand-950'
+                  : isTalentMode
+                    ? '!bg-sky-50 !font-semibold !text-[#0369A1] before:absolute before:top-2 before:bottom-2 before:left-0 before:w-1 before:rounded-r-full before:bg-[#0369A1] dark:!bg-sky-950/50 dark:!text-sky-300 dark:before:bg-sky-400'
+                    : '!bg-brand-50 !text-brand-600 dark:!bg-brand-950'
               "
               @click="closeMobileSidebar"
             >
               <component :is="item.icon" class="size-5 shrink-0" aria-hidden="true" />
               <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+              <Lock
+                v-if="isTalentItemLocked(item)"
+                class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                :aria-label="talentLockTooltip(item)"
+              />
+              <span
+                v-else-if="isTalentMode && item.batchScoped && talentBatch.isHistoryReadOnly.value"
+                class="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+              >
+                Arsip
+              </span>
               <span
                 v-if="badgeCount(item) > 0"
                 class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold tabular-nums text-white"
@@ -393,6 +515,54 @@ function closeMobileSidebar() {
           />
         </button>
       </template>
+      <div v-else-if="isTalentMode" class="space-y-3">
+        <!-- Mini Progress Widget for Active/Enrolled Batch -->
+        <div
+          v-if="
+            talentBatch.selectedEntry.value &&
+            !talentBatch.selectedEntry.value.isProgramLocked &&
+            !talentBatch.selectedEntry.value.isHistory
+          "
+          class="rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 to-teal-50/70 p-3.5 text-xs dark:border-sky-900/60 dark:from-sky-950/40 dark:to-teal-950/30"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <p class="truncate font-bold text-[#0B1F3A] dark:text-white">
+              {{ talentBatch.selectedEntry.value.shortLabel }}
+            </p>
+            <span class="font-extrabold tabular-nums text-[#0369A1] dark:text-sky-300">
+              {{ talentBatch.activeBatchProgressPercent.value }}%
+            </span>
+          </div>
+          <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sky-200/70 dark:bg-sky-900">
+            <div
+              class="h-full rounded-full bg-gradient-to-r from-[#0369A1] to-[#0F766E] transition-all"
+              :style="{ width: `${talentBatch.activeBatchProgressPercent.value}%` }"
+            />
+          </div>
+          <p class="mt-2 text-[11px] font-medium text-gray-600 dark:text-gray-300">
+            Status: {{ talentBatch.selectedEntry.value.badgeLabel }}
+          </p>
+        </div>
+
+        <div class="space-y-1">
+          <RouterLink
+            :to="{ name: 'talent-help' }"
+            class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
+            @click="closeMobileSidebar"
+          >
+            <HelpCircle class="size-4 shrink-0" aria-hidden="true" />
+            <span>Pusat Bantuan / FAQ</span>
+          </RouterLink>
+          <RouterLink
+            :to="{ name: 'talent-support' }"
+            class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white"
+            @click="closeMobileSidebar"
+          >
+            <LifeBuoy class="size-4 shrink-0" aria-hidden="true" />
+            <span>Hubungi Support / Mentor</span>
+          </RouterLink>
+        </div>
+      </div>
       <OrganizationMenu v-else @navigate="closeMobileSidebar" />
     </div>
   </aside>
