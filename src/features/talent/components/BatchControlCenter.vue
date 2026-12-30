@@ -16,7 +16,6 @@ import {
   Image as ImageIcon,
   List,
   Megaphone,
-  Pin,
   Plus,
   RefreshCw,
   Settings2,
@@ -32,15 +31,12 @@ import { useAuthStore } from '@/stores/auth.store'
 import { talentApi } from '../api/talent.api'
 import {
   useAdminBatchControlQuery,
-  useCreateAdminBatchAnnouncementMutation,
   useCreateAdminBatchMaterialMutation,
   useCreateAdminBatchScheduleMutation,
   useCreateAdminBatchTaskMutation,
-  useDeleteAdminBatchAnnouncementMutation,
   useDeleteAdminBatchMaterialMutation,
   useDeleteAdminBatchScheduleMutation,
   useDeleteAdminBatchTaskMutation,
-  useUpdateAdminBatchAnnouncementMutation,
   useUpdateAdminBatchMaterialMutation,
   useUpdateAdminBatchScheduleMutation,
   useUpdateAdminBatchTaskMutation,
@@ -48,7 +44,6 @@ import {
 } from '../api/talent.queries'
 import { BATCH_STATUS_META } from '../constants'
 import type {
-  BatchAnnouncement,
   BatchMaterial,
   BatchRoleScope,
   BatchSchedule,
@@ -69,6 +64,7 @@ import {
   wibDateToStartISO,
 } from '../utils/format'
 import BatchScheduleGantt from './BatchScheduleGantt.vue'
+import BatchSocialFeed from './BatchSocialFeed.vue'
 import MaterialThumbnail from './MaterialThumbnail.vue'
 
 const props = defineProps<{
@@ -94,9 +90,6 @@ const deleteMaterialMutation = useDeleteAdminBatchMaterialMutation()
 const createTaskMutation = useCreateAdminBatchTaskMutation()
 const updateTaskMutation = useUpdateAdminBatchTaskMutation()
 const deleteTaskMutation = useDeleteAdminBatchTaskMutation()
-const createAnnouncementMutation = useCreateAdminBatchAnnouncementMutation()
-const updateAnnouncementMutation = useUpdateAdminBatchAnnouncementMutation()
-const deleteAnnouncementMutation = useDeleteAdminBatchAnnouncementMutation()
 const createScheduleMutation = useCreateAdminBatchScheduleMutation()
 const updateScheduleMutation = useUpdateAdminBatchScheduleMutation()
 const deleteScheduleMutation = useDeleteAdminBatchScheduleMutation()
@@ -129,11 +122,13 @@ const TABS = computed(() => [
   },
   {
     id: 'announcements' as ControlTab,
-    label: 'Pengumuman',
+    label: 'Forum & Pengumuman',
     icon: Megaphone,
     count: announcements.value.length,
   },
 ])
+
+const adminDisplayName = computed(() => auth.user?.name || 'Tim Mentor Zyad Talent')
 
 function toDateInputValue(iso?: string | null): string {
   if (!iso) return ''
@@ -528,78 +523,6 @@ async function saveTask() {
 
 async function handleDeleteTask(task: BatchTask) {
   await deleteTaskMutation.mutateAsync({ batchId: props.batchId, taskId: task.id })
-}
-
-// =========================================================================
-// TAB 4: PENGUMUMAN
-// =========================================================================
-const announcementModalOpen = ref(false)
-const editingAnnouncement = ref<BatchAnnouncement | null>(null)
-const announcementError = ref('')
-
-const announcementForm = reactive({
-  title: '',
-  body: '',
-  is_pinned: false,
-  is_published: true,
-})
-
-function openCreateAnnouncement() {
-  editingAnnouncement.value = null
-  announcementForm.title = ''
-  announcementForm.body = ''
-  announcementForm.is_pinned = false
-  announcementForm.is_published = true
-  announcementError.value = ''
-  announcementModalOpen.value = true
-}
-
-function openEditAnnouncement(ann: BatchAnnouncement) {
-  editingAnnouncement.value = ann
-  announcementForm.title = ann.title
-  announcementForm.body = ann.body
-  announcementForm.is_pinned = ann.is_pinned
-  announcementForm.is_published = ann.is_published
-  announcementError.value = ''
-  announcementModalOpen.value = true
-}
-
-async function saveAnnouncement() {
-  announcementError.value = ''
-  if (!announcementForm.title.trim() || !announcementForm.body.trim()) {
-    announcementError.value = 'Judul dan isi pengumuman wajib diisi.'
-    return
-  }
-  try {
-    const payload = {
-      title: announcementForm.title.trim(),
-      body: announcementForm.body.trim(),
-      is_pinned: announcementForm.is_pinned,
-      is_published: announcementForm.is_published,
-    }
-    if (editingAnnouncement.value) {
-      await updateAnnouncementMutation.mutateAsync({
-        batchId: props.batchId,
-        announcementId: editingAnnouncement.value.id,
-        payload,
-      })
-    } else {
-      await createAnnouncementMutation.mutateAsync({
-        batchId: props.batchId,
-        payload,
-      })
-    }
-    announcementModalOpen.value = false
-  } catch (err) {
-    announcementError.value = extractErr(err, 'Gagal menyimpan pengumuman.')
-  }
-}
-
-async function handleDeleteAnnouncement(ann: BatchAnnouncement) {
-  await deleteAnnouncementMutation.mutateAsync({
-    batchId: props.batchId,
-    announcementId: ann.id,
-  })
 }
 
 // =========================================================================
@@ -1730,102 +1653,53 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
       </section>
 
       <!-- =============================================================== -->
-      <!-- TAB 4: PENGUMUMAN                                               -->
+      <!-- TAB 4: FORUM & PENGUMUMAN (UNIFIED SOCIAL MEDIA FEED)           -->
       <!-- =============================================================== -->
-      <section v-else class="space-y-4">
+      <section v-else class="space-y-5" data-testid="admin-announcements-social-section">
         <div
-          class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900"
+          class="rounded-2xl border border-sky-200/70 bg-gradient-to-br from-[#F0F9FF] via-[#F8FCFE] to-[#ECFDF5] p-5 shadow-2xs sm:p-6 dark:border-sky-900/50 dark:from-[#0F1D32] dark:via-[#102238] dark:to-[#0D252C]"
         >
-          <div>
-            <h2 class="text-base font-bold text-gray-950 dark:text-white">Pengumuman Batch</h2>
-            <p class="mt-0.5 text-xs text-gray-500">
-              Kirim informasi jadwal sesi live, pembagian tim, atau tenggat asesmen yang langsung
-              tampil di Portal Talent.
-            </p>
-          </div>
-          <BaseButton
-            v-if="canManage"
-            data-testid="add-announcement-btn"
-            class="min-h-11"
-            @click="openCreateAnnouncement"
-          >
-            <Plus class="size-4" aria-hidden="true" />
-            Buat Pengumuman
-          </BaseButton>
-        </div>
-
-        <div
-          v-if="announcements.length === 0"
-          class="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center dark:border-gray-700 dark:bg-gray-900"
-        >
-          <Megaphone class="mx-auto size-8 text-gray-400" aria-hidden="true" />
-          <p class="mt-3 text-sm font-bold text-gray-900 dark:text-white">
-            Belum ada pengumuman untuk batch ini
-          </p>
-        </div>
-
-        <div v-else class="space-y-3">
-          <article
-            v-for="ann in announcements"
-            :key="ann.id"
-            data-testid="admin-announcement-card"
-            class="rounded-2xl border p-5 shadow-xs"
-            :class="
-              ann.is_pinned
-                ? 'border-amber-200 bg-amber-50/40 dark:border-amber-900/50 dark:bg-amber-950/20'
-                : 'border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900'
-            "
-          >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <span
-                    v-if="ann.is_pinned"
-                    class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-200"
-                  >
-                    <Pin class="size-3" aria-hidden="true" /> Disematkan
-                  </span>
-                  <span
-                    class="rounded-full px-2 py-0.5 text-[11px] font-bold"
-                    :class="
-                      ann.is_published ? 'bg-teal-50 text-teal-800' : 'bg-gray-100 text-gray-600'
-                    "
-                  >
-                    {{ ann.is_published ? 'Tayang' : 'Draf' }}
-                  </span>
-                  <span class="text-xs text-gray-500">
-                    {{ formatDateShort(ann.created_at) }}
-                  </span>
-                </div>
-                <h3 class="mt-2 text-base font-extrabold text-gray-950 dark:text-white">
-                  {{ ann.title }}
-                </h3>
-                <p
-                  class="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-gray-700 dark:text-gray-300"
-                >
-                  {{ ann.body }}
-                </p>
-              </div>
-
-              <div v-if="canManage" class="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  class="inline-flex min-h-8 items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-semibold hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-950"
-                  @click="openEditAnnouncement(ann)"
-                >
-                  <Edit3 class="size-3.5" aria-hidden="true" /> Ubah
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex min-h-8 items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-gray-950"
-                  @click="handleDeleteAnnouncement(ann)"
-                >
-                  <Trash2 class="size-3.5" aria-hidden="true" /> Hapus
-                </button>
-              </div>
+          <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div class="min-w-0 space-y-1">
+              <p class="text-xs font-bold tracking-wide text-[#0A5378] uppercase dark:text-sky-300">
+                Forum &amp; Pengumuman Batch
+              </p>
+              <h2 class="text-xl font-bold tracking-tight text-slate-950 dark:text-white">
+                Feed Sosial &amp; Pengumuman Resmi
+              </h2>
+              <p class="text-sm text-slate-600 dark:text-slate-300">
+                Publikasikan pengumuman resmi, sematkan informasi penting, dan balas langsung
+                diskusi maupun pertanyaan QA dari peserta batch ini.
+              </p>
             </div>
-          </article>
+            <div
+              class="flex shrink-0 items-center gap-3 text-xs text-slate-600 tabular-nums dark:text-slate-300"
+            >
+              <span>
+                <strong class="text-slate-950 dark:text-white">{{ announcements.length }}</strong>
+                kiriman
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <strong class="text-slate-950 dark:text-white">{{
+                  announcements.filter((a) => a.is_published).length
+                }}</strong>
+                tayang di Portal Talent
+              </span>
+            </div>
+          </div>
         </div>
+
+        <BatchSocialFeed
+          :batch-id="batchId"
+          :posts="announcements"
+          mode="admin"
+          :current-user-id="auth.user?.id || ''"
+          :current-user-name="adminDisplayName"
+          current-user-role="Super Admin & Mentor"
+          :can-manage="canManage"
+          :loading="controlQuery.isLoading.value"
+        />
       </section>
     </template>
 
@@ -2244,100 +2118,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
               :disabled="createTaskMutation.isPending.value || updateTaskMutation.isPending.value"
             >
               Simpan Item
-            </BaseButton>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- =============================================================== -->
-    <!-- MODAL: CREATE / EDIT PENGUMUMAN                                 -->
-    <!-- =============================================================== -->
-    <div
-      v-if="announcementModalOpen"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Form Pengumuman Batch"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-      @click.self="announcementModalOpen = false"
-    >
-      <div
-        class="w-full max-w-xl overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-2xl dark:border-gray-800 dark:bg-gray-950"
-      >
-        <div class="flex items-center justify-between border-b px-6 py-4 dark:border-gray-800">
-          <h3 class="text-base font-extrabold text-gray-950 dark:text-white">
-            {{ editingAnnouncement ? 'Ubah Pengumuman' : 'Buat Pengumuman Baru' }}
-          </h3>
-          <button
-            type="button"
-            class="grid size-9 place-items-center rounded-xl hover:bg-gray-100 dark:hover:bg-gray-900"
-            @click="announcementModalOpen = false"
-          >
-            <X class="size-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <form class="space-y-4 p-6" @submit.prevent="saveAnnouncement">
-          <div>
-            <label for="ann-title" class="block text-xs font-bold">Judul Pengumuman *</label>
-            <input
-              id="ann-title"
-              v-model="announcementForm.title"
-              type="text"
-              required
-              placeholder="Jadwal Kick-off & Akses Modul Minggu 1"
-              class="mt-1 min-h-10 w-full rounded-xl border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-            />
-          </div>
-
-          <div>
-            <label for="ann-body" class="block text-xs font-bold">Isi Pengumuman *</label>
-            <textarea
-              id="ann-body"
-              v-model="announcementForm.body"
-              rows="5"
-              required
-              placeholder="Tulis informasi penting untuk seluruh peserta batch ini..."
-              class="mt-1 w-full rounded-xl border border-gray-300 p-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-            />
-          </div>
-
-          <div class="flex flex-wrap gap-4 text-xs font-semibold">
-            <label class="flex items-center gap-2">
-              <input v-model="announcementForm.is_pinned" type="checkbox" class="size-4 rounded" />
-              <span>Sematkan di paling atas (Pin)</span>
-            </label>
-            <label class="flex items-center gap-2">
-              <input
-                v-model="announcementForm.is_published"
-                type="checkbox"
-                class="size-4 rounded"
-              />
-              <span>Tayangkan ke peserta</span>
-            </label>
-          </div>
-
-          <p
-            v-if="announcementError"
-            role="alert"
-            class="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"
-          >
-            <AlertCircle class="size-4 shrink-0" aria-hidden="true" />
-            <span>{{ announcementError }}</span>
-          </p>
-
-          <div class="flex justify-end gap-2 border-t pt-4 dark:border-gray-800">
-            <BaseButton type="button" variant="outline" @click="announcementModalOpen = false">
-              Batal
-            </BaseButton>
-            <BaseButton
-              type="submit"
-              :disabled="
-                createAnnouncementMutation.isPending.value ||
-                updateAnnouncementMutation.isPending.value
-              "
-            >
-              Simpan Pengumuman
             </BaseButton>
           </div>
         </form>
