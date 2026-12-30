@@ -8,11 +8,15 @@ import type {
   AdminTalentBatch,
   AdminTalentFilterParams,
   BatchAnnouncement,
+  BatchAnnouncementComment,
   BatchContentBundle,
   BatchMaterial,
   BatchSchedule,
   BatchTask,
+  CreateForumCommentPayload,
   CreateTalentBatchPayload,
+  CreateTalentForumPostPayload,
+  ForumToggleResult,
   MyTalentApplication,
   MyTalentPortalState,
   PublicTalentBatch,
@@ -142,6 +146,57 @@ export const talentApi = {
     return data.data
   },
 
+  async createMyForumPost(
+    batchId: string,
+    payload: CreateTalentForumPostPayload,
+  ): Promise<BatchAnnouncement> {
+    const { data } = await http.post<ApiEnvelope<BatchAnnouncement>>(
+      `/talent/me/batches/${encodeURIComponent(batchId)}/forum/posts`,
+      payload,
+    )
+    return data.data
+  },
+
+  async deleteMyForumPost(postId: string): Promise<void> {
+    await http.delete(`/talent/me/forum/posts/${encodeURIComponent(postId)}`)
+  },
+
+  async createMyForumComment(
+    postId: string,
+    payload: CreateForumCommentPayload,
+  ): Promise<BatchAnnouncementComment> {
+    const { data } = await http.post<ApiEnvelope<BatchAnnouncementComment>>(
+      `/talent/me/forum/posts/${encodeURIComponent(postId)}/comments`,
+      payload,
+    )
+    return data.data
+  },
+
+  async deleteMyForumComment(commentId: string): Promise<void> {
+    await http.delete(`/talent/me/forum/comments/${encodeURIComponent(commentId)}`)
+  },
+
+  async toggleMyForumPostLike(postId: string): Promise<ForumToggleResult> {
+    const { data } = await http.post<ApiEnvelope<ForumToggleResult>>(
+      `/talent/me/forum/posts/${encodeURIComponent(postId)}/like`,
+    )
+    return data.data
+  },
+
+  async toggleMyForumPostBookmark(postId: string): Promise<ForumToggleResult> {
+    const { data } = await http.post<ApiEnvelope<ForumToggleResult>>(
+      `/talent/me/forum/posts/${encodeURIComponent(postId)}/bookmark`,
+    )
+    return data.data
+  },
+
+  async toggleMyForumCommentLike(commentId: string): Promise<ForumToggleResult> {
+    const { data } = await http.post<ApiEnvelope<ForumToggleResult>>(
+      `/talent/me/forum/comments/${encodeURIComponent(commentId)}/like`,
+    )
+    return data.data
+  },
+
   async downloadMyMaterialPdf(materialId: string): Promise<Blob> {
     const response = await http.get<Blob>(
       `/talent/me/materials/${encodeURIComponent(materialId)}/pdf`,
@@ -260,6 +315,42 @@ export const talentApi = {
 
   async deleteAdminBatchAnnouncement(announcementId: string): Promise<void> {
     await http.delete(`/platform/talent/announcements/${encodeURIComponent(announcementId)}`)
+  },
+
+  async createAdminForumComment(
+    announcementId: string,
+    payload: CreateForumCommentPayload,
+  ): Promise<BatchAnnouncementComment> {
+    const { data } = await http.post<ApiEnvelope<BatchAnnouncementComment>>(
+      `/platform/talent/announcements/${encodeURIComponent(announcementId)}/comments`,
+      payload,
+    )
+    return data.data
+  },
+
+  async deleteAdminForumComment(commentId: string): Promise<void> {
+    await http.delete(`/platform/talent/comments/${encodeURIComponent(commentId)}`)
+  },
+
+  async toggleAdminAnnouncementLike(announcementId: string): Promise<ForumToggleResult> {
+    const { data } = await http.post<ApiEnvelope<ForumToggleResult>>(
+      `/platform/talent/announcements/${encodeURIComponent(announcementId)}/like`,
+    )
+    return data.data
+  },
+
+  async toggleAdminAnnouncementBookmark(announcementId: string): Promise<ForumToggleResult> {
+    const { data } = await http.post<ApiEnvelope<ForumToggleResult>>(
+      `/platform/talent/announcements/${encodeURIComponent(announcementId)}/bookmark`,
+    )
+    return data.data
+  },
+
+  async toggleAdminCommentLike(commentId: string): Promise<ForumToggleResult> {
+    const { data } = await http.post<ApiEnvelope<ForumToggleResult>>(
+      `/platform/talent/comments/${encodeURIComponent(commentId)}/like`,
+    )
+    return data.data
   },
 
   async createAdminBatchSchedule(

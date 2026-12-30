@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { talentApi } from './talent.api'
 import type {
   AdminTalentFilterParams,
+  CreateForumCommentPayload,
   CreateTalentBatchPayload,
+  CreateTalentForumPostPayload,
   SubmitTalentApplicationPayload,
   TalentDocumentType,
   UpdateMyTalentApplicationPayload,
@@ -126,6 +128,94 @@ export function useUpsertMyTaskSubmissionMutation() {
       taskId: string
       payload: UpsertMyTaskSubmissionPayload
     }) => talentApi.upsertMyTaskSubmission(taskId, payload),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.myBatchContent(vars.batchId) })
+    },
+  })
+}
+
+export function useCreateMyForumPostMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      batchId,
+      payload,
+    }: {
+      batchId: string
+      payload: CreateTalentForumPostPayload
+    }) => talentApi.createMyForumPost(batchId, payload),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.myBatchContent(vars.batchId) })
+    },
+  })
+}
+
+export function useDeleteMyForumPostMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ postId }: { batchId: string; postId: string }) =>
+      talentApi.deleteMyForumPost(postId),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.myBatchContent(vars.batchId) })
+    },
+  })
+}
+
+export function useCreateMyForumCommentMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      postId,
+      payload,
+    }: {
+      batchId: string
+      postId: string
+      payload: CreateForumCommentPayload
+    }) => talentApi.createMyForumComment(postId, payload),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.myBatchContent(vars.batchId) })
+    },
+  })
+}
+
+export function useDeleteMyForumCommentMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ commentId }: { batchId: string; commentId: string }) =>
+      talentApi.deleteMyForumComment(commentId),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.myBatchContent(vars.batchId) })
+    },
+  })
+}
+
+export function useToggleMyForumPostLikeMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ postId }: { batchId: string; postId: string }) =>
+      talentApi.toggleMyForumPostLike(postId),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.myBatchContent(vars.batchId) })
+    },
+  })
+}
+
+export function useToggleMyForumPostBookmarkMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ postId }: { batchId: string; postId: string }) =>
+      talentApi.toggleMyForumPostBookmark(postId),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.myBatchContent(vars.batchId) })
+    },
+  })
+}
+
+export function useToggleMyForumCommentLikeMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ commentId }: { batchId: string; commentId: string }) =>
+      talentApi.toggleMyForumCommentLike(commentId),
     onSuccess: (_res, vars) => {
       void qc.invalidateQueries({ queryKey: talentKeys.myBatchContent(vars.batchId) })
     },
@@ -273,6 +363,67 @@ export function useDeleteAdminBatchAnnouncementMutation() {
     onSuccess: (_res, vars) => {
       void qc.invalidateQueries({ queryKey: talentKeys.adminBatchControl(vars.batchId) })
       void qc.invalidateQueries({ queryKey: talentKeys.adminBatches() })
+    },
+  })
+}
+
+export function useCreateAdminForumCommentMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      announcementId,
+      payload,
+    }: {
+      batchId: string
+      announcementId: string
+      payload: CreateForumCommentPayload
+    }) => talentApi.createAdminForumComment(announcementId, payload),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.adminBatchControl(vars.batchId) })
+    },
+  })
+}
+
+export function useDeleteAdminForumCommentMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ commentId }: { batchId: string; commentId: string }) =>
+      talentApi.deleteAdminForumComment(commentId),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.adminBatchControl(vars.batchId) })
+    },
+  })
+}
+
+export function useToggleAdminAnnouncementLikeMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ announcementId }: { batchId: string; announcementId: string }) =>
+      talentApi.toggleAdminAnnouncementLike(announcementId),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.adminBatchControl(vars.batchId) })
+    },
+  })
+}
+
+export function useToggleAdminAnnouncementBookmarkMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ announcementId }: { batchId: string; announcementId: string }) =>
+      talentApi.toggleAdminAnnouncementBookmark(announcementId),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.adminBatchControl(vars.batchId) })
+    },
+  })
+}
+
+export function useToggleAdminCommentLikeMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ commentId }: { batchId: string; commentId: string }) =>
+      talentApi.toggleAdminCommentLike(commentId),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.adminBatchControl(vars.batchId) })
     },
   })
 }

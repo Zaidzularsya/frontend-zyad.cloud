@@ -54,7 +54,11 @@ const documentsQuery = useMyTalentDocumentsQuery()
 const materials = computed(() => batchContentQuery.data.value?.materials ?? [])
 const tasks = computed(() => batchContentQuery.data.value?.tasks ?? [])
 const submissions = computed(() => batchContentQuery.data.value?.submissions ?? [])
-const announcements = computed(() => batchContentQuery.data.value?.announcements ?? [])
+const announcements = computed(() =>
+  (batchContentQuery.data.value?.announcements ?? []).filter(
+    (a) => !a.category || a.category === 'pengumuman',
+  ),
+)
 const schedules = computed(() => batchContentQuery.data.value?.schedules ?? [])
 const documents = computed(() => documentsQuery.data.value ?? [])
 

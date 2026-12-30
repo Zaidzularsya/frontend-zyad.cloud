@@ -179,13 +179,42 @@ export interface BatchTask {
   updated_at: string
 }
 
+export type ForumPostCategory = 'pengumuman' | 'diskusi' | 'tanya_qa' | 'showcase'
+
+export interface BatchAnnouncementComment {
+  id: string
+  announcement_id: string
+  batch_id: string
+  user_id?: string | null
+  author_name: string
+  author_role: string
+  is_mentor: boolean
+  body: string
+  likes_count: number
+  liked_by_me: boolean
+  created_at: string
+  updated_at: string
+}
+
 export interface BatchAnnouncement {
   id: string
   batch_id: string
+  category?: ForumPostCategory
+  author_name?: string
+  author_role?: string
+  is_mentor?: boolean
   title: string
   body: string
+  code_snippet?: string
+  code_lang?: string
+  tags?: string[]
   is_pinned: boolean
   is_published: boolean
+  likes_count?: number
+  liked_by_me?: boolean
+  bookmarked_by_me?: boolean
+  comments?: BatchAnnouncementComment[]
+  created_by?: string | null
   created_at: string
   updated_at: string
 }
@@ -267,10 +296,32 @@ export interface UpsertBatchTaskPayload {
 }
 
 export interface UpsertBatchAnnouncementPayload {
+  category?: ForumPostCategory
   title: string
   body: string
+  code_snippet?: string
+  code_lang?: string
+  tags?: string[]
   is_pinned: boolean
   is_published: boolean
+}
+
+export interface CreateTalentForumPostPayload {
+  category: Exclude<ForumPostCategory, 'pengumuman'>
+  title: string
+  body: string
+  code_snippet?: string
+  code_lang?: string
+  tags?: string[]
+}
+
+export interface CreateForumCommentPayload {
+  body: string
+}
+
+export interface ForumToggleResult {
+  active: boolean
+  count?: number
 }
 
 export interface SubmitTalentApplicationPayload {
