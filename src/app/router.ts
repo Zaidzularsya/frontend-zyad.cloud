@@ -242,7 +242,7 @@ const routes: RouteRecordRaw[] = [
         path: 'talent/status',
         name: 'talent-status',
         component: () => import('@/features/talent/pages/TalentStatusPage.vue'),
-        meta: { title: 'Status Pendaftaran', requiresTenant: false, talentArea: true },
+        meta: { title: 'Status & Tahapan', requiresTenant: false, talentArea: true },
       },
       {
         path: 'talent/curriculum',

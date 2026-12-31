@@ -26,6 +26,7 @@ import {
 } from 'lucide-vue-next'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
+import { talentHost } from '@/config/env'
 import { useAuthStore } from '@/stores/auth.store'
 
 import { talentApi } from '../api/talent.api'
@@ -33,28 +34,23 @@ import {
   useAdminBatchControlQuery,
   useCreateAdminBatchMaterialMutation,
   useCreateAdminBatchScheduleMutation,
-  useCreateAdminBatchTaskMutation,
   useDeleteAdminBatchMaterialMutation,
   useDeleteAdminBatchScheduleMutation,
-  useDeleteAdminBatchTaskMutation,
   useUpdateAdminBatchMaterialMutation,
   useUpdateAdminBatchScheduleMutation,
-  useUpdateAdminBatchTaskMutation,
   useUpdateAdminTalentBatchMutation,
 } from '../api/talent.queries'
-import { BATCH_STATUS_META } from '../constants'
+import { BATCH_STATUS_META, PROGRAM_PHASE_OPTIONS } from '../constants'
 import type {
   BatchMaterial,
   BatchRoleScope,
   BatchSchedule,
   BatchSchedulePhaseKind,
-  BatchTask,
-  BatchTaskKind,
-  QuestionnaireQuestion,
   TalentBatchStatus,
+  ProgramPhase,
 } from '../types'
+import { apiErrorMessage } from '../utils/api-error'
 import {
-  formatDateShort,
   formatDateShortWib,
   isoToWibDateInput,
   SCHEDULE_PHASE_OPTIONS,
@@ -66,6 +62,7 @@ import {
 import BatchScheduleGantt from './BatchScheduleGantt.vue'
 import BatchSocialFeed from './BatchSocialFeed.vue'
 import MaterialThumbnail from './MaterialThumbnail.vue'
+import TaskWorkspace from './task-workspace/TaskWorkspace.vue'
 
 const props = defineProps<{
   batchId: string
@@ -87,9 +84,6 @@ const updateBatchMutation = useUpdateAdminTalentBatchMutation()
 const createMaterialMutation = useCreateAdminBatchMaterialMutation()
 const updateMaterialMutation = useUpdateAdminBatchMaterialMutation()
 const deleteMaterialMutation = useDeleteAdminBatchMaterialMutation()
-const createTaskMutation = useCreateAdminBatchTaskMutation()
-const updateTaskMutation = useUpdateAdminBatchTaskMutation()
-const deleteTaskMutation = useDeleteAdminBatchTaskMutation()
 const createScheduleMutation = useCreateAdminBatchScheduleMutation()
 const updateScheduleMutation = useUpdateAdminBatchScheduleMutation()
 const deleteScheduleMutation = useDeleteAdminBatchScheduleMutation()
@@ -130,15 +124,14 @@ const TABS = computed(() => [
 
 const adminDisplayName = computed(() => auth.user?.name || 'Tim Mentor Zyad Talent')
 
+const taskWorkspace = ref<InstanceType<typeof TaskWorkspace> | null>(null)
+async function leaveTasks(next: () => void) {
+  if ((await taskWorkspace.value?.confirmLeave()) ?? true) next()
+}
+
 function toDateInputValue(iso?: string | null): string {
   if (!iso) return ''
   return iso.slice(0, 10)
-}
-
-function toISOOrNull(dateStr: string): string | null {
-  const trimmed = dateStr.trim()
-  if (!trimmed) return null
-  return `${trimmed}T00:00:00Z`
 }
 
 function roleScopeLabel(scope: BatchRoleScope): string {
@@ -147,34 +140,10 @@ function roleScopeLabel(scope: BatchRoleScope): string {
   return 'Semua Peran'
 }
 
-function taskKindMeta(kind: BatchTaskKind) {
-  if (kind === 'questionnaire') {
-    return {
-      label: 'Kuesioner',
-      badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200',
-    }
-  }
-  if (kind === 'project_requirement') {
-    return {
-      label: 'Requirement Proyek',
-      badgeClass: 'bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200',
-    }
-  }
-  return {
-    label: 'Tugas Praktik',
-    badgeClass: 'bg-sky-100 text-[#0369A1] dark:bg-sky-950 dark:text-sky-200',
-  }
-}
-
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
-}
-
-function extractErr(err: unknown, fallback: string): string {
-  const maybe = err as { response?: { data?: { message?: string } } }
-  return maybe?.response?.data?.message || fallback
 }
 
 // =========================================================================
@@ -229,7 +198,7 @@ async function saveBatchDetail() {
     await controlQuery.refetch()
     detailSavedMsg.value = 'Perubahan detail batch berhasil disimpan.'
   } catch (err) {
-    detailError.value = extractErr(err, 'Gagal memperbarui detail batch.')
+    detailError.value = apiErrorMessage(err, 'Gagal memperbarui detail batch.')
   }
 }
 
@@ -244,6 +213,7 @@ const thumbPreviewUrl = ref('')
 
 const materialForm = reactive({
   week_label: '',
+  phase: 'class' as ProgramPhase,
   title: '',
   description: '',
   role_scope: 'all' as BatchRoleScope,
@@ -268,6 +238,7 @@ function openCreateMaterial() {
   clearThumbPreview()
   editingMaterial.value = null
   materialForm.week_label = `Minggu ${materials.value.length + 1}`
+  materialForm.phase = 'class'
   materialForm.title = ''
   materialForm.description = ''
   materialForm.role_scope = 'all'
@@ -287,6 +258,7 @@ function openEditMaterial(mat: BatchMaterial) {
   clearThumbPreview()
   editingMaterial.value = mat
   materialForm.week_label = mat.week_label
+  materialForm.phase = mat.phase
   materialForm.title = mat.title
   materialForm.description = mat.description
   materialForm.role_scope = mat.role_scope
@@ -345,6 +317,7 @@ async function saveMaterial() {
   try {
     const payload = {
       week_label: materialForm.week_label.trim(),
+      phase: materialForm.phase,
       title: materialForm.title.trim(),
       description: materialForm.description.trim(),
       role_scope: materialForm.role_scope,
@@ -372,7 +345,7 @@ async function saveMaterial() {
     clearThumbPreview()
     materialModalOpen.value = false
   } catch (err) {
-    materialError.value = extractErr(err, 'Gagal menyimpan materi kurikulum.')
+    materialError.value = apiErrorMessage(err, 'Gagal menyimpan materi kurikulum.')
   }
 }
 
@@ -395,134 +368,6 @@ async function handleDownloadAdminPdf(mat: BatchMaterial) {
   } finally {
     downloadingMaterialId.value = null
   }
-}
-
-// =========================================================================
-// TAB 3: TUGAS, KUESIONER & REQUIREMENT PROYEK
-// =========================================================================
-const taskKindFilter = ref<'' | BatchTaskKind>('')
-const filteredTasks = computed(() =>
-  taskKindFilter.value ? tasks.value.filter((t) => t.kind === taskKindFilter.value) : tasks.value,
-)
-
-const taskModalOpen = ref(false)
-const editingTask = ref<BatchTask | null>(null)
-const taskError = ref('')
-
-const taskForm = reactive({
-  kind: 'assignment' as BatchTaskKind,
-  stage_label: '',
-  title: '',
-  description: '',
-  role_scope: 'all' as BatchRoleScope,
-  deliverable: '',
-  qa_criteria: '',
-  questions: [] as QuestionnaireQuestion[],
-  weight_percent: 0,
-  due_at: '',
-  sort_order: 0,
-  is_published: true,
-})
-
-function openCreateTask(defaultKind: BatchTaskKind = 'assignment') {
-  editingTask.value = null
-  taskForm.kind = defaultKind
-  taskForm.stage_label =
-    defaultKind === 'questionnaire'
-      ? 'Kuesioner'
-      : defaultKind === 'project_requirement'
-        ? 'Proyek Internal'
-        : `Tugas ${tasks.value.length + 1}`
-  taskForm.title = ''
-  taskForm.description = ''
-  taskForm.role_scope = 'all'
-  taskForm.deliverable = ''
-  taskForm.qa_criteria = ''
-  taskForm.questions =
-    defaultKind === 'questionnaire' ? [{ question: '', type: 'textarea', required: true }] : []
-  taskForm.weight_percent = defaultKind === 'assignment' ? 30 : 0
-  taskForm.due_at = ''
-  taskForm.sort_order = tasks.value.length + 1
-  taskForm.is_published = true
-  taskError.value = ''
-  taskModalOpen.value = true
-}
-
-function openEditTask(task: BatchTask) {
-  editingTask.value = task
-  taskForm.kind = task.kind
-  taskForm.stage_label = task.stage_label
-  taskForm.title = task.title
-  taskForm.description = task.description
-  taskForm.role_scope = task.role_scope
-  taskForm.deliverable = task.deliverable
-  taskForm.qa_criteria = task.qa_criteria
-  taskForm.questions = (task.questions ?? []).map((q) => ({ ...q }))
-  taskForm.weight_percent = task.weight_percent
-  taskForm.due_at = toDateInputValue(task.due_at)
-  taskForm.sort_order = task.sort_order
-  taskForm.is_published = task.is_published
-  taskError.value = ''
-  taskModalOpen.value = true
-}
-
-function addQuestionRow() {
-  taskForm.questions.push({ question: '', type: 'textarea', required: true })
-}
-
-function removeQuestionRow(idx: number) {
-  taskForm.questions.splice(idx, 1)
-}
-
-async function saveTask() {
-  taskError.value = ''
-  if (!taskForm.title.trim()) {
-    taskError.value = 'Judul wajib diisi.'
-    return
-  }
-  const cleanQuestions = taskForm.questions
-    .filter((q) => q.question.trim().length > 0)
-    .map((q) => ({
-      question: q.question.trim(),
-      type: q.type,
-      required: q.required,
-      options: q.options,
-    }))
-  try {
-    const payload = {
-      kind: taskForm.kind,
-      stage_label: taskForm.stage_label.trim(),
-      title: taskForm.title.trim(),
-      description: taskForm.description.trim(),
-      role_scope: taskForm.role_scope,
-      deliverable: taskForm.deliverable.trim(),
-      qa_criteria: taskForm.qa_criteria.trim(),
-      questions: cleanQuestions,
-      weight_percent: Number(taskForm.weight_percent) || 0,
-      due_at: toISOOrNull(taskForm.due_at),
-      sort_order: Number(taskForm.sort_order) || 0,
-      is_published: taskForm.is_published,
-    }
-    if (editingTask.value) {
-      await updateTaskMutation.mutateAsync({
-        batchId: props.batchId,
-        taskId: editingTask.value.id,
-        payload,
-      })
-    } else {
-      await createTaskMutation.mutateAsync({
-        batchId: props.batchId,
-        payload,
-      })
-    }
-    taskModalOpen.value = false
-  } catch (err) {
-    taskError.value = extractErr(err, 'Gagal menyimpan item tugas/proyek.')
-  }
-}
-
-async function handleDeleteTask(task: BatchTask) {
-  await deleteTaskMutation.mutateAsync({ batchId: props.batchId, taskId: task.id })
 }
 
 // =========================================================================
@@ -574,8 +419,8 @@ const registrationGateBanner = computed(() => {
       badge: 'Terbuka',
       title: 'Pendaftaran Landing Page Terbuka',
       detail: b.registration_closes_at
-        ? `Tombol daftar di talent.zyad.online aktif sampai ${formatDateShortWib(b.registration_closes_at)} pukul 23:59 WIB.`
-        : 'Tombol daftar di talent.zyad.online aktif. Tambahkan periode pendaftaran untuk menetapkan batas waktu otomatis.',
+        ? `Tombol daftar di ${talentHost} aktif sampai ${formatDateShortWib(b.registration_closes_at)} pukul 23:59 WIB.`
+        : `Tombol daftar di ${talentHost} aktif. Tambahkan periode pendaftaran untuk menetapkan batas waktu otomatis.`,
     }
   }
   if (state === 'upcoming') {
@@ -586,7 +431,7 @@ const registrationGateBanner = computed(() => {
       badge: 'Belum Dibuka',
       title: 'Pendaftaran Belum Dibuka',
       detail: b.registration_opens_at
-        ? `Tombol daftar di talent.zyad.online akan terbuka otomatis mulai ${formatDateShortWib(b.registration_opens_at)} WIB.`
+        ? `Tombol daftar di ${talentHost} akan terbuka otomatis mulai ${formatDateShortWib(b.registration_opens_at)} WIB.`
         : 'Periode pendaftaran dijadwalkan di masa mendatang.',
     }
   }
@@ -598,8 +443,8 @@ const registrationGateBanner = computed(() => {
     title: 'Pendaftaran Landing Page Ditutup Otomatis',
     detail:
       state === 'expired' && b.registration_closes_at
-        ? `Batas akhir pendaftaran telah lewat (${formatDateShortWib(b.registration_closes_at)} WIB). Tombol daftar di talent.zyad.online saat ini ditutup dan menampilkan pemberitahuan pendaftaran telah ditutup.`
-        : 'Batch tidak berstatus Dibuka sehingga tombol daftar di talent.zyad.online saat ini ditutup.',
+        ? `Batas akhir pendaftaran telah lewat (${formatDateShortWib(b.registration_closes_at)} WIB). Tombol daftar di ${talentHost} saat ini ditutup dan menampilkan pemberitahuan pendaftaran telah ditutup.`
+        : `Batch tidak berstatus Dibuka sehingga tombol daftar di ${talentHost} saat ini ditutup.`,
   }
 })
 
@@ -696,7 +541,7 @@ async function saveSchedule() {
     }
     scheduleModalOpen.value = false
   } catch (err) {
-    scheduleError.value = extractErr(err, 'Gagal menyimpan jadwal periode.')
+    scheduleError.value = apiErrorMessage(err, 'Gagal menyimpan jadwal periode.')
   }
 }
 
@@ -724,7 +569,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
       type="button"
       data-testid="back-to-batches"
       class="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-brand-500 underline underline-offset-4 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-brand-300 dark:hover:text-brand-200"
-      @click="emit('back')"
+      @click="leaveTasks(() => emit('back'))"
     >
       <ArrowLeft class="size-4 shrink-0" aria-hidden="true" />
       Kembali ke semua batch
@@ -790,7 +635,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
                 <span
                   class="rounded-full bg-gray-100 px-2.5 py-1 text-gray-700 tabular-nums dark:bg-gray-800 dark:text-gray-200"
                 >
-                  {{ batch.application_count }} / {{ batch.capacity }} pendaftar
+                  Kursi terisi {{ batch.seats_taken }} dari {{ batch.capacity }}
+                </span>
+                <span
+                  class="rounded-full bg-gray-100 px-2.5 py-1 text-gray-700 tabular-nums dark:bg-gray-800 dark:text-gray-200"
+                >
+                  {{ batch.application_count }} pendaftar
+                </span>
+                <span
+                  v-if="batch.status_counts.graduated"
+                  class="rounded-full bg-teal-50 px-2.5 py-1 text-teal-800 tabular-nums dark:bg-teal-950/60 dark:text-teal-200"
+                >
+                  {{ batch.status_counts.graduated }} lulus
                 </span>
                 <span
                   class="rounded-full bg-sky-50 px-2.5 py-1 text-[#0369A1] tabular-nums dark:bg-sky-950/60 dark:text-sky-200"
@@ -831,7 +687,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
               Muat ulang
             </BaseButton>
             <RouterLink
-              :to="{ name: 'platform-talent-applications' }"
+              :to="{ name: 'platform-talent-applications', query: { batch: batchId } }"
               class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
             >
               <span>Lihat Pendaftar</span>
@@ -859,7 +715,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
                 ? 'bg-white text-[#0369A1] shadow-xs dark:bg-gray-800 dark:text-sky-300'
                 : 'text-gray-600 hover:bg-white/60 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-white'
             "
-            @click="activeTab = tab.id"
+            @click="tab.id !== activeTab && leaveTasks(() => (activeTab = tab.id))"
           >
             <component :is="tab.icon" class="size-4" aria-hidden="true" />
             <span>{{ tab.label }}</span>
@@ -1060,7 +916,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
             </h2>
             <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
               Satu tombol untuk semua jenis periode, termasuk opsi Lainnya / Kustom. Perubahan
-              Periode Pendaftaran otomatis menyinkronkan landing page talent.zyad.online.
+              Periode Pendaftaran otomatis menyinkronkan landing page {{ talentHost }}.
             </p>
           </div>
 
@@ -1482,175 +1338,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
       <!-- =============================================================== -->
       <!-- TAB 3: TUGAS, KUESIONER & REQUIREMENT PROYEK                    -->
       <!-- =============================================================== -->
-      <section v-else-if="activeTab === 'tasks'" class="space-y-4">
-        <div
-          class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900"
-        >
-          <div>
-            <h2 class="text-base font-bold text-gray-950 dark:text-white">
-              Tugas Praktik, Kuesioner &amp; Requirement Proyek
-            </h2>
-            <p class="mt-0.5 text-xs text-gray-500">
-              Susun tugas modul, daftar pertanyaan kuesioner asesmen, hingga dokumen requirement
-              proyek internal lengkap dengan kriteria QA.
-            </p>
-          </div>
-          <div v-if="canManage" class="flex flex-wrap gap-2">
-            <BaseButton
-              variant="outline"
-              class="min-h-10 text-xs"
-              data-testid="add-questionnaire-btn"
-              @click="openCreateTask('questionnaire')"
-            >
-              <Plus class="size-3.5" aria-hidden="true" />
-              Buat Kuesioner
-            </BaseButton>
-            <BaseButton
-              variant="outline"
-              class="min-h-10 text-xs"
-              data-testid="add-project-req-btn"
-              @click="openCreateTask('project_requirement')"
-            >
-              <Plus class="size-3.5" aria-hidden="true" />
-              Requirement Proyek
-            </BaseButton>
-            <BaseButton
-              class="min-h-10 text-xs"
-              data-testid="add-task-btn"
-              @click="openCreateTask('assignment')"
-            >
-              <Plus class="size-3.5" aria-hidden="true" />
-              Buat Tugas
-            </BaseButton>
-          </div>
-        </div>
-
-        <!-- Kind Filter Pills -->
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="opt in [
-              { value: '', label: `Semua (${tasks.length})` },
-              { value: 'assignment', label: 'Tugas Praktik' },
-              { value: 'questionnaire', label: 'Kuesioner' },
-              { value: 'project_requirement', label: 'Requirement Proyek' },
-            ]"
-            :key="opt.value"
-            type="button"
-            class="min-h-9 rounded-full border px-3.5 text-xs font-bold transition"
-            :class="
-              taskKindFilter === opt.value
-                ? 'border-[#0369A1] bg-sky-50 text-[#0369A1] dark:bg-sky-950 dark:text-sky-200'
-                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300'
-            "
-            @click="taskKindFilter = opt.value as '' | BatchTaskKind"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
-
-        <div
-          v-if="filteredTasks.length === 0"
-          class="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center dark:border-gray-700 dark:bg-gray-900"
-        >
-          <ClipboardList class="mx-auto size-8 text-gray-400" aria-hidden="true" />
-          <p class="mt-3 text-sm font-bold text-gray-900 dark:text-white">
-            Belum ada tugas, kuesioner, atau requirement proyek
-          </p>
-          <p class="mt-1 text-xs text-gray-500">
-            Gunakan tombol di atas untuk membuat tugas praktik, kuesioner asesmen, atau spesifikasi
-            proyek internal batch ini.
-          </p>
-        </div>
-
-        <div v-else class="space-y-3">
-          <article
-            v-for="t in filteredTasks"
-            :key="t.id"
-            data-testid="admin-task-card"
-            class="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900"
-          >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span
-                    class="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-                    :class="taskKindMeta(t.kind).badgeClass"
-                  >
-                    {{ taskKindMeta(t.kind).label }}
-                  </span>
-                  <span
-                    v-if="t.stage_label"
-                    class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-300"
-                  >
-                    {{ t.stage_label }}
-                  </span>
-                  <span class="text-xs font-semibold text-gray-500">
-                    {{ roleScopeLabel(t.role_scope) }}
-                  </span>
-                  <span v-if="t.weight_percent > 0" class="text-xs font-bold text-[#0369A1]">
-                    Bobot {{ t.weight_percent }}%
-                  </span>
-                  <span v-if="t.due_at" class="text-xs text-gray-500">
-                    Tenggat {{ formatDateShort(t.due_at) }}
-                  </span>
-                </div>
-                <h3 class="mt-2 text-base font-extrabold text-gray-950 dark:text-white">
-                  {{ t.title }}
-                </h3>
-                <p v-if="t.description" class="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                  {{ t.description }}
-                </p>
-              </div>
-
-              <div v-if="canManage" class="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  class="inline-flex min-h-8 items-center gap-1 rounded-lg border border-gray-200 px-2.5 text-xs font-semibold hover:bg-gray-50 dark:border-gray-700"
-                  @click="openEditTask(t)"
-                >
-                  <Edit3 class="size-3.5" aria-hidden="true" /> Ubah
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex min-h-8 items-center gap-1 rounded-lg border border-red-200 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-900"
-                  @click="handleDeleteTask(t)"
-                >
-                  <Trash2 class="size-3.5" aria-hidden="true" /> Hapus
-                </button>
-              </div>
-            </div>
-
-            <div
-              v-if="t.deliverable || t.qa_criteria"
-              class="mt-3 grid gap-3 text-xs sm:grid-cols-2"
-            >
-              <div v-if="t.deliverable" class="rounded-xl bg-gray-50 p-3 dark:bg-gray-950">
-                <p class="font-bold text-gray-500">Output / Deliverable</p>
-                <p class="mt-1 text-gray-800 dark:text-gray-200">{{ t.deliverable }}</p>
-              </div>
-              <div v-if="t.qa_criteria" class="rounded-xl bg-teal-50/60 p-3 dark:bg-teal-950/30">
-                <p class="font-bold text-teal-800 dark:text-teal-300">Kriteria QA / Kelayakan</p>
-                <p class="mt-1 text-gray-800 dark:text-gray-200">{{ t.qa_criteria }}</p>
-              </div>
-            </div>
-
-            <div
-              v-if="t.kind === 'questionnaire' && t.questions.length > 0"
-              class="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 text-xs dark:border-indigo-900/50 dark:bg-indigo-950/20"
-            >
-              <p class="font-bold text-indigo-900 dark:text-indigo-200">
-                Daftar Pertanyaan Kuesioner ({{ t.questions.length }})
-              </p>
-              <ol class="mt-2 list-decimal space-y-1 pl-4 text-gray-700 dark:text-gray-300">
-                <li v-for="(q, idx) in t.questions" :key="idx">
-                  {{ q.question }}
-                  <span v-if="q.required" class="font-bold text-red-600">*</span>
-                </li>
-              </ol>
-            </div>
-          </article>
-        </div>
-      </section>
+      <TaskWorkspace
+        v-else-if="activeTab === 'tasks'"
+        ref="taskWorkspace"
+        :batch-id="batchId"
+        :tasks="tasks"
+        :progress="controlQuery.data.value?.task_progress ?? []"
+        :can-manage="canManage"
+      />
 
       <!-- =============================================================== -->
       <!-- TAB 4: FORUM & PENGUMUMAN (UNIFIED SOCIAL MEDIA FEED)           -->
@@ -1755,6 +1450,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
                 <option value="qa">QA (Quality Assurance)</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label for="mat-phase" class="block text-xs font-bold">Bagian program</label>
+            <select
+              id="mat-phase"
+              v-model="materialForm.phase"
+              class="mt-1 min-h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+            >
+              <option v-for="p in PROGRAM_PHASE_OPTIONS" :key="p.value" :value="p.value">
+                {{ p.label }}
+              </option>
+            </select>
+            <p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+              {{ PROGRAM_PHASE_OPTIONS.find((p) => p.value === materialForm.phase)?.materialHint }}
+            </p>
           </div>
 
           <div>
@@ -1908,223 +1619,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
     </div>
 
     <!-- =============================================================== -->
-    <!-- MODAL: CREATE / EDIT TUGAS / KUESIONER / REQUIREMENT PROYEK     -->
-    <!-- =============================================================== -->
-    <div
-      v-if="taskModalOpen"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Form Tugas, Kuesioner & Proyek"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-      @click.self="taskModalOpen = false"
-    >
-      <div
-        class="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-2xl dark:border-gray-800 dark:bg-gray-950"
-      >
-        <div class="flex items-center justify-between border-b px-6 py-4 dark:border-gray-800">
-          <h3 class="text-base font-extrabold text-gray-950 dark:text-white">
-            {{ editingTask ? 'Ubah Item Tugas & Proyek' : 'Tambah Tugas / Kuesioner / Proyek' }}
-          </h3>
-          <button
-            type="button"
-            class="grid size-9 place-items-center rounded-xl hover:bg-gray-100 dark:hover:bg-gray-900"
-            @click="taskModalOpen = false"
-          >
-            <X class="size-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <form class="flex-1 space-y-4 overflow-y-auto p-6" @submit.prevent="saveTask">
-          <div class="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label for="task-kind" class="block text-xs font-bold">Jenis Item</label>
-              <select
-                id="task-kind"
-                v-model="taskForm.kind"
-                class="mt-1 min-h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-              >
-                <option value="assignment">Tugas Praktik</option>
-                <option value="questionnaire">Kuesioner</option>
-                <option value="project_requirement">Requirement Proyek</option>
-              </select>
-            </div>
-            <div>
-              <label for="task-stage" class="block text-xs font-bold">Label Tahap</label>
-              <input
-                id="task-stage"
-                v-model="taskForm.stage_label"
-                type="text"
-                placeholder="Tugas Modul 1"
-                class="mt-1 min-h-10 w-full rounded-xl border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-              />
-            </div>
-            <div>
-              <label for="task-role" class="block text-xs font-bold">Target Peran</label>
-              <select
-                id="task-role"
-                v-model="taskForm.role_scope"
-                class="mt-1 min-h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-              >
-                <option value="all">Semua Peran</option>
-                <option value="solution_engineer">Solution Engineer (SA &amp; Builder)</option>
-                <option value="qa">QA (Quality Assurance)</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label for="task-title" class="block text-xs font-bold">Judul *</label>
-            <input
-              id="task-title"
-              v-model="taskForm.title"
-              type="text"
-              required
-              placeholder="Dokumen Analisis Kebutuhan & Alur Sistem"
-              class="mt-1 min-h-10 w-full rounded-xl border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-            />
-          </div>
-
-          <div>
-            <label for="task-desc" class="block text-xs font-bold">Instruksi / Deskripsi</label>
-            <textarea
-              id="task-desc"
-              v-model="taskForm.description"
-              rows="3"
-              placeholder="Jelaskan ruang lingkup pengerjaan, konteks bisnis, atau petunjuk kuesioner."
-              class="mt-1 w-full rounded-xl border border-gray-300 p-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-            />
-          </div>
-
-          <!-- Questionnaire Builder -->
-          <div
-            v-if="taskForm.kind === 'questionnaire'"
-            class="space-y-3 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 dark:border-indigo-900/50 dark:bg-indigo-950/20"
-          >
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-extrabold text-indigo-950 dark:text-indigo-200">
-                Daftar Pertanyaan Kuesioner
-              </p>
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-indigo-700"
-                @click="addQuestionRow"
-              >
-                <Plus class="size-3.5" aria-hidden="true" /> Tambah Pertanyaan
-              </button>
-            </div>
-            <div
-              v-for="(q, idx) in taskForm.questions"
-              :key="idx"
-              class="flex flex-wrap items-center gap-2 rounded-xl bg-white p-2.5 dark:bg-gray-900"
-            >
-              <input
-                v-model="q.question"
-                type="text"
-                :placeholder="`Pertanyaan ${idx + 1}...`"
-                class="min-h-9 flex-1 rounded-lg border border-gray-300 px-2.5 text-xs dark:border-gray-700 dark:bg-gray-950"
-              />
-              <select
-                v-model="q.type"
-                class="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-950"
-              >
-                <option value="text">Teks Singkat</option>
-                <option value="textarea">Esai Panjang</option>
-                <option value="single_choice">Pilihan Tunggal</option>
-              </select>
-              <label class="flex items-center gap-1 text-xs">
-                <input v-model="q.required" type="checkbox" /> Wajib
-              </label>
-              <button
-                type="button"
-                aria-label="Hapus pertanyaan"
-                class="grid size-8 place-items-center rounded-lg text-red-600 hover:bg-red-50"
-                @click="removeQuestionRow(idx)"
-              >
-                <Trash2 class="size-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label for="task-deliverable" class="block text-xs font-bold">
-                Output / Deliverable
-              </label>
-              <input
-                id="task-deliverable"
-                v-model="taskForm.deliverable"
-                type="text"
-                placeholder="Repo Git + dokumentasi + link demo"
-                class="mt-1 min-h-10 w-full rounded-xl border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-              />
-            </div>
-            <div>
-              <label for="task-qa" class="block text-xs font-bold">
-                Kriteria QA / Kelayakan Proyek
-              </label>
-              <input
-                id="task-qa"
-                v-model="taskForm.qa_criteria"
-                type="text"
-                placeholder="Lulus uji fungsional, responsif, layak digunakan"
-                class="mt-1 min-h-10 w-full rounded-xl border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-              />
-            </div>
-          </div>
-
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label for="task-weight" class="block text-xs font-bold">Bobot Penilaian (%)</label>
-              <input
-                id="task-weight"
-                v-model.number="taskForm.weight_percent"
-                type="number"
-                min="0"
-                max="100"
-                class="mt-1 min-h-10 w-full rounded-xl border border-gray-300 px-3 text-sm tabular-nums dark:border-gray-700 dark:bg-gray-900"
-              />
-            </div>
-            <div>
-              <label for="task-due" class="block text-xs font-bold">Tenggat Pengumpulan</label>
-              <input
-                id="task-due"
-                v-model="taskForm.due_at"
-                type="date"
-                class="mt-1 min-h-10 w-full rounded-xl border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-              />
-            </div>
-          </div>
-
-          <label class="flex items-center gap-2 text-xs font-semibold">
-            <input v-model="taskForm.is_published" type="checkbox" class="size-4 rounded" />
-            <span>Tayangkan langsung ke peserta batch ini</span>
-          </label>
-
-          <p
-            v-if="taskError"
-            role="alert"
-            class="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"
-          >
-            <AlertCircle class="size-4 shrink-0" aria-hidden="true" />
-            <span>{{ taskError }}</span>
-          </p>
-
-          <div class="flex justify-end gap-2 border-t pt-4 dark:border-gray-800">
-            <BaseButton type="button" variant="outline" @click="taskModalOpen = false">
-              Batal
-            </BaseButton>
-            <BaseButton
-              type="submit"
-              :disabled="createTaskMutation.isPending.value || updateTaskMutation.isPending.value"
-            >
-              Simpan Item
-            </BaseButton>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- =============================================================== -->
     <!-- MODAL: CREATE / EDIT JADWAL PERIODE BATCH                       -->
     <!-- =============================================================== -->
     <div
@@ -2199,8 +1693,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleScheduleEsc))
             class="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-[#0369A1] dark:border-sky-800/70 dark:bg-sky-950/40 dark:text-sky-200"
           >
             Periode Pendaftaran yang berstatus Tayang otomatis mengendalikan tombol daftar di
-            talent.zyad.online. Jika melewati tanggal selesai (23:59 WIB), tombol daftar akan
-            ditutup otomatis.
+            {{ talentHost }}. Jika melewati tanggal selesai (23:59 WIB), tombol daftar akan ditutup
+            otomatis.
           </p>
 
           <div>

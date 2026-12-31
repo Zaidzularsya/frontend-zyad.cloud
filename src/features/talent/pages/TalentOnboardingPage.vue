@@ -596,7 +596,7 @@ async function handleSubmit() {
         :to="{ name: 'talent-status' }"
         class="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0369A1] px-6 text-sm font-bold text-white hover:bg-[#075985]"
       >
-        <span>Kembali ke Status Pendaftaran</span>
+        <span>Kembali ke Status &amp; Tahapan</span>
         <ArrowRight class="size-4" aria-hidden="true" />
       </RouterLink>
     </section>
@@ -642,7 +642,7 @@ async function handleSubmit() {
           :to="{ name: 'talent-status' }"
           class="inline-flex min-h-10 items-center rounded-xl border border-teal-300 bg-white px-3.5 text-xs font-bold text-teal-900 hover:bg-teal-50 dark:border-teal-800 dark:bg-gray-950 dark:text-teal-200"
         >
-          Lihat Status Pendaftaran
+          Lihat Status &amp; Tahapan
         </RouterLink>
       </div>
 

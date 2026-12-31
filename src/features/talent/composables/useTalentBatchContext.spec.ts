@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MyTalentApplication, PublicTalentBatch } from '../types'
+import type { MyTalentApplication, PublicTalentBatch, TalentApplicationStatus } from '../types'
 import { extractShortBatchLabel, resolveBatchEntry } from './useTalentBatchContext'
 
 const baseBatch1: PublicTalentBatch = {
@@ -45,6 +45,9 @@ const baseApp: MyTalentApplication = {
   consent_selection_at: '2026-12-26T00:00:00Z',
   consent_client_sharing: false,
   status: 'rejected',
+  status_label: 'Belum Diterima',
+  level_result: '',
+  access: { material_phases: [], task_phases: [], can_submit: false, forum: 'official' },
   created_at: '2026-12-26T00:00:00Z',
   updated_at: '2026-12-26T00:00:00Z',
 }
@@ -58,7 +61,7 @@ describe('useTalentBatchContext state machine (Scenario B)', () => {
   it('marks closed + rejected Batch 1 as read-only permanent history', () => {
     const entry = resolveBatchEntry(baseBatch1, baseApp)
     expect(entry.mode).toBe('history_failed')
-    expect(entry.badgeLabel).toBe('Ditutup / Tidak Lolos')
+    expect(entry.badgeLabel).toBe('Belum Diterima')
     expect(entry.isHistory).toBe(true)
     expect(entry.isProgramReadOnly).toBe(true)
     expect(entry.canEnroll).toBe(false)
@@ -73,26 +76,30 @@ describe('useTalentBatchContext state machine (Scenario B)', () => {
     expect(entry.isHistory).toBe(false)
   })
 
-  it('unlocks Batch 2 once enrolled (registered -> pending, accepted -> active)', () => {
-    const pending = resolveBatchEntry(baseBatch2, {
-      ...baseApp,
-      id: 'app-2',
-      batch_id: 'batch-2',
-      status: 'registered',
-    })
-    expect(pending.mode).toBe('pending')
-    expect(pending.badgeLabel).toBe('Menunggu Verifikasi')
-    expect(pending.isProgramLocked).toBe(false)
-    expect(pending.canEnroll).toBe(false)
+  it('memakai label status dari server, bukan label buatan sendiri', () => {
+    const entryFor = (status: TalentApplicationStatus, status_label: string, batch = baseBatch2) =>
+      resolveBatchEntry(batch, { ...baseApp, batch_id: batch.id, status, status_label })
 
-    const active = resolveBatchEntry(baseBatch2, {
-      ...baseApp,
-      id: 'app-2',
-      batch_id: 'batch-2',
-      status: 'accepted',
+    expect(entryFor('registered', 'Terdaftar')).toMatchObject({
+      mode: 'pending',
+      badgeLabel: 'Terdaftar',
+      isProgramLocked: false,
+      canEnroll: false,
     })
-    expect(active.mode).toBe('active')
-    expect(active.badgeLabel).toBe('Aktif')
-    expect(active.isProgramLocked).toBe(false)
+    expect(entryFor('accepted', 'Diterima')).toMatchObject({
+      mode: 'active',
+      badgeLabel: 'Diterima',
+      isHistory: false,
+    })
+    expect(entryFor('graduated', 'Lulus')).toMatchObject({ badgeLabel: 'Lulus', isHistory: true })
+  })
+
+  it('batch yang ditutup tidak mengubah Diterima menjadi Lulus', () => {
+    const entry = resolveBatchEntry(baseBatch1, {
+      ...baseApp,
+      status: 'accepted',
+      status_label: 'Diterima',
+    })
+    expect(entry).toMatchObject({ badgeLabel: 'Diterima', isHistory: true })
   })
 })

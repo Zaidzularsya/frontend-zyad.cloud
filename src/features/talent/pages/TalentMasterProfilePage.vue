@@ -342,13 +342,13 @@ async function handleDeleteDocument(doc: TalentDocument) {
           </p>
           <p class="mt-1 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
             Anda sudah bisa langsung mengunggah dokumen KTP, CV, atau sertifikat di panel kanan.
-            Untuk melengkapi data pendaftaran batch, buka menu Status Pendaftaran.
+            Untuk melengkapi data pendaftaran batch, buka menu Status &amp; Tahapan.
           </p>
           <RouterLink
             :to="{ name: 'talent-status' }"
             class="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[#0369A1] px-4 text-xs font-bold text-white hover:bg-[#075985]"
           >
-            Buka Status Pendaftaran
+            Buka Status &amp; Tahapan
           </RouterLink>
         </div>
 

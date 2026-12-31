@@ -38,25 +38,36 @@ const RECRUITMENT_STEPS = [
   {
     num: '1',
     title: 'Daftar dengan Akun Google',
-    detail: 'Masuk memakai akun Google Anda dan lengkapi formulir onboarding peserta.',
+    detail: 'Masuk memakai akun Google dan lengkapi formulir pendaftaran.',
   },
   {
     num: '2',
-    title: 'Pelajari Materi di Modul',
+    title: 'Kerjakan Tugas Seleksi',
     detail:
-      'Ikuti pembelajaran terstruktur melalui modul yang telah disediakan sebelum masuk ke tahap praktik.',
+      'Setelah pendaftaran ditutup, Anda diundang mengerjakan tugas mandiri. Semua peserta melewati tahap ini.',
   },
   {
     num: '3',
-    title: 'Lanjut Tugas & Asesmen',
+    title: 'Pengumuman Peserta',
     detail:
-      'Kerjakan tugas mandiri dan ikuti asesmen untuk membuktikan pemahaman atas solusi yang Anda bangun.',
+      'Peserta terpilih mendapat kursi. Sebagian masuk daftar cadangan dan dihubungi bila ada kursi kosong.',
   },
   {
     num: '4',
-    title: 'Kesempatan Proyek Internal Pertama',
+    title: 'Kelas, Minggu 1-4',
     detail:
-      'Peserta yang lolos asesmen mendapatkan kesempatan mengerjakan proyek internal pertama bersama tim.',
+      'Pelajari modul dan kerjakan tugas mandiri. Evaluasi di minggu 4 menentukan siapa yang masuk tim proyek.',
+  },
+  {
+    num: '5',
+    title: 'Proyek Tim, Minggu 5-8',
+    detail:
+      'Bangun satu studi kasus bersama tim. Yang belum lolos evaluasi tetap mengikuti materi sebagai pendengar.',
+  },
+  {
+    num: '6',
+    title: 'Asesmen Akhir dan Kelulusan',
+    detail: 'Peserta yang lulus asesmen mendapat kesempatan mengerjakan proyek internal pertama.',
   },
 ] as const
 
@@ -132,7 +143,11 @@ const FAQS = [
   },
   {
     q: 'Bagaimana tahapan dari belajar sampai mendapat proyek pertama?',
-    a: 'Anda mendaftar dengan akun Google, mempelajari materi di modul yang disediakan, mengerjakan tugas praktik dan asesmen, lalu peserta yang lolos asesmen mendapat kesempatan mengerjakan proyek internal pertama.',
+    a: 'Anda mendaftar, mengerjakan tugas seleksi, lalu peserta terpilih masuk kelas selama 4 minggu. Setelah evaluasi minggu 4, peserta yang lolos mengerjakan proyek tim sampai minggu 8 dan mengikuti asesmen akhir. Peserta yang lulus mendapat kesempatan mengerjakan proyek internal pertama.',
+  },
+  {
+    q: 'Bagaimana kalau saya tidak lolos evaluasi atau belum lulus?',
+    a: 'Bila tidak lolos evaluasi minggu 4, Anda tetap mengikuti materi dan forum sampai selesai sebagai pendengar, tanpa tugas proyek tim. Peserta yang selesai tetapi belum lulus menjadi alumni dan boleh mengulang di batch berikutnya.',
   },
   {
     q: 'Kapan proyek internal pertama dibayar?',
@@ -565,8 +580,8 @@ onBeforeUnmount(() => {
               Proses Rekrutmen &amp; Seleksi Berbasis Bukti Kerja
             </h2>
             <p class="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-              Mulai dari belajar modul yang sudah disiapkan, membuktikan pemahaman di tugas dan
-              asesmen, hingga mendapat kesempatan mengerjakan proyek internal pertama.
+              Semua peserta mulai dari tugas seleksi. Yang terpilih belajar di kelas, mengerjakan
+              proyek tim, lalu mengikuti asesmen akhir.
             </p>
 
             <ol class="mt-7 space-y-4">
@@ -745,7 +760,7 @@ onBeforeUnmount(() => {
               <span
                 class="inline-flex items-center gap-2 rounded-full bg-[#1D4ED8] px-3.5 py-1 text-xs font-bold text-white"
               >
-                Tahap 1 · Modul &amp; Fondasi Individu (Minggu 1-4)
+                Kelas: Modul &amp; Fondasi Individu (Minggu 1-4)
               </span>
               <span class="text-xs font-semibold text-slate-600">
                 Pelajari modul → selesaikan latihan &amp; tugas mandiri
@@ -820,7 +835,7 @@ onBeforeUnmount(() => {
               <span
                 class="inline-flex items-center gap-2 rounded-full bg-[#0F766E] px-3.5 py-1 text-xs font-bold text-white"
               >
-                Tahap 2 · Proyek Tim &amp; Verifikasi QA (Minggu 5-8)
+                Proyek Tim &amp; Verifikasi QA (Minggu 5-8)
               </span>
               <span class="text-xs font-semibold text-slate-700">
                 Solution Engineer (SA &amp; Builder) + QA berkolaborasi di satu studi kasus nyata
@@ -877,7 +892,7 @@ onBeforeUnmount(() => {
               class="w-full max-w-3xl rounded-2xl border-2 border-[#1D4ED8] bg-[#EFF6FF] px-6 py-4 text-center"
             >
               <p class="text-xs font-extrabold uppercase tracking-wider text-[#1D4ED8]">
-                Tahap Akhir · Asesmen &amp; Proyek Internal Pertama
+                Asesmen Akhir &amp; Proyek Internal Pertama
               </p>
               <p class="mt-1 text-sm font-bold text-slate-900">
                 Lolos asesmen → kesempatan proyek internal pertama. Proyek dibayar bila mendapat

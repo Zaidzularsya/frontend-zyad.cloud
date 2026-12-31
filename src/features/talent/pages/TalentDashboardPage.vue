@@ -11,7 +11,6 @@ import {
   History,
   Lock,
   Megaphone,
-  Radio,
   ShieldCheck,
   UserRound,
   Wallet,
@@ -28,12 +27,7 @@ import {
   formatExpectedRate,
   roleInterestLabel,
 } from '../utils/format'
-import {
-  buildBatchLiveSessions,
-  computeAttendancePercent,
-  readAttendanceState,
-  readCompletedMaterialIds,
-} from '../utils/talent-local-state'
+import { readCompletedMaterialIds } from '../utils/talent-local-state'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -43,12 +37,13 @@ const {
   masterProfile,
   eligibleOpenBatch,
   historyEntries,
-  activeBatchProgressPercent,
+  contentBatchId,
   selectBatch,
+  access,
 } = useTalentBatchContext()
 
 const batchId = computed(() => selectedEntry.value?.batch.id ?? '')
-const batchContentQuery = useMyBatchContentQuery(() => batchId.value)
+const batchContentQuery = useMyBatchContentQuery(() => contentBatchId.value)
 const documentsQuery = useMyTalentDocumentsQuery()
 
 const materials = computed(() => batchContentQuery.data.value?.materials ?? [])
@@ -106,26 +101,28 @@ const gradedTasksCount = computed(
   () => tasks.value.filter((t) => submissionMap.value.get(t.id)?.status === 'graded').length,
 )
 
-// Live attendance synced with TalentAttendancePage
-const liveSessions = computed(() => {
-  const store = readAttendanceState(auth.user?.id, batchId.value)
-  return buildBatchLiveSessions(schedules.value, store, Boolean(selectedEntry.value?.isHistory))
+// Periode berjalan, atau yang paling dekat mulai
+const nextSchedule = computed(() => {
+  const now = Date.now()
+  return (
+    [...schedules.value]
+      .filter((item) => Date.parse(item.ends_at) >= now)
+      .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0] ?? null
+  )
 })
-
-const attendanceSummary = computed(() => computeAttendancePercent(liveSessions.value))
-const openLiveSession = computed(
-  () => liveSessions.value.find((s) => s.status === 'terbuka') ?? null,
-)
 
 // Priority items for "Fokus Minggu Ini"
 const nextPendingTask = computed(() => {
+  if (!access.value.can_submit) return null
   const draft = tasks.value.find((t) => submissionMap.value.get(t.id)?.status === 'draft')
   if (draft) return draft
   return tasks.value.find((t) => !submissionMap.value.has(t.id)) ?? null
 })
 
-const nextUnreadMaterial = computed(
-  () => materials.value.find((m) => !completedMaterialIds.value.has(m.id)) ?? null,
+const nextUnreadMaterial = computed(() =>
+  selectedEntry.value?.isHistory
+    ? null
+    : (materials.value.find((m) => !completedMaterialIds.value.has(m.id)) ?? null),
 )
 
 const pinnedAnnouncement = computed(() => {
@@ -142,7 +139,7 @@ const hasKtpAndCv = computed(() => {
 const overallProgressPercent = computed(() => {
   if (!selectedEntry.value || selectedEntry.value.isProgramLocked) return 0
   const totalItems = materials.value.length + tasks.value.length
-  if (totalItems === 0) return activeBatchProgressPercent.value
+  if (totalItems === 0) return 0
   return Math.round(((completedMaterialCount.value + submittedTasksCount.value) / totalItems) * 100)
 })
 
@@ -289,7 +286,9 @@ function startEnroll(targetBatchId: string) {
             {{
               materials.length > 0
                 ? `${Math.round((completedMaterialCount / materials.length) * 100)}% selesai dipelajari`
-                : 'Menunggu modul tayang'
+                : access.material_phases.length > 0
+                  ? 'Menunggu modul tayang'
+                  : 'Belum terbuka untuk status Anda'
             }}
           </p>
         </RouterLink>
@@ -312,27 +311,32 @@ function startEnroll(targetBatchId: string) {
             {{
               gradedTasksCount > 0
                 ? `${gradedTasksCount} sudah dinilai mentor`
-                : 'Terkumpul pada periode ini'
+                : access.task_phases.length > 0 || tasks.length > 0
+                  ? 'Terkumpul pada periode ini'
+                  : 'Belum terbuka untuk status Anda'
             }}
           </p>
         </RouterLink>
 
         <RouterLink
-          :to="{ name: 'talent-attendance' }"
+          :to="{ name: 'talent-schedule' }"
           class="group rounded-2xl border border-slate-200/80 bg-white p-5 transition duration-150 hover:border-sky-300 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-sky-800"
         >
           <div
             class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400"
           >
-            <span>Kehadiran Live</span>
-            <Radio class="size-4 text-[#0A5378] dark:text-sky-400" aria-hidden="true" />
+            <span>Jadwal Terdekat</span>
+            <CalendarClock class="size-4 text-[#0A5378] dark:text-sky-400" aria-hidden="true" />
           </div>
-          <p class="mt-2.5 text-2xl font-bold text-slate-950 tabular-nums dark:text-white">
-            {{ attendanceSummary.percent }}%
+          <p class="mt-2.5 line-clamp-2 text-base font-bold text-slate-950 dark:text-white">
+            {{ nextSchedule?.title ?? 'Belum ada jadwal' }}
           </p>
           <p class="mt-1 text-xs text-slate-500 tabular-nums dark:text-slate-400">
-            {{ attendanceSummary.attendedCount }} dari {{ attendanceSummary.eligibleCount }} sesi ·
-            Target minimal 80%
+            {{
+              nextSchedule
+                ? `${formatDateShortWib(nextSchedule.starts_at)} - ${formatDateShortWib(nextSchedule.ends_at)} WIB`
+                : 'Muncul setelah jadwal ditayangkan'
+            }}
           </p>
         </RouterLink>
 
@@ -343,11 +347,11 @@ function startEnroll(targetBatchId: string) {
           <div
             class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400"
           >
-            <span>Status Seleksi</span>
+            <span>Status Peserta</span>
             <ShieldCheck class="size-4 text-[#0D7A70]" aria-hidden="true" />
           </div>
           <p class="mt-2.5 truncate text-xl font-bold text-slate-950 dark:text-white">
-            {{ statusMeta?.label || selectedEntry?.badgeLabel || 'Terbuka' }}
+            {{ selectedEntry?.badgeLabel || 'Belum terdaftar' }}
           </p>
           <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {{ hasKtpAndCv ? 'Dokumen KTP & CV lengkap' : 'Lengkapi dokumen di Profil Master' }}
@@ -375,7 +379,7 @@ function startEnroll(targetBatchId: string) {
                   Akses Program {{ selectedEntry.shortLabel }} Belum Terbuka
                 </h2>
                 <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                  Kurikulum, Jadwal Live, Tugas &amp; Proyek, Presensi, dan Forum khusus
+                  Kurikulum, Jadwal Live, Tugas &amp; Proyek, dan Forum khusus
                   {{ selectedEntry.shortLabel }} terbuka otomatis setelah Anda menyelesaikan
                   pendaftaran periode ini tanpa mengisi ulang Profil Master.
                 </p>
@@ -400,13 +404,21 @@ function startEnroll(targetBatchId: string) {
               class="flex flex-wrap items-end justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800"
             >
               <div>
-                <h2 class="text-base font-bold text-slate-950 dark:text-white">Fokus Minggu Ini</h2>
+                <h2 class="text-base font-bold text-slate-950 dark:text-white">
+                  {{
+                    selectedEntry?.isHistory
+                      ? 'Batch ini sudah selesai untuk Anda'
+                      : 'Fokus Minggu Ini'
+                  }}
+                </h2>
                 <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Prioritas pengerjaan agar progres modul, presensi, dan kualitas QA tetap sesuai
-                  jadwal.
+                  {{ statusMeta?.description ?? 'Tugas dan modul yang belum selesai.' }}
                 </p>
               </div>
-              <div class="w-full sm:w-52">
+              <div
+                v-if="!selectedEntry?.isHistory && materials.length + tasks.length > 0"
+                class="w-full sm:w-52"
+              >
                 <div
                   class="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300"
                 >
@@ -431,37 +443,6 @@ function startEnroll(targetBatchId: string) {
             </div>
 
             <div class="mt-4 divide-y divide-slate-100 dark:divide-slate-800/80">
-              <!-- Priority 1: Live Session Open for Check-In -->
-              <div
-                v-if="openLiveSession && !selectedEntry?.isHistory"
-                class="flex flex-col justify-between gap-3 py-4 first:pt-1 sm:flex-row sm:items-center"
-              >
-                <div class="flex min-w-0 items-start gap-3.5">
-                  <div
-                    class="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-[#0D7A70] dark:bg-teal-950/60 dark:text-teal-300"
-                  >
-                    <Radio class="size-5" aria-hidden="true" />
-                  </div>
-                  <div class="min-w-0">
-                    <p class="text-xs font-semibold text-[#0D7A70] dark:text-teal-300">
-                      Presensi Sesi Live Dibuka · {{ openLiveSession.timeRange }}
-                    </p>
-                    <p class="mt-0.5 text-sm font-bold text-slate-950 dark:text-white">
-                      {{ openLiveSession.sessionNumber }}: {{ openLiveSession.topic }}
-                    </p>
-                    <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Mentor: {{ openLiveSession.mentorName }} ({{ openLiveSession.mentorRole }})
-                    </p>
-                  </div>
-                </div>
-                <RouterLink
-                  :to="{ name: 'talent-attendance' }"
-                  class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[#0D7A70] px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
-                >
-                  Konfirmasi Hadir
-                </RouterLink>
-              </div>
-
               <!-- Priority 2: Nearest Pending/Draft Task -->
               <div
                 v-if="nextPendingTask"
@@ -572,7 +553,13 @@ function startEnroll(targetBatchId: string) {
 
               <!-- All caught up state -->
               <div
-                v-if="!openLiveSession && !nextPendingTask && !nextUnreadMaterial && hasKtpAndCv"
+                v-if="
+                  !nextPendingTask &&
+                  !nextUnreadMaterial &&
+                  hasKtpAndCv &&
+                  !selectedEntry?.isHistory &&
+                  materials.length + tasks.length > 0
+                "
                 class="flex items-center gap-3 py-4 text-sm text-slate-600 dark:text-slate-300"
               >
                 <CheckCircle2 class="size-5 shrink-0 text-[#0D7A70]" aria-hidden="true" />
@@ -609,9 +596,9 @@ function startEnroll(targetBatchId: string) {
                 aria-hidden="true"
               />
               <div class="min-w-0">
-                <p class="text-sm font-bold text-slate-950 dark:text-white">Roadmap 5 Tahap</p>
+                <p class="text-sm font-bold text-slate-950 dark:text-white">Status &amp; Tahapan</p>
                 <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Cek kelengkapan tiap tahap seleksi
+                  Posisi Anda dalam program ini
                 </p>
               </div>
             </RouterLink>
@@ -626,7 +613,7 @@ function startEnroll(targetBatchId: string) {
                   Forum &amp; Pengumuman
                 </p>
                 <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Diskusi teknis, QA, dan info mentor
+                  Diskusi peserta dan info resmi dari tim
                 </p>
               </div>
             </RouterLink>
@@ -732,7 +719,7 @@ function startEnroll(targetBatchId: string) {
                 :to="{ name: 'talent-forum' }"
                 class="text-xs font-semibold text-[#0284C7] hover:underline dark:text-sky-300"
               >
-                Buka Feed
+                Lihat semua
               </RouterLink>
             </div>
 

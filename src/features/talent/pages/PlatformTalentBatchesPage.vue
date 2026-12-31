@@ -69,7 +69,7 @@ const summary = computed(() => ({
   total: batches.value.length,
   open: batches.value.filter((b) => b.status === 'open').length,
   applicants: batches.value.reduce((acc, b) => acc + (b.application_count ?? 0), 0),
-  accepted: batches.value.reduce((acc, b) => acc + (b.status_counts?.accepted ?? 0), 0),
+  seats: batches.value.reduce((acc, b) => acc + b.seats_taken, 0),
 }))
 
 const hasActiveFilter = computed(() => Boolean(searchInput.value.trim() || statusFilter.value))
@@ -188,10 +188,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
               {{ summary.applicants }} total pendaftar
             </span>
             <span
-              v-if="summary.accepted"
+              v-if="summary.seats"
               class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-1 text-[#0369A1] dark:bg-sky-950/70 dark:text-sky-300"
             >
-              {{ summary.accepted }} diterima
+              {{ summary.seats }} kursi terisi
             </span>
           </div>
         </div>
@@ -379,7 +379,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
                 class="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-gray-700 tabular-nums dark:bg-gray-800 dark:text-gray-200"
               >
                 <Users class="size-3" aria-hidden="true" />
-                {{ batch.application_count }} / {{ batch.capacity }}
+                Kursi {{ batch.seats_taken }}/{{ batch.capacity }}
+              </span>
+              <span
+                class="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-gray-700 tabular-nums dark:bg-gray-800 dark:text-gray-200"
+              >
+                {{ batch.application_count }} pendaftar
+              </span>
+              <span
+                v-if="batch.status_counts.graduated"
+                class="inline-flex items-center rounded-full bg-teal-50 px-2.5 py-1 text-teal-800 tabular-nums dark:bg-teal-950/60 dark:text-teal-200"
+              >
+                {{ batch.status_counts.graduated }} lulus
               </span>
               <span
                 class="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-[#0369A1] tabular-nums dark:bg-sky-950/60 dark:text-sky-200"

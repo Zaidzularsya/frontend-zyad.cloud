@@ -28,8 +28,9 @@ import {
 } from 'lucide-vue-next'
 
 import { useMyBatchContentQuery, useUpsertMyTaskSubmissionMutation } from '../api/talent.queries'
+import QuestionnaireFill from '../components/QuestionnaireFill.vue'
 import { useTalentBatchContext } from '../composables/useTalentBatchContext'
-import type { BatchTask, TalentTaskSubmission } from '../types'
+import type { AnswerMap, BatchTask, TalentTaskSubmission } from '../types'
 import { formatDateTime } from '../utils/format'
 import {
   type TaskSubmissionDisplayStatus,
@@ -41,13 +42,15 @@ import {
   splitQaCriteriaItems,
   statusMeta,
 } from '../utils/task-helpers'
+import { pruneAnswers } from '../utils/questionnaire'
 
 const route = useRoute()
 const router = useRouter()
-const { selectedEntry, masterProfile, openReenroll, selectBatch } = useTalentBatchContext()
+const { contentBatchId, selectedEntry, masterProfile, openReenroll, selectBatch, access } =
+  useTalentBatchContext()
 
 const batchId = computed(() => selectedEntry.value?.batch.id ?? '')
-const batchContentQuery = useMyBatchContentQuery(() => batchId.value)
+const batchContentQuery = useMyBatchContentQuery(() => contentBatchId.value)
 const upsertSubmissionMutation = useUpsertMyTaskSubmissionMutation()
 
 const tasks = computed(() => {
@@ -85,13 +88,25 @@ const taskStatus = computed<TaskSubmissionDisplayStatus>(() => {
 })
 
 const canEditSubmission = computed(
-  () => !isLocked.value && !isReadOnlyHistory.value && taskStatus.value !== 'graded',
+  () =>
+    !isLocked.value &&
+    !isReadOnlyHistory.value &&
+    access.value.can_submit &&
+    Boolean(task.value && access.value.task_phases.includes(task.value.phase)) &&
+    !task.value?.config?.closed &&
+    taskStatus.value !== 'graded',
 )
 
 const deliverables = computed(() =>
   task.value ? splitDeliverableItems(task.value.deliverable) : [],
 )
 const qaItems = computed(() => (task.value ? splitQaCriteriaItems(task.value.qa_criteria) : []))
+const specParts = computed(() =>
+  [
+    { title: 'Batasan Teknis', body: task.value?.config?.constraints ?? '' },
+    { title: 'Arsitektur', body: task.value?.config?.architecture ?? '' },
+  ].filter((part) => part.body),
+)
 const dueInfo = computed(() =>
   task.value ? deadlineMeta(task.value.due_at, taskStatus.value) : null,
 )
@@ -103,7 +118,7 @@ const formState = reactive({
   submission_url: '',
   demo_url: '',
   notes: '',
-  answers: [] as string[],
+  answers: {} as AnswerMap,
   qa_checks: [] as boolean[],
 })
 
@@ -117,7 +132,7 @@ function hydrateForm(currentTask: BatchTask | null, existing: TalentTaskSubmissi
   formState.submission_url = existing?.submission_url ?? ''
   formState.demo_url = existing?.demo_url ?? ''
   formState.notes = existing?.notes ?? ''
-  formState.answers = currentTask.questions.map((_, idx) => existing?.answers?.[idx] ?? '')
+  formState.answers = pruneAnswers(currentTask.questions, existing?.answer_map ?? {})
   formState.qa_checks = criteria.map((_, idx) => Boolean(existing?.qa_checks?.[idx]))
 }
 
@@ -133,9 +148,7 @@ watch(
 )
 
 const checkedQaCount = computed(() => formState.qa_checks.filter(Boolean).length)
-const answeredQuestionCount = computed(
-  () => formState.answers.filter((a) => (a ?? '').trim().length > 0).length,
-)
+const fillRef = ref<InstanceType<typeof QuestionnaireFill> | null>(null)
 
 function toggleQaCheck(index: number) {
   if (!canEditSubmission.value) return
@@ -148,14 +161,9 @@ async function handleSaveSubmission(targetStatus: 'draft' | 'submitted') {
   submitSuccess.value = ''
 
   if (task.value.kind === 'questionnaire') {
-    if (targetStatus === 'submitted') {
-      for (let i = 0; i < task.value.questions.length; i += 1) {
-        const q = task.value.questions[i]
-        if (q?.required && !(formState.answers[i] ?? '').trim()) {
-          submitError.value = `Pertanyaan nomor ${i + 1} wajib diisi sebelum mengirim kuesioner.`
-          return
-        }
-      }
+    if (targetStatus === 'submitted' && !(await fillRef.value?.validate())) {
+      submitError.value = 'Lengkapi pertanyaan yang ditandai sebelum mengirim.'
+      return
     }
   } else {
     const primaryUrl = formState.submission_url.trim()
@@ -186,7 +194,7 @@ async function handleSaveSubmission(targetStatus: 'draft' | 'submitted') {
         submission_url: formState.submission_url.trim(),
         demo_url: formState.demo_url.trim(),
         notes: formState.notes.trim(),
-        answers: [...formState.answers],
+        answer_map: formState.answers,
         qa_checks: [...formState.qa_checks],
       },
     })
@@ -467,7 +475,10 @@ function handleEnrollOpenBatch() {
       <!-- WIDE 2-COLUMN WORKSPACE: LEFT = BRIEF/DELIVERABLE/QA | RIGHT = SUBMISSION FORM -->
       <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         <!-- LEFT COLUMN (7/12): EVALUATION, BRIEF, DELIVERABLES & QA CHECKLIST -->
-        <div class="min-w-0 space-y-6 xl:col-span-7">
+        <div
+          class="min-w-0 space-y-6"
+          :class="task.kind === 'questionnaire' ? 'xl:col-span-4' : 'xl:col-span-7'"
+        >
           <!-- Mentor Evaluation Card (when graded or feedback exists) -->
           <section
             v-if="submission?.mentor_feedback || taskStatus === 'graded'"
@@ -483,13 +494,18 @@ function handleEnrollOpenBatch() {
                 </div>
                 <div>
                   <h2 class="text-base font-extrabold text-emerald-950 dark:text-emerald-100">
-                    Hasil Penilaian &amp; Catatan Mentor
+                    {{
+                      taskStatus === 'graded'
+                        ? 'Hasil Penilaian & Catatan Mentor'
+                        : 'Catatan Mentor'
+                    }}
                   </h2>
                   <p
                     v-if="submission?.graded_at"
                     class="text-xs font-medium text-emerald-800/80 dark:text-emerald-300/80"
                   >
-                    Dinilai pada {{ formatDateTime(submission.graded_at) }}
+                    {{ taskStatus === 'graded' ? 'Dinilai' : 'Diminta revisi' }} pada
+                    {{ formatDateTime(submission.graded_at) }}
                   </p>
                 </div>
               </div>
@@ -500,7 +516,7 @@ function handleEnrollOpenBatch() {
                 <p
                   class="text-[10px] font-extrabold tracking-wider text-emerald-700 uppercase dark:text-emerald-300"
                 >
-                  Skor QA
+                  Nilai
                 </p>
                 <p class="text-2xl font-extrabold text-emerald-950 dark:text-emerald-100">
                   {{ submission.score }}
@@ -543,6 +559,19 @@ function handleEnrollOpenBatch() {
                 task.description ||
                 'Ikuti panduan deliverable dan kriteria kelayakan QA di bawah ini untuk menyelesaikan tugas.'
               }}
+            </p>
+          </section>
+
+          <section
+            v-for="part in specParts"
+            :key="part.title"
+            class="rounded-2xl border border-gray-200 bg-white p-6 shadow-2xs dark:border-gray-800 dark:bg-gray-950"
+          >
+            <h2 class="text-base font-extrabold text-gray-950 dark:text-white">{{ part.title }}</h2>
+            <p
+              class="mt-3 text-sm leading-relaxed whitespace-pre-line text-gray-700 dark:text-gray-300"
+            >
+              {{ part.body }}
             </p>
           </section>
 
@@ -685,7 +714,10 @@ function handleEnrollOpenBatch() {
         <aside
           id="pengumpulan"
           data-testid="task-submission-panel"
-          class="min-w-0 rounded-2xl border border-gray-200 bg-white p-6 shadow-xs xl:sticky xl:top-6 xl:col-span-5 dark:border-gray-800 dark:bg-gray-950"
+          class="min-w-0 rounded-2xl border border-gray-200 bg-white p-6 shadow-xs dark:border-gray-800 dark:bg-gray-950"
+          :class="
+            task.kind === 'questionnaire' ? 'xl:col-span-8' : 'xl:sticky xl:top-6 xl:col-span-5'
+          "
         >
           <div
             class="flex items-start justify-between gap-3 border-b border-gray-100 pb-4 dark:border-gray-800"
@@ -714,9 +746,11 @@ function handleEnrollOpenBatch() {
                 <p class="text-xs text-gray-500 dark:text-gray-400">
                   {{
                     !canEditSubmission
-                      ? 'Pengumpulan sudah dikunci karena telah dinilai atau batch selesai.'
+                      ? task.config?.closed
+                        ? 'Kuesioner ini sudah ditutup dan tidak menerima jawaban baru.'
+                        : 'Pengumpulan sudah dikunci karena telah dinilai atau batch selesai.'
                       : task.kind === 'questionnaire'
-                        ? `${answeredQuestionCount} dari ${task.questions.length} pertanyaan terjawab`
+                        ? 'Simpan draf kapan saja. Jawaban baru dilihat mentor setelah dikirim.'
                         : 'Simpan sebagai draf kapan saja atau kirim final untuk review mentor.'
                   }}
                 </p>
@@ -755,18 +789,13 @@ function handleEnrollOpenBatch() {
               >
                 Tidak ada daftar pertanyaan pada kuesioner ini.
               </div>
-              <div
-                v-for="(q, idx) in task.questions"
-                :key="`${task.id}-ro-q-${idx}`"
-                class="rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-gray-900/60"
-              >
-                <p class="text-xs font-bold text-gray-500 dark:text-gray-400">
-                  {{ idx + 1 }}. {{ q.question }}
-                </p>
-                <p class="mt-1.5 text-sm font-semibold text-gray-950 dark:text-white">
-                  {{ formState.answers[idx] || 'Belum diisi' }}
-                </p>
-              </div>
+              <QuestionnaireFill
+                v-else
+                :model-value="formState.answers"
+                :questions="task.questions"
+                :sections="task.config?.sections"
+                readonly
+              />
             </template>
 
             <template v-else>
@@ -839,7 +868,8 @@ function handleEnrollOpenBatch() {
           <!-- EDITABLE QUESTIONNAIRE FORM -->
           <form
             v-else-if="task.kind === 'questionnaire'"
-            class="mt-5 space-y-5"
+            class="mt-5"
+            novalidate
             @submit.prevent="handleSaveSubmission('submitted')"
           >
             <div
@@ -849,84 +879,46 @@ function handleEnrollOpenBatch() {
               Mentor belum menambahkan daftar pertanyaan pada kuesioner ini.
             </div>
 
-            <div
-              v-for="(q, idx) in task.questions"
-              :key="`${task.id}-q-${idx}`"
-              class="space-y-2 rounded-2xl border border-gray-200 bg-gray-50/50 p-4 dark:border-gray-800 dark:bg-gray-900/50"
+            <QuestionnaireFill
+              v-else
+              ref="fillRef"
+              :key="task.id"
+              v-model="formState.answers"
+              :questions="task.questions"
+              :sections="task.config?.sections"
+              :layout="task.config?.layout"
             >
-              <label class="block text-sm font-bold text-gray-900 dark:text-white">
-                <span>{{ idx + 1 }}. {{ q.question }}</span>
-                <span v-if="q.required" class="ml-1 text-rose-600">*</span>
-              </label>
-
-              <div v-if="q.type === 'single_choice' && q.options?.length" class="space-y-2 pt-1">
-                <label
-                  v-for="opt in q.options"
-                  :key="opt"
-                  class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-white px-3.5 py-2.5 text-sm transition dark:bg-gray-950"
-                  :class="
-                    formState.answers[idx] === opt
-                      ? 'border-[#0369A1] bg-sky-50/70 font-semibold text-gray-950 ring-1 ring-[#0369A1] dark:border-sky-500 dark:bg-sky-950/50 dark:text-white'
-                      : 'border-gray-200 text-gray-700 hover:border-sky-300 dark:border-gray-700 dark:text-gray-200 dark:hover:border-sky-800'
-                  "
+              <template #actions="{ isLastStep }">
+                <button
+                  type="button"
+                  data-testid="save-draft-submission-btn"
+                  :disabled="upsertSubmissionMutation.isPending.value"
+                  class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-60 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/70"
+                  @click="handleSaveSubmission('draft')"
                 >
-                  <input
-                    v-model="formState.answers[idx]"
-                    type="radio"
-                    :name="`question-${idx}`"
-                    :value="opt"
-                    class="size-4 accent-[#0369A1]"
-                  />
-                  <span>{{ opt }}</span>
-                </label>
-              </div>
-
-              <textarea
-                v-else-if="q.type === 'textarea'"
-                v-model="formState.answers[idx]"
-                rows="3"
-                placeholder="Tuliskan jawaban Anda di sini..."
-                class="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 transition focus:border-[#0369A1] focus:ring-2 focus:ring-sky-500/20 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-              />
-
-              <input
-                v-else
-                v-model="formState.answers[idx]"
-                type="text"
-                placeholder="Tuliskan jawaban singkat Anda..."
-                class="h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm text-gray-900 transition focus:border-[#0369A1] focus:ring-2 focus:ring-sky-500/20 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-              />
-            </div>
-
-            <div class="flex flex-wrap items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                data-testid="save-draft-submission-btn"
-                :disabled="upsertSubmissionMutation.isPending.value"
-                class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-60 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/70"
-                @click="handleSaveSubmission('draft')"
-              >
-                <Save class="size-4" aria-hidden="true" />
-                <span>Simpan Draf</span>
-              </button>
-              <button
-                type="submit"
-                data-testid="submit-task-final-btn"
-                :disabled="upsertSubmissionMutation.isPending.value"
-                class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0369A1] px-5 text-sm font-bold text-white shadow-xs transition hover:bg-[#075985] disabled:opacity-60"
-              >
-                <Send class="size-4" aria-hidden="true" />
-                <span>
-                  {{
-                    upsertSubmissionMutation.isPending.value
-                      ? 'Menyimpan...'
-                      : taskStatus === 'submitted'
-                        ? 'Perbarui Kuesioner'
-                        : 'Kirim Kuesioner'
-                  }}
-                </span>
-              </button>
-            </div>
+                  <Save class="size-4" aria-hidden="true" />
+                  <span>Simpan Draf</span>
+                </button>
+                <button
+                  v-if="isLastStep"
+                  type="submit"
+                  data-testid="submit-task-final-btn"
+                  :disabled="upsertSubmissionMutation.isPending.value"
+                  class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0369A1] px-5 text-sm font-bold text-white shadow-xs transition hover:bg-[#075985] disabled:opacity-60"
+                >
+                  <Send class="size-4" aria-hidden="true" />
+                  <span>
+                    {{
+                      upsertSubmissionMutation.isPending.value
+                        ? 'Menyimpan...'
+                        : taskStatus === 'submitted'
+                          ? 'Perbarui Kuesioner'
+                          : 'Kirim Kuesioner'
+                    }}
+                  </span>
+                </button>
+              </template>
+            </QuestionnaireFill>
           </form>
 
           <!-- EDITABLE ASSIGNMENT / PROJECT REQUIREMENT FORM -->

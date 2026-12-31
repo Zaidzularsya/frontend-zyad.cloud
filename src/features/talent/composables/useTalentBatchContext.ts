@@ -1,7 +1,13 @@
 import { computed, ref, watch, type MaybeRefOrGetter } from 'vue'
 
 import { useMyTalentPortalQuery } from '../api/talent.queries'
-import type { MyTalentApplication, PublicTalentBatch, TalentBatchAccessMode } from '../types'
+import { APPLICATION_STATUS_META, type StatusTone } from '../constants'
+import type {
+  MyTalentApplication,
+  PublicTalentBatch,
+  ParticipantAccess,
+  TalentBatchAccessMode,
+} from '../types'
 
 const SELECTED_BATCH_STORAGE_KEY = 'zyad_talent_selected_batch_id_v1'
 
@@ -10,7 +16,7 @@ export interface TalentBatchEntry {
   application: MyTalentApplication | null
   mode: TalentBatchAccessMode
   badgeLabel: string
-  badgeTone: 'teal' | 'sky' | 'amber' | 'rose' | 'slate'
+  badgeTone: StatusTone
   canEnroll: boolean
   isHistory: boolean
   isProgramLocked: boolean
@@ -59,63 +65,26 @@ export function resolveBatchEntry(
   const isClosed = batch.status === 'closed' || batch.status === 'archived'
 
   if (application) {
-    if (application.status === 'rejected') {
-      return {
-        batch,
-        application,
-        mode: 'history_failed',
-        badgeLabel: isClosed ? 'Ditutup / Tidak Lolos' : 'Belum Lolos',
-        badgeTone: 'rose',
-        canEnroll: false,
-        isHistory: true,
-        isProgramLocked: false,
-        isProgramReadOnly: true,
-        shortLabel,
-      }
-    }
-    if (isClosed) {
-      return {
-        batch,
-        application,
-        mode: 'history_closed',
-        badgeLabel: application.status === 'accepted' ? 'Selesai / Lulus' : 'Ditutup',
-        badgeTone: 'slate',
-        canEnroll: false,
-        isHistory: true,
-        isProgramLocked: false,
-        isProgramReadOnly: true,
-        shortLabel,
-      }
-    }
-    if (application.status === 'accepted') {
-      return {
-        batch,
-        application,
-        mode: 'active',
-        badgeLabel: 'Aktif',
-        badgeTone: 'teal',
-        canEnroll: false,
-        isHistory: false,
-        isProgramLocked: false,
-        isProgramReadOnly: false,
-        shortLabel,
-      }
-    }
+    const { status } = application
+    const stopped = status === 'rejected' || status === 'withdrawn'
+    const finished = status === 'graduated' || status === 'alumni'
+    const isHistory = isClosed || stopped || finished
     return {
       batch,
       application,
-      mode: 'pending',
-      badgeLabel:
-        application.status === 'invited'
-          ? 'Diundang Seleksi'
-          : application.status === 'waitlisted'
-            ? 'Cadangan'
-            : 'Menunggu Verifikasi',
-      badgeTone: 'sky',
+      mode: stopped
+        ? 'history_failed'
+        : isHistory
+          ? 'history_closed'
+          : status === 'registered' || status === 'waitlisted'
+            ? 'pending'
+            : 'active',
+      badgeLabel: application.status_label || APPLICATION_STATUS_META[status].label,
+      badgeTone: APPLICATION_STATUS_META[status].tone,
       canEnroll: false,
-      isHistory: false,
+      isHistory,
       isProgramLocked: false,
-      isProgramReadOnly: false,
+      isProgramReadOnly: isHistory,
       shortLabel,
     }
   }
@@ -257,16 +226,21 @@ export function useTalentBatchContext(enabled: MaybeRefOrGetter<boolean> = true)
   const isProgramLocked = computed(() => Boolean(selectedEntry.value?.isProgramLocked))
   const isHistoryReadOnly = computed(() => Boolean(selectedEntry.value?.isProgramReadOnly))
 
-  // Progress indicator for sidebar mini widget (active/pending batch).
-  const activeBatchProgressPercent = computed(() => {
-    const entry = selectedEntry.value
-    if (!entry?.application) return 0
-    if (entry.application.status === 'accepted') return 65
-    if (entry.application.status === 'invited') return 45
-    if (entry.application.status === 'registered') return 25
-    if (entry.application.status === 'waitlisted') return 35
-    return 100
-  })
+  // Hak buka menurut status peserta. Tanpa pendaftaran, tidak ada yang terbuka.
+  const access = computed<ParticipantAccess>(
+    () =>
+      selectedEntry.value?.application?.access ?? {
+        material_phases: [],
+        task_phases: [],
+        can_submit: false,
+        forum: 'official',
+      },
+  )
+
+  // Batch content is only served to applicants; an empty id keeps the content query idle.
+  const contentBatchId = computed(() =>
+    selectedEntry.value?.application ? selectedEntry.value.batch.id : '',
+  )
 
   function selectBatch(batchId: string) {
     selectedBatchId.value = batchId
@@ -297,7 +271,8 @@ export function useTalentBatchContext(enabled: MaybeRefOrGetter<boolean> = true)
     latestHistoryEntry,
     isProgramLocked,
     isHistoryReadOnly,
-    activeBatchProgressPercent,
+    access,
+    contentBatchId,
     reenrollTargetBatchId,
     reenrollTargetEntry,
     selectBatch,

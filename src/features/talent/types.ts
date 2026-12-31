@@ -3,9 +3,35 @@ export type TalentBatchStatus = 'draft' | 'open' | 'closed' | 'archived'
 export type TalentApplicationStatus =
   | 'registered'
   | 'invited'
-  | 'accepted'
   | 'waitlisted'
+  | 'accepted'
+  | 'project'
+  | 'listener'
+  | 'graduated'
+  | 'alumni'
   | 'rejected'
+  | 'withdrawn'
+
+export type LevelResult = '' | 'L1' | 'L2'
+
+/** Bagian program yang menentukan siapa boleh membuka tugas atau materi. */
+export type ProgramPhase = 'selection' | 'class' | 'project'
+
+/** Yang terbuka bagi peserta menurut statusnya. Dihitung dan ditegakkan backend. */
+export interface ParticipantAccess {
+  material_phases: ProgramPhase[]
+  task_phases: ProgramPhase[]
+  can_submit: boolean
+  forum: 'official' | 'read' | 'write'
+}
+
+export interface StatusOption {
+  status: TalentApplicationStatus
+  level_result: LevelResult
+  label: string
+  takes_seat: boolean
+  seats_full: boolean
+}
 
 export type TalentRateUnit = 'per_project' | 'per_week' | 'per_month'
 
@@ -67,6 +93,9 @@ export interface MyTalentApplication {
   consent_client_sharing: boolean
   consent_client_sharing_at?: string | null
   status: TalentApplicationStatus
+  status_label: string
+  level_result: LevelResult
+  access: ParticipantAccess
   data_deletion_requested_at?: string | null
   created_at: string
   updated_at: string
@@ -138,6 +167,7 @@ export interface BatchMaterial {
   id: string
   batch_id: string
   week_label: string
+  phase: ProgramPhase
   title: string
   description: string
   role_scope: BatchRoleScope
@@ -153,24 +183,73 @@ export interface BatchMaterial {
   updated_at: string
 }
 
+export type QuestionType =
+  | 'text'
+  | 'textarea'
+  | 'single_choice'
+  | 'multi_choice'
+  | 'scale'
+  | 'link'
+  | 'code'
+
+export interface QuestionCondition {
+  question_id: string
+  operator: 'equals' | 'not_equals'
+  value: string
+}
+
 export interface QuestionnaireQuestion {
+  id: string
+  section_id?: string
   question: string
-  type: 'text' | 'textarea' | 'single_choice'
+  help?: string
+  type: QuestionType
   required: boolean
   options?: string[]
+  /** Kunci jawaban. Hanya dikirim backend ke super admin. */
+  correct?: string[]
+  points?: number
+  rubric?: string
+  scale_max?: number
+  scale_min_label?: string
+  scale_max_label?: string
+  show_if?: QuestionCondition
 }
+
+export interface QuestionnaireSection {
+  id: string
+  title: string
+  description?: string
+}
+
+export type ScoringMode = 'none' | 'auto' | 'manual'
+export type QuestionnaireLayout = 'scroll' | 'step'
+
+export interface TaskConfig {
+  scoring_mode?: ScoringMode
+  layout?: QuestionnaireLayout
+  closed?: boolean
+  sections?: QuestionnaireSection[]
+  constraints?: string
+  architecture?: string
+}
+
+/** Jawaban per ID pertanyaan; selalu array, juga untuk soal satu jawaban. */
+export type AnswerMap = Record<string, string[]>
 
 export interface BatchTask {
   id: string
   batch_id: string
   kind: BatchTaskKind
   stage_label: string
+  phase: ProgramPhase
   title: string
   description: string
   role_scope: BatchRoleScope
   deliverable: string
   qa_criteria: string
   questions: QuestionnaireQuestion[]
+  config: TaskConfig
   weight_percent: number
   due_at?: string | null
   sort_order: number
@@ -225,9 +304,41 @@ export interface AdminBatchControl {
   tasks: BatchTask[]
   announcements: BatchAnnouncement[]
   schedules: BatchSchedule[]
+  task_progress: TaskProgress[]
 }
 
-export type TaskSubmissionStatus = 'draft' | 'submitted' | 'graded'
+export interface TaskProgress {
+  task_id: string
+  target: number
+  draft: number
+  submitted: number
+  revision_requested: number
+  graded: number
+}
+
+export interface TaskRespondent {
+  user_id: string
+  full_name: string
+  email: string
+  role_interest: string
+  application_status: TalentApplicationStatus
+  submission: TalentTaskSubmission | null
+}
+
+export interface TaskResponses {
+  task: BatchTask
+  respondents: TaskRespondent[]
+}
+
+export interface ReviewSubmissionPayload {
+  status: 'graded' | 'revision_requested'
+  score?: number
+  question_scores?: Record<string, number>
+  mentor_feedback: string
+  updated_at: string
+}
+
+export type TaskSubmissionStatus = 'draft' | 'submitted' | 'revision_requested' | 'graded'
 
 export interface TalentTaskSubmission {
   id: string
@@ -238,6 +349,8 @@ export interface TalentTaskSubmission {
   demo_url: string
   notes: string
   answers: string[]
+  answer_map: AnswerMap
+  question_scores?: Record<string, number>
   qa_checks: boolean[]
   score?: number | null
   mentor_feedback: string
@@ -252,7 +365,7 @@ export interface UpsertMyTaskSubmissionPayload {
   submission_url: string
   demo_url: string
   notes: string
-  answers: string[]
+  answer_map: AnswerMap
   qa_checks: boolean[]
 }
 
@@ -267,6 +380,7 @@ export interface BatchContentBundle {
 
 export interface UpsertBatchMaterialForm {
   week_label: string
+  phase: ProgramPhase
   title: string
   description: string
   role_scope: BatchRoleScope
@@ -283,12 +397,14 @@ export interface UpsertBatchMaterialForm {
 export interface UpsertBatchTaskPayload {
   kind: BatchTaskKind
   stage_label: string
+  phase: ProgramPhase
   title: string
   description: string
   role_scope: BatchRoleScope
   deliverable: string
   qa_criteria: string
   questions: QuestionnaireQuestion[]
+  config: TaskConfig
   weight_percent: number
   due_at?: string | null
   sort_order: number
@@ -363,7 +479,8 @@ export interface UpdateMyTalentApplicationPayload {
 
 export interface AdminTalentBatch extends PublicTalentBatch {
   application_count: number
-  status_counts: Record<string, number>
+  status_counts: Partial<Record<TalentApplicationStatus, number>>
+  seats_taken: number
   material_count?: number
   task_count?: number
   announcement_count?: number
@@ -395,21 +512,18 @@ export interface UpdateTalentBatchPayload {
   ends_at?: string | null
 }
 
-export interface AdminTalentApplication extends MyTalentApplication {
+export interface AdminTalentApplication extends Omit<MyTalentApplication, 'access'> {
   user_id: string
+  seats_taken: number
+  batch_capacity: number
+  next_options: StatusOption[]
+  correction_options: StatusOption[]
   admin_notes: string
   reviewed_by?: string | null
   reviewed_at?: string | null
 }
 
-export interface AdminTalentSummary {
-  total: number
-  registered: number
-  invited: number
-  accepted: number
-  waitlisted: number
-  rejected: number
-}
+export type AdminTalentSummary = Record<TalentApplicationStatus | 'total', number>
 
 export interface AdminTalentApplicationList {
   items: AdminTalentApplication[]
@@ -429,10 +543,36 @@ export interface AdminTalentFilterParams {
   per_page?: number
 }
 
+/** Tanpa `status`, hanya catatan admin yang disimpan. */
 export interface UpdateTalentStatusPayload {
-  status: TalentApplicationStatus
+  status?: TalentApplicationStatus
+  level_result?: LevelResult
+  expected_status?: TalentApplicationStatus
+  correction?: boolean
+  reason?: string
+  over_capacity?: boolean
   admin_notes?: string
   notify_email?: boolean
+}
+
+export interface BulkTalentStatusPayload {
+  items: { id: string; expected_status: TalentApplicationStatus }[]
+  status: TalentApplicationStatus
+  level_result: LevelResult
+  over_capacity: boolean
+  notify_email: boolean
+}
+
+export interface BulkTalentStatusResult {
+  updated: number
+  failed: number
+  results: {
+    id: string
+    full_name?: string
+    updated: boolean
+    error?: string
+    email_error?: string
+  }[]
 }
 
 export interface UpdateTalentStatusResult {

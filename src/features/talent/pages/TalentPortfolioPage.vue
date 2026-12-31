@@ -1,70 +1,43 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import {
-  Award,
-  CheckCircle2,
-  Copy,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  FolderGit2,
-  Globe,
-  Lock,
-  Plus,
-  ShieldCheck,
-  X,
-} from 'lucide-vue-next'
+import { ExternalLink, FolderGit2, Plus, X } from 'lucide-vue-next'
 
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { useToast } from '@/components/ui/toast'
+import { useConfirm } from '@/components/ui/useConfirm'
 import { useAuthStore } from '@/stores/auth.store'
 
 import { useTalentBatchContext } from '../composables/useTalentBatchContext'
-import { roleInterestLabel } from '../utils/format'
 import {
   type PortfolioCaseStudy,
-  type PortfolioSource,
   careerState,
   ensureCareerStateLoaded,
   persistCareerState,
-  toPublicSlug,
 } from '../utils/talent-career-state'
 
 const auth = useAuthStore()
 const toast = useToast()
-const { masterProfile, selectedEntry } = useTalentBatchContext()
+const { dialog, ask, answer } = useConfirm()
+const { masterProfile } = useTalentBatchContext()
 
 watch(
-  () => [auth.user?.id, masterProfile.value?.full_name] as const,
-  ([uid, name]) => ensureCareerStateLoaded(uid, name),
+  () => [auth.user?.id] as const,
+  ([uid]) => ensureCareerStateLoaded(uid),
   { immediate: true },
 )
 
-const displayName = computed(
-  () => masterProfile.value?.full_name || auth.user?.name || 'Talent Zyad',
-)
-const displayRole = computed(() =>
-  masterProfile.value
-    ? roleInterestLabel(masterProfile.value.role_interest)
-    : 'Solution Engineer (SA & Builder)',
-)
-const displayCity = computed(() => masterProfile.value?.city || 'Indonesia')
-const displayBio = computed(
-  () =>
-    masterProfile.value?.experience_summary ||
-    'Freelance Solution Engineer & QA terlatih pada analisis kebutuhan, perancangan arsitektur sistem, serta verifikasi kelayakan kualitas proyek.',
-)
+const portfolioUrl = computed(() => {
+  const url = masterProfile.value?.portfolio_url?.trim() ?? ''
+  return /^https?:\/\//i.test(url) ? url : ''
+})
 
-const publicSlug = computed(() => toPublicSlug(displayName.value))
-const publicProfileUrl = computed(() => `https://talent.zyad.online/p/${publicSlug.value}`)
-
-const showPublicPreview = ref(false)
 const showAddForm = ref(false)
 const addError = ref('')
 
 const customForm = reactive({
   title: '',
-  period: '2027',
+  period: String(new Date().getFullYear()),
   roleLabel: 'Solution Engineer (SA & Builder)',
   problemSummary: '',
   solutionSummary: '',
@@ -73,55 +46,20 @@ const customForm = reactive({
   liveUrl: '',
 })
 
-const publicVisibleItems = computed(() =>
-  careerState.portfolioItems.filter((item) => item.isPublic),
-)
-const verifiedCount = computed(
-  () => careerState.portfolioItems.filter((item) => item.source !== 'karya_mandiri').length,
-)
-
-function sourceMeta(source: PortfolioSource) {
-  if (source === 'proyek_internal') {
-    return {
-      label: 'Proyek Internal Zyad',
-      verified: true,
-      accentClass: 'text-[#0A5378] dark:text-sky-300',
-      headerClass: 'border-sky-100 bg-[#F0F9FF]/75 dark:border-sky-900/50 dark:bg-sky-950/35',
-    }
-  }
-  if (source === 'gerbang_evaluasi') {
-    return {
-      label: 'Gerbang Evaluasi',
-      verified: true,
-      accentClass: 'text-[#0D7A70] dark:text-teal-300',
-      headerClass: 'border-teal-100 bg-teal-50/55 dark:border-teal-900/50 dark:bg-teal-950/30',
-    }
-  }
-  return {
-    label: 'Karya Mandiri',
-    verified: false,
-    accentClass: 'text-slate-600 dark:text-slate-300',
-    headerClass: 'border-slate-100 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/60',
-  }
+function isHttpUrl(value: string): boolean {
+  return /^https?:\/\/\S+$/i.test(value)
 }
 
-async function copyPublicLink() {
-  try {
-    await navigator.clipboard.writeText(publicProfileUrl.value)
-    toast.success(`Tautan publik ${publicProfileUrl.value} disalin.`)
-  } catch {
-    toast.success(`Tautan publik: ${publicProfileUrl.value}`)
-  }
-}
-
-function toggleVisibility(item: PortfolioCaseStudy) {
-  item.isPublic = !item.isPublic
+async function removeItem(item: PortfolioCaseStudy) {
+  const ok = await ask({
+    title: `Hapus "${item.title}"?`,
+    message: 'Karya ini hanya tersimpan di browser ini dan tidak bisa dikembalikan.',
+    confirmLabel: 'Hapus',
+    tone: 'danger',
+  })
+  if (!ok) return
+  careerState.portfolioItems = careerState.portfolioItems.filter((p) => p.id !== item.id)
   persistCareerState(auth.user?.id)
-  toast.success(
-    item.isPublic
-      ? `"${item.title}" kini tampil di Portofolio Publik.`
-      : `"${item.title}" disembunyikan dari Portofolio Publik.`,
-  )
 }
 
 function submitCustomWork() {
@@ -137,6 +75,10 @@ function submitCustomWork() {
     addError.value = 'Jelaskan ringkas masalah dan solusi (minimal 10 karakter masing-masing).'
     return
   }
+  if ([customForm.repoUrl, customForm.liveUrl].some((u) => u.trim() && !isHttpUrl(u.trim()))) {
+    addError.value = 'Tautan harus diawali http:// atau https://.'
+    return
+  }
   const stack = customForm.stackInput
     .split(/[,·]+/)
     .map((s) => s.trim())
@@ -145,22 +87,22 @@ function submitCustomWork() {
 
   const newItem: PortfolioCaseStudy = {
     id: `pf-custom-${Date.now()}`,
-    source: 'karya_mandiri',
-    period: customForm.period.trim() || '2027',
+    period: customForm.period.trim(),
     roleLabel: customForm.roleLabel,
-    qaScore: null,
     title: customForm.title.trim(),
     problemSummary: customForm.problemSummary.trim(),
     solutionSummary: customForm.solutionSummary.trim(),
-    highlights: ['Ditambahkan peserta sebagai Karya Mandiri (non-evaluasi Zyad).'],
-    stack: stack.length > 0 ? stack : ['Web Application'],
+    stack,
     repoUrl: customForm.repoUrl.trim(),
     liveUrl: customForm.liveUrl.trim(),
-    isPublic: true,
   }
 
   careerState.portfolioItems.unshift(newItem)
-  persistCareerState(auth.user?.id)
+  if (!persistCareerState(auth.user?.id)) {
+    careerState.portfolioItems.shift()
+    addError.value = 'Browser menolak menyimpan data. Periksa pengaturan penyimpanan situs.'
+    return
+  }
 
   customForm.title = ''
   customForm.problemSummary = ''
@@ -169,186 +111,57 @@ function submitCustomWork() {
   customForm.repoUrl = ''
   customForm.liveUrl = ''
   showAddForm.value = false
-  toast.success('Karya Mandiri berhasil ditambahkan ke Portofolio Talent.')
+  toast.success('Karya disimpan di browser ini.')
 }
 </script>
 
 <template>
   <div class="w-full space-y-6 pb-14" data-testid="talent-portfolio-page">
-    <!-- LIGHT ARCHITECTURAL SKY-MINT HERO -->
-    <section
-      class="rounded-2xl border border-sky-200/70 bg-gradient-to-br from-[#F0F9FF] via-[#F8FCFE] to-[#ECFDF5] p-6 shadow-2xs sm:p-7 dark:border-sky-900/50 dark:from-[#0E1E36] dark:via-[#0F2335] dark:to-[#0C292A]"
-    >
-      <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-        <div class="min-w-0 space-y-2">
-          <p class="text-xs font-bold tracking-wide text-[#0A5378] uppercase dark:text-sky-300">
-            Karier &amp; Proyek Freelance · {{ selectedEntry?.shortLabel || 'Profil Global' }}
-          </p>
-          <h1 class="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl dark:text-white">
-            Portofolio Talent
-          </h1>
-          <p class="text-sm text-slate-600 dark:text-slate-300">
-            Etalase studi kasus dan artefak proyek terverifikasi QA untuk ditinjau Project Manager
-            maupun klien Zyad Cloud.
-          </p>
-          <p class="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
-            {{ verifiedCount }} artefak terverifikasi QA · {{ publicVisibleItems.length }} tampil
-            publik ·
-            <span class="font-mono text-[#0A5378] dark:text-sky-300"
-              >talent.zyad.online/p/{{ publicSlug }}</span
-            >
-          </p>
-        </div>
-
-        <div class="flex shrink-0 flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            data-testid="portfolio-preview-toggle-btn"
-            class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-            @click="showPublicPreview = !showPublicPreview"
-          >
-            <Eye class="size-4 text-[#0284C7]" aria-hidden="true" />
-            <span>{{ showPublicPreview ? 'Tutup Pratinjau Publik' : 'Pratinjau Publik' }}</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="portfolio-copy-link-btn"
-            class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#0A5378] px-4 text-xs font-semibold text-white transition hover:bg-[#084260]"
-            @click="copyPublicLink"
-          >
-            <Copy class="size-3.5" aria-hidden="true" />
-            <span>Salin Tautan Publik</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- PRIVACY BOUNDARY STRIP (2 COLUMNS) -->
-    <section
-      aria-label="Batas privasi portofolio publik dan data privat"
-      class="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 md:grid-cols-2 dark:border-slate-800 dark:bg-slate-950"
-    >
-      <div class="flex items-start gap-3">
-        <div
-          class="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-[#0D7A70] dark:bg-teal-950/60 dark:text-teal-300"
-        >
-          <Globe class="size-4" aria-hidden="true" />
-        </div>
-        <div class="space-y-1">
-          <p class="text-xs font-bold text-[#0D7A70] dark:text-teal-300">
-            Tampil di Portofolio Publik
-          </p>
-          <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-            Nama tampilan, peran utama, bio singkat, keahlian utama dari profil, serta studi kasus
-            artefak yang Anda aktifkan sebagai publik.
-          </p>
-        </div>
-      </div>
-
-      <div
-        class="flex items-start gap-3 border-t border-slate-100 pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-5 dark:border-slate-800"
-      >
-        <div
-          class="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-        >
-          <Lock class="size-4" aria-hidden="true" />
-        </div>
-        <div class="space-y-1">
-          <p class="text-xs font-bold text-slate-900 dark:text-white">
-            Tetap Privat (Tidak Pernah Ditampilkan ke Klien)
-          </p>
-          <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-            Nomor WhatsApp pribadi, dokumen KTP, ekspektasi Rate Freelance, dan Rekening Bank hanya
-            diakses oleh Anda dan Super Admin.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- INLINE PUBLIC PREVIEW PANEL (NO MODAL) -->
-    <section
-      v-if="showPublicPreview"
-      data-testid="portfolio-public-preview"
-      class="rounded-2xl border border-sky-200 bg-[#F8FCFE] p-6 dark:border-sky-900/60 dark:bg-slate-900/80"
-    >
-      <div
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/70 pb-4 dark:border-slate-800"
-      >
-        <div>
-          <p class="text-xs font-bold tracking-wide text-[#0284C7] uppercase dark:text-sky-300">
-            Mode Pratinjau Klien &amp; Project Manager
-          </p>
-          <h2 class="mt-0.5 text-lg font-bold text-slate-950 dark:text-white">
-            {{ displayName }} · {{ displayRole }}
-          </h2>
-          <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {{ displayCity }} · {{ publicVisibleItems.length }} studi kasus ditampilkan · Kontak
-            &amp; rate disembunyikan
-          </p>
-        </div>
-        <button
-          type="button"
-          class="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-          @click="showPublicPreview = false"
-        >
-          <X class="size-3.5" aria-hidden="true" />
-          <span>Tutup Pratinjau</span>
-        </button>
-      </div>
-
-      <p class="mt-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-        {{ displayBio }}
+    <header>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl dark:text-white">
+        Portofolio Talent
+      </h1>
+      <p class="mt-1.5 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+        Tautan portofolio yang dilihat tim, dan catatan karya pribadi Anda.
       </p>
+    </header>
 
-      <div
-        class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-300"
-      >
-        <span class="font-bold text-slate-900 dark:text-white">Keahlian Utama:</span>
-        <span>{{
-          careerState.skills
-            .slice(0, 6)
-            .map((s) => s.name)
-            .join(' · ')
-        }}</span>
-      </div>
-
-      <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-        <div
-          v-for="item in publicVisibleItems"
-          :key="`prev-${item.id}`"
-          class="rounded-xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
+    <section
+      class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-950"
+    >
+      <div class="min-w-0">
+        <h2 class="text-base font-bold text-slate-950 dark:text-white">Tautan portofolio</h2>
+        <a
+          v-if="portfolioUrl"
+          :href="portfolioUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mt-1 inline-flex max-w-full items-center gap-1.5 text-sm font-semibold break-all text-[#0369A1] hover:underline dark:text-sky-300"
         >
-          <p class="text-xs font-semibold text-[#0A5378] dark:text-sky-300">
-            {{ sourceMeta(item.source).label }}
-            <template v-if="item.qaScore !== null"> · Skor QA {{ item.qaScore }}/100</template>
-          </p>
-          <p class="mt-1 text-sm font-bold text-slate-950 dark:text-white">{{ item.title }}</p>
-          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {{ item.stack.join(' · ') }}
-          </p>
-        </div>
+          {{ portfolioUrl }}
+          <ExternalLink class="size-3.5 shrink-0" aria-hidden="true" />
+        </a>
+        <p v-else class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          Belum diisi. Tambahkan lewat data diri agar tim bisa melihat karya Anda.
+        </p>
       </div>
+      <RouterLink
+        :to="{ name: 'talent-profile' }"
+        class="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-900"
+      >
+        {{ portfolioUrl ? 'Ubah tautan' : 'Isi tautan' }}
+      </RouterLink>
     </section>
 
     <!-- SECTION TOOLBAR + INLINE ADD CUSTOM WORK FORM -->
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-base font-bold text-slate-950 dark:text-white">
-          Daftar Studi Kasus &amp; Artefak Proyek
-        </h2>
+        <h2 class="text-base font-bold text-slate-950 dark:text-white">Karya mandiri</h2>
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          Artefak lulus QA Zyad tampil dengan penanda terverifikasi mentor. Anda juga dapat
-          menambahkan Karya Mandiri.
+          Baru tersimpan di browser ini dan belum terlihat oleh tim.
         </p>
       </div>
       <div class="flex items-center gap-2">
-        <RouterLink
-          :to="{ name: 'talent-profile' }"
-          class="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-        >
-          Edit Bio &amp; Peran
-        </RouterLink>
         <button
           type="button"
           data-testid="portfolio-add-custom-btn"
@@ -374,8 +187,7 @@ function submitCustomWork() {
         <div>
           <h3 class="text-sm font-bold text-slate-950 dark:text-white">Tambah Karya Mandiri</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400">
-            Karya eksternal otomatis diberi label <strong>Karya Mandiri</strong> (terpisah dari
-            proyek terverifikasi QA Zyad).
+            Isi singkat saja: masalahnya apa dan bagaimana Anda menyelesaikannya.
           </p>
         </div>
         <button
@@ -506,8 +318,14 @@ function submitCustomWork() {
       </div>
     </form>
 
-    <!-- 2-COLUMN WIDE CASE STUDY GRID (NO GENERIC THUMBNAILS) -->
-    <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+    <p
+      v-if="careerState.portfolioItems.length === 0 && !showAddForm"
+      class="rounded-2xl border border-dashed border-slate-300 p-6 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300"
+    >
+      Belum ada karya. Pakai tombol Tambah Karya Mandiri untuk mencatat yang pertama.
+    </p>
+
+    <div v-else class="grid grid-cols-1 gap-5 xl:grid-cols-2">
       <article
         v-for="item in careerState.portfolioItems"
         :key="item.id"
@@ -515,46 +333,11 @@ function submitCustomWork() {
         class="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition duration-150 hover:border-sky-300 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-sky-800"
       >
         <div>
-          <!-- Typographic Architectural Top Header Strip -->
-          <div
-            class="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5"
-            :class="sourceMeta(item.source).headerClass"
-          >
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-              <span
-                class="inline-flex items-center gap-1 font-bold"
-                :class="sourceMeta(item.source).accentClass"
-              >
-                <ShieldCheck
-                  v-if="sourceMeta(item.source).verified"
-                  class="size-3.5"
-                  aria-hidden="true"
-                />
-                <span>{{ sourceMeta(item.source).label }}</span>
-              </span>
-              <span class="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-              <span class="font-medium text-slate-600 tabular-nums dark:text-slate-300">{{
-                item.period
-              }}</span>
-            </div>
-
-            <span
-              v-if="item.qaScore !== null"
-              class="inline-flex items-center gap-1 text-xs font-bold text-[#0D7A70] tabular-nums dark:text-teal-300"
-            >
-              <Award class="size-3.5" aria-hidden="true" />
-              <span>Skor QA {{ item.qaScore }}/100</span>
-            </span>
-            <span v-else class="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Non-Verifikasi Zyad
-            </span>
-          </div>
-
           <!-- Card Content -->
           <div class="space-y-3.5 p-5">
             <div>
               <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                {{ item.roleLabel }}
+                {{ item.roleLabel }}<template v-if="item.period"> · {{ item.period }}</template>
               </p>
               <h3 class="mt-1 text-base font-bold leading-snug text-slate-950 dark:text-white">
                 {{ item.title }}
@@ -574,14 +357,10 @@ function submitCustomWork() {
               </div>
             </div>
 
-            <ul class="space-y-1.5 text-xs text-slate-700 dark:text-slate-200">
-              <li v-for="(hl, idx) in item.highlights" :key="idx" class="flex items-start gap-2">
-                <CheckCircle2 class="mt-0.5 size-3.5 shrink-0 text-[#0D7A70]" aria-hidden="true" />
-                <span>{{ hl }}</span>
-              </li>
-            </ul>
-
-            <p class="font-mono text-xs text-slate-500 dark:text-slate-400">
+            <p
+              v-if="item.stack.length"
+              class="font-mono text-xs text-slate-500 dark:text-slate-400"
+            >
               {{ item.stack.join(' · ') }}
             </p>
           </div>
@@ -616,22 +395,15 @@ function submitCustomWork() {
 
           <button
             type="button"
-            :data-testid="`portfolio-vis-btn-${item.id}`"
-            :aria-pressed="item.isPublic"
-            class="inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition"
-            :class="
-              item.isPublic
-                ? 'border-teal-200 bg-teal-50/80 text-[#0D7A70] hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'
-            "
-            @click="toggleVisibility(item)"
+            :aria-label="`Hapus ${item.title}`"
+            class="inline-flex min-h-9 items-center rounded-xl px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40"
+            @click="removeItem(item)"
           >
-            <Eye v-if="item.isPublic" class="size-3.5" aria-hidden="true" />
-            <EyeOff v-else class="size-3.5" aria-hidden="true" />
-            <span>{{ item.isPublic ? 'Tampil Publik' : 'Disembunyikan' }}</span>
+            Hapus
           </button>
         </div>
       </article>
     </div>
+    <ConfirmDialog v-bind="dialog" @confirm="answer(true)" @cancel="answer(false)" />
   </div>
 </template>
