@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import {
   ArrowRight,
   CalendarClock,
@@ -24,10 +24,9 @@ import {
 } from '../utils/format'
 
 const router = useRouter()
-const { selectedEntry, masterProfile, selectBatch } = useTalentBatchContext()
+const { contentBatchId, selectedEntry, masterProfile, selectBatch } = useTalentBatchContext()
 
-const batchId = computed(() => selectedEntry.value?.batch.id ?? '')
-const batchContentQuery = useMyBatchContentQuery(() => batchId.value)
+const batchContentQuery = useMyBatchContentQuery(() => contentBatchId.value)
 const schedules = computed(() => batchContentQuery.data.value?.schedules ?? [])
 
 const isLocked = computed(() => Boolean(selectedEntry.value?.isProgramLocked))
@@ -366,28 +365,6 @@ function handleEnroll() {
             </p>
           </div>
         </article>
-      </section>
-
-      <!-- CONNECTED ACTION BAR TO PRESENSI -->
-      <section
-        class="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-950"
-      >
-        <div>
-          <h2 class="text-sm font-bold text-slate-950 dark:text-white">
-            Butuh konfirmasi kehadiran sesi live atau pengajuan izin?
-          </h2>
-          <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Rekap check-in sesi live, progres modul mingguan, dan formulir izin tersedia di halaman
-            Presensi.
-          </p>
-        </div>
-        <RouterLink
-          :to="{ name: 'talent-attendance' }"
-          class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#0A5378] px-4 text-xs font-semibold text-white transition hover:bg-[#084260]"
-        >
-          <span>Buka Halaman Presensi</span>
-          <ArrowRight class="size-3.5" aria-hidden="true" />
-        </RouterLink>
       </section>
     </template>
   </div>

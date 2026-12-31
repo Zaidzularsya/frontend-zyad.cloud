@@ -1,18 +1,35 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Download, ExternalLink, Search, X } from 'lucide-vue-next'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
+import { talentHost } from '@/config/env'
 import { useAuthStore } from '@/stores/auth.store'
 
 import { talentApi } from '../api/talent.api'
 import {
+  useAdminBatchControlQuery,
   useAdminTalentApplicationsQuery,
   useAdminTalentBatchesQuery,
+  useBulkTalentStatusMutation,
   useUpdateTalentStatusMutation,
 } from '../api/talent.queries'
-import { APPLICATION_STATUS_META, BACKGROUND_OPTIONS, RATE_UNIT_OPTIONS } from '../constants'
-import type { AdminTalentApplication, TalentApplicationStatus } from '../types'
+import BatchPhaseLine from '../components/BatchPhaseLine.vue'
+import StatusChangeDialog, { type StatusChange } from '../components/StatusChangeDialog.vue'
+import {
+  APPLICATION_STATUS_GROUPS,
+  APPLICATION_STATUS_META,
+  BACKGROUND_OPTIONS,
+  RATE_UNIT_OPTIONS,
+} from '../constants'
+import type {
+  AdminTalentApplication,
+  BulkTalentStatusResult,
+  StatusOption,
+  TalentApplicationStatus,
+} from '../types'
+import { apiErrorMessage } from '../utils/api-error'
 import {
   backgroundLabel,
   formatDateShort,
@@ -21,13 +38,15 @@ import {
   roleInterestLabel,
   whatsappUrl,
 } from '../utils/format'
+import { commonNextOptions, optionKey } from '../utils/status-options'
 
 const auth = useAuthStore()
 const canManage = computed(() => auth.can('platform.talent.manage'))
 const canExport = computed(() => auth.can('platform.talent.export'))
 
+const route = useRoute()
 const filters = reactive({
-  batch_id: '',
+  batch_id: typeof route.query.batch === 'string' ? route.query.batch : '',
   status: '',
   background: '',
   rate_unit: '',
@@ -48,48 +67,55 @@ const appsQuery = useAdminTalentApplicationsQuery(() => ({
 }))
 const statusMutation = useUpdateTalentStatusMutation()
 
+const bulkMutation = useBulkTalentStatusMutation()
+
+const batches = computed(() => batchesQuery.data.value ?? [])
+// Fase hanya bermakna untuk satu batch: yang dipilih di filter, atau satu-satunya batch yang ada.
+const phaseBatch = computed(() =>
+  batches.value.length === 1
+    ? batches.value[0]
+    : batches.value.find((b) => b.id === filters.batch_id),
+)
+const phaseQuery = useAdminBatchControlQuery(() => phaseBatch.value?.id ?? '')
+
+const summary = computed(() => appsQuery.data.value?.summary)
+const items = computed(() => appsQuery.data.value?.items ?? [])
+const total = computed(() => appsQuery.data.value?.total ?? 0)
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / filters.per_page)))
+
+// Alur status terbuka sejak awal; bila admin menutupnya, browser ini mengingatnya.
+const GUIDE_KEY = 'zyad_talent_status_guide_closed'
+const guideOpen = ref(localStorage.getItem(GUIDE_KEY) !== '1')
+function rememberGuide(event: Event) {
+  guideOpen.value = (event.target as HTMLDetailsElement).open
+  localStorage.setItem(GUIDE_KEY, guideOpen.value ? '0' : '1')
+}
+
+// --- Tab per tahap program ---
+const activeGroup = computed(() =>
+  APPLICATION_STATUS_GROUPS.find((g) =>
+    g.statuses.includes(filters.status.split(',')[0] as TalentApplicationStatus),
+  ),
+)
+const countOf = (statuses: readonly TalentApplicationStatus[]) =>
+  statuses.reduce((sum, s) => sum + (summary.value?.[s] ?? 0), 0)
+
+function setStatus(status: string) {
+  filters.status = status
+  filters.page = 1
+}
+
+// --- Tinjau satu pendaftar ---
 const selectedApp = ref<AdminTalentApplication | null>(null)
-const reviewStatus = ref<TalentApplicationStatus>('registered')
 const reviewNotes = ref('')
-const notifyEmail = ref(true)
 const reviewMessage = ref('')
 const reviewError = ref('')
 const isExporting = ref(false)
 const exportError = ref('')
 
-const summary = computed(
-  () =>
-    appsQuery.data.value?.summary ?? {
-      total: 0,
-      registered: 0,
-      invited: 0,
-      accepted: 0,
-      waitlisted: 0,
-      rejected: 0,
-    },
-)
-const items = computed(() => appsQuery.data.value?.items ?? [])
-const total = computed(() => appsQuery.data.value?.total ?? 0)
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / filters.per_page)))
-
-const STATUS_TABS: ReadonlyArray<{
-  value: string
-  label: string
-  countKey: keyof typeof summary.value
-}> = [
-  { value: '', label: 'Semua', countKey: 'total' },
-  { value: 'registered', label: 'Terdaftar', countKey: 'registered' },
-  { value: 'invited', label: 'Diundang Seleksi', countKey: 'invited' },
-  { value: 'accepted', label: 'Diterima', countKey: 'accepted' },
-  { value: 'waitlisted', label: 'Cadangan', countKey: 'waitlisted' },
-  { value: 'rejected', label: 'Belum Diterima', countKey: 'rejected' },
-]
-
 function openReview(app: AdminTalentApplication) {
   selectedApp.value = app
-  reviewStatus.value = app.status
   reviewNotes.value = app.admin_notes
-  notifyEmail.value = true
   reviewMessage.value = ''
   reviewError.value = ''
 }
@@ -98,29 +124,110 @@ function closeReview() {
   selectedApp.value = null
 }
 
-async function saveReview() {
+async function saveNotes() {
   if (!selectedApp.value) return
   reviewMessage.value = ''
   reviewError.value = ''
   try {
     const res = await statusMutation.mutateAsync({
       id: selectedApp.value.id,
+      payload: { admin_notes: reviewNotes.value },
+    })
+    selectedApp.value = res.application
+    reviewMessage.value = 'Catatan tersimpan.'
+  } catch (err) {
+    reviewError.value = apiErrorMessage(err, 'Catatan gagal disimpan. Coba lagi.')
+  }
+}
+
+// --- Pilih beberapa pendaftar ---
+const selectedIds = ref<string[]>([])
+const selectedApps = computed(() => items.value.filter((a) => selectedIds.value.includes(a.id)))
+const allSelected = computed(
+  () => items.value.length > 0 && selectedApps.value.length === items.value.length,
+)
+const bulkOptions = computed(() => commonNextOptions(selectedApps.value))
+const bulkResult = ref<BulkTalentStatusResult | null>(null)
+const bulkError = ref('')
+const bulkIssues = computed(() =>
+  (bulkResult.value?.results ?? []).filter((r) => !r.updated || r.email_error),
+)
+
+function toggleAll() {
+  selectedIds.value = allSelected.value ? [] : items.value.map((a) => a.id)
+}
+
+watch(filters, () => (selectedIds.value = []))
+
+// --- Ubah status: pilihannya selalu dari backend, layar hanya menampilkan ---
+const change = ref<StatusChange | null>(null)
+const isSaving = computed(() => statusMutation.isPending.value || bulkMutation.isPending.value)
+
+function askChange(apps: AdminTalentApplication[], option: StatusOption, correction = false) {
+  reviewMessage.value = ''
+  reviewError.value = ''
+  bulkResult.value = null
+  bulkError.value = ''
+  change.value = { apps, option, correction }
+}
+
+function cancelChange() {
+  if (!isSaving.value) change.value = null
+}
+
+type ChangeInput = { notifyEmail: boolean; overCapacity: boolean; reason: string }
+
+async function confirmChange(input: ChangeInput) {
+  if (!change.value) return
+  if (selectedApp.value) await saveOne(change.value, input)
+  else await saveMany(change.value, input)
+  change.value = null
+}
+
+async function saveOne({ apps, option, correction }: StatusChange, input: ChangeInput) {
+  const app = apps[0]
+  if (!app) return
+  try {
+    const res = await statusMutation.mutateAsync({
+      id: app.id,
       payload: {
-        status: reviewStatus.value,
-        admin_notes: reviewNotes.value,
-        notify_email: notifyEmail.value,
+        status: option.status,
+        level_result: option.level_result,
+        expected_status: app.status,
+        correction,
+        reason: input.reason || undefined,
+        over_capacity: input.overCapacity,
+        notify_email: input.notifyEmail,
       },
     })
     selectedApp.value = res.application
-    if (res.email_error) {
-      reviewMessage.value = `Status tersimpan, tetapi email belum terkirim: ${res.email_error}`
-    } else if (res.email_notified) {
-      reviewMessage.value = 'Status tersimpan dan email pemberitahuan telah dikirim ke pendaftar.'
-    } else {
-      reviewMessage.value = 'Status dan catatan admin berhasil disimpan.'
-    }
-  } catch {
-    reviewError.value = 'Gagal memperbarui status pendaftar.'
+    reviewMessage.value = res.email_error
+      ? `Status tersimpan, tetapi email belum terkirim: ${res.email_error}`
+      : res.email_notified
+        ? `Status diubah ke ${option.label}. Email pemberitahuan sudah dikirim.`
+        : `Status diubah ke ${option.label}. Tidak ada email yang dikirim.`
+  } catch (err) {
+    reviewError.value = apiErrorMessage(err, 'Status gagal diubah. Coba lagi.')
+    // Pilihan di layar bisa sudah basi (diubah admin lain, kursi baru saja penuh): ambil ulang.
+    void appsQuery.refetch()
+    const fresh = await talentApi.getAdminApplication(app.id).catch(() => null)
+    if (fresh && selectedApp.value?.id === app.id) selectedApp.value = fresh
+  }
+}
+
+async function saveMany({ apps, option }: StatusChange, input: ChangeInput) {
+  try {
+    bulkResult.value = await bulkMutation.mutateAsync({
+      items: apps.map((a) => ({ id: a.id, expected_status: a.status })),
+      status: option.status,
+      level_result: option.level_result,
+      over_capacity: input.overCapacity,
+      notify_email: input.notifyEmail,
+    })
+    selectedIds.value = []
+  } catch (err) {
+    bulkError.value = apiErrorMessage(err, 'Status gagal diubah. Coba lagi.')
+    void appsQuery.refetch()
   }
 }
 
@@ -151,7 +258,7 @@ async function handleExportCsv() {
 }
 
 function handleEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape' && selectedApp.value) {
+  if (event.key === 'Escape' && selectedApp.value && !change.value) {
     closeReview()
   }
 }
@@ -173,8 +280,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
           Pendaftar Talent
         </h1>
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-          Tinjau profil pendaftar, harapan rate freelance Solution Engineer, ubah status seleksi,
-          dan ekspor CSV.
+          Tinjau pendaftar dan putuskan langkah berikutnya untuk setiap orang.
         </p>
       </div>
 
@@ -198,37 +304,107 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
       {{ exportError }}
     </p>
 
-    <!-- Real status count filter tabs -->
-    <div class="flex flex-wrap gap-2">
-      <button
-        v-for="tab in STATUS_TABS"
-        :key="tab.value || 'all'"
-        type="button"
-        class="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-        :class="
-          filters.status === tab.value
-            ? 'border-brand-600 bg-brand-50 text-brand-800 dark:border-brand-400 dark:bg-brand-950/50 dark:text-brand-200'
-            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-900'
-        "
-        @click="
-          () => {
-            filters.status = tab.value
-            filters.page = 1
-          }
-        "
-      >
-        <span>{{ tab.label }}</span>
-        <span
-          class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-gray-700 dark:bg-gray-800 dark:text-gray-200"
+    <!-- Fase batch dan arti status -->
+    <section class="space-y-3 rounded-2xl border bg-white p-4 dark:bg-gray-950">
+      <template v-if="phaseBatch">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 class="text-sm font-bold text-gray-900 dark:text-white">{{ phaseBatch.title }}</h2>
+          <p class="text-sm tabular-nums text-gray-700 dark:text-gray-300">
+            Kursi terisi {{ phaseBatch.seats_taken }} dari {{ phaseBatch.capacity }}
+          </p>
+        </div>
+        <BatchPhaseLine v-if="phaseQuery.data.value" :schedules="phaseQuery.data.value.schedules" />
+      </template>
+      <p v-else class="text-sm text-gray-700 dark:text-gray-300">
+        Pilih satu batch di filter untuk melihat fase dan sisa kursinya.
+      </p>
+
+      <details :open="guideOpen" data-testid="status-guide" @toggle="rememberGuide">
+        <summary
+          class="min-h-8 cursor-pointer text-sm font-semibold text-[#0369A1] dark:text-sky-300"
         >
-          {{ summary[tab.countKey] }}
-        </span>
-      </button>
+          Alur dan arti status
+        </summary>
+        <ol class="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <li v-for="(group, i) in APPLICATION_STATUS_GROUPS" :key="group.id">
+            <p class="text-sm font-bold text-gray-900 dark:text-white">
+              {{ i + 1 }}. {{ group.label }}
+            </p>
+            <dl class="mt-2 space-y-2">
+              <div v-for="st in group.statuses" :key="st">
+                <dt>
+                  <span
+                    class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                    :class="APPLICATION_STATUS_META[st].badgeClass"
+                  >
+                    {{ APPLICATION_STATUS_META[st].label }}
+                  </span>
+                </dt>
+                <dd class="mt-0.5 text-xs text-gray-600 dark:text-gray-300">
+                  {{ APPLICATION_STATUS_META[st].adminHint }}
+                </dd>
+              </div>
+            </dl>
+          </li>
+        </ol>
+      </details>
+    </section>
+
+    <!-- Tab per tahap, lalu status di dalam tahap itu -->
+    <div class="space-y-2">
+      <div class="flex flex-wrap gap-2">
+        <button
+          v-for="tab in [
+            { id: 'all', label: 'Semua', value: '', count: summary?.total ?? 0 },
+            ...APPLICATION_STATUS_GROUPS.map((g) => ({
+              id: g.id,
+              label: g.label,
+              value: g.statuses.join(','),
+              count: countOf(g.statuses),
+            })),
+          ]"
+          :key="tab.id"
+          type="button"
+          :aria-pressed="(activeGroup?.id ?? 'all') === tab.id"
+          class="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          :class="
+            (activeGroup?.id ?? 'all') === tab.id
+              ? 'border-brand-600 bg-brand-50 text-brand-800 dark:border-brand-400 dark:bg-brand-950/50 dark:text-brand-200'
+              : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-900'
+          "
+          @click="setStatus(tab.value)"
+        >
+          <span>{{ tab.label }}</span>
+          <span
+            class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-gray-700 dark:bg-gray-800 dark:text-gray-200"
+          >
+            {{ tab.count }}
+          </span>
+        </button>
+      </div>
+      <div v-if="activeGroup && activeGroup.statuses.length > 1" class="flex flex-wrap gap-2">
+        <button
+          v-for="st in activeGroup.statuses"
+          :key="st"
+          type="button"
+          :aria-pressed="filters.status === st"
+          class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          :class="
+            filters.status === st
+              ? APPLICATION_STATUS_META[st].badgeClass
+              : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-900'
+          "
+          @click="setStatus(filters.status === st ? activeGroup.statuses.join(',') : st)"
+        >
+          {{ APPLICATION_STATUS_META[st].label }}
+          <span class="tabular-nums">{{ summary?.[st] ?? 0 }}</span>
+        </button>
+      </div>
     </div>
 
     <!-- Filters -->
     <div
-      class="grid gap-3 rounded-2xl border bg-white p-4 dark:bg-gray-950 sm:grid-cols-2 lg:grid-cols-4"
+      class="grid grid-cols-1 gap-3 rounded-2xl border bg-white p-4 dark:bg-gray-950 sm:grid-cols-2 lg:grid-cols-4"
     >
       <div class="relative">
         <Search
@@ -251,7 +427,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
         @change="filters.page = 1"
       >
         <option value="">Semua Batch</option>
-        <option v-for="batch in batchesQuery.data.value ?? []" :key="batch.id" :value="batch.id">
+        <option v-for="batch in batches" :key="batch.id" :value="batch.id">
           {{ batch.title }}
         </option>
       </select>
@@ -281,6 +457,65 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
       </select>
     </div>
 
+    <!-- Ubah status beberapa orang sekaligus -->
+    <section
+      v-if="selectedApps.length > 0"
+      aria-label="Ubah status yang dipilih"
+      data-testid="bulk-status-bar"
+      class="flex flex-wrap items-center gap-2 rounded-2xl border border-brand-300 bg-brand-50 p-3 text-sm dark:border-brand-800 dark:bg-brand-950/40"
+    >
+      <p class="mr-2 font-semibold text-gray-900 dark:text-white">
+        {{ selectedApps.length }} orang dipilih
+      </p>
+      <p v-if="bulkOptions.length === 0" class="text-gray-700 dark:text-gray-300">
+        Tidak ada langkah yang sah untuk semuanya. Pilih orang dengan status yang sama.
+      </p>
+      <BaseButton
+        v-for="option in bulkOptions"
+        :key="optionKey(option)"
+        variant="outline"
+        class="min-h-10"
+        @click="askChange(selectedApps, option)"
+      >
+        {{ option.label }}
+        <span v-if="option.seats_full" class="ml-1 text-amber-700 dark:text-amber-300">
+          (kursi tidak cukup)
+        </span>
+      </BaseButton>
+      <button
+        type="button"
+        class="min-h-10 px-2 font-semibold text-gray-700 hover:underline dark:text-gray-300"
+        @click="selectedIds = []"
+      >
+        Batal pilih
+      </button>
+    </section>
+
+    <p
+      v-if="bulkError"
+      role="alert"
+      class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200"
+    >
+      {{ bulkError }}
+    </p>
+    <div
+      v-if="bulkResult"
+      role="status"
+      class="rounded-xl border bg-white px-4 py-3 text-sm text-gray-800 dark:bg-gray-950 dark:text-gray-200"
+    >
+      <p class="font-semibold">
+        {{ bulkResult.updated }} orang diperbarui<template v-if="bulkResult.failed"
+          >, {{ bulkResult.failed }} gagal</template
+        >.
+      </p>
+      <ul v-if="bulkIssues.length" class="mt-1 list-disc space-y-0.5 pl-5">
+        <li v-for="r in bulkIssues" :key="r.id">
+          {{ r.full_name || 'Pendaftar' }}:
+          {{ r.updated ? `status tersimpan, email belum terkirim: ${r.email_error}` : r.error }}
+        </li>
+      </ul>
+    </div>
+
     <!-- Table States -->
     <div class="overflow-hidden rounded-2xl border bg-white dark:bg-gray-950">
       <div v-if="appsQuery.isPending.value" class="p-8 text-center text-sm text-gray-500">
@@ -303,8 +538,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
           Belum ada pendaftar yang cocok dengan filter ini
         </p>
         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          Pendaftar yang menyelesaikan onboarding di talent.zyad.online akan langsung muncul di
-          sini.
+          Pendaftar yang menyelesaikan onboarding di {{ talentHost }} akan langsung muncul di sini.
         </p>
       </div>
 
@@ -314,11 +548,20 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
             class="bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-600 dark:bg-gray-900 dark:text-gray-300"
           >
             <tr>
+              <th v-if="canManage" class="w-10 py-3 pl-4">
+                <input
+                  type="checkbox"
+                  class="size-4 accent-brand-600"
+                  aria-label="Pilih semua di halaman ini"
+                  :checked="allSelected"
+                  @change="toggleAll"
+                />
+              </th>
               <th class="px-4 py-3">Pendaftar</th>
+              <th class="px-4 py-3">Status</th>
               <th class="px-4 py-3">Latar &amp; Minat Peran</th>
               <th class="px-4 py-3">Jam/Minggu</th>
               <th class="px-4 py-3">Harapan Rate Freelance</th>
-              <th class="px-4 py-3">Status</th>
               <th class="px-4 py-3">Tanggal Daftar</th>
               <th class="px-4 py-3 text-right">Aksi</th>
             </tr>
@@ -329,12 +572,35 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
               :key="app.id"
               class="hover:bg-gray-50/80 dark:hover:bg-gray-900/60"
             >
+              <td v-if="canManage" class="py-3.5 pl-4">
+                <input
+                  v-model="selectedIds"
+                  type="checkbox"
+                  :value="app.id"
+                  class="size-4 accent-brand-600"
+                  :aria-label="`Pilih ${app.full_name}`"
+                />
+              </td>
               <td class="px-4 py-3.5">
                 <p class="font-semibold text-gray-900 dark:text-white">{{ app.full_name }}</p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">{{ app.email }}</p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
                   {{ app.city }} · {{ app.whatsapp }}
                 </p>
+              </td>
+              <td class="px-4 py-3.5">
+                <span
+                  class="inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                  :class="APPLICATION_STATUS_META[app.status].badgeClass"
+                >
+                  {{ app.status_label }}
+                </span>
+                <span
+                  v-if="app.data_deletion_requested_at"
+                  class="mt-1 block text-[11px] font-semibold text-red-600 dark:text-red-400"
+                >
+                  Minta hapus data
+                </span>
               </td>
               <td class="px-4 py-3.5">
                 <p class="font-medium text-gray-800 dark:text-gray-200">
@@ -358,20 +624,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
                 >
                   {{ app.rate_notes }}
                 </p>
-              </td>
-              <td class="px-4 py-3.5">
-                <span
-                  class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold"
-                  :class="APPLICATION_STATUS_META[app.status].badgeClass"
-                >
-                  {{ APPLICATION_STATUS_META[app.status].label }}
-                </span>
-                <span
-                  v-if="app.data_deletion_requested_at"
-                  class="mt-1 block text-[11px] font-semibold text-red-600 dark:text-red-400"
-                >
-                  Minta hapus data
-                </span>
               </td>
               <td class="px-4 py-3.5 text-xs tabular-nums text-gray-600 dark:text-gray-400">
                 {{ formatDateShort(app.created_at) }}
@@ -443,6 +695,105 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
         </div>
 
         <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+          <!-- Keputusan -->
+          <section class="space-y-3" aria-label="Status peserta">
+            <div class="flex flex-wrap items-center gap-2">
+              <span
+                class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                :class="APPLICATION_STATUS_META[selectedApp.status].badgeClass"
+                data-testid="review-current-status"
+              >
+                {{ selectedApp.status_label }}
+              </span>
+              <span class="text-gray-600 dark:text-gray-300">
+                {{ APPLICATION_STATUS_META[selectedApp.status].adminHint }}
+              </span>
+            </div>
+
+            <template v-if="canManage">
+              <div v-if="selectedApp.next_options.length" data-testid="next-options">
+                <h3 class="font-semibold text-gray-900 dark:text-white">Langkah berikutnya</h3>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  <BaseButton
+                    v-for="option in selectedApp.next_options"
+                    :key="optionKey(option)"
+                    variant="outline"
+                    class="min-h-10"
+                    @click="askChange([selectedApp], option)"
+                  >
+                    {{ option.label }}
+                    <span v-if="option.seats_full" class="ml-1 text-amber-700 dark:text-amber-300">
+                      (kursi penuh {{ selectedApp.seats_taken }}/{{ selectedApp.batch_capacity }})
+                    </span>
+                  </BaseButton>
+                </div>
+              </div>
+              <p v-else class="text-gray-600 dark:text-gray-300">
+                Ini status akhir. Tidak ada langkah berikutnya di batch ini.
+              </p>
+
+              <details
+                v-if="selectedApp.correction_options.length"
+                data-testid="correction-options"
+              >
+                <summary
+                  class="min-h-8 cursor-pointer font-semibold text-gray-700 dark:text-gray-300"
+                >
+                  Koreksi salah klik
+                </summary>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  <BaseButton
+                    v-for="option in selectedApp.correction_options"
+                    :key="optionKey(option)"
+                    variant="outline"
+                    class="min-h-10"
+                    @click="askChange([selectedApp], option, true)"
+                  >
+                    {{ option.label }}
+                    <span v-if="option.seats_full" class="ml-1 text-amber-700 dark:text-amber-300">
+                      (kursi penuh {{ selectedApp.seats_taken }}/{{ selectedApp.batch_capacity }})
+                    </span>
+                  </BaseButton>
+                </div>
+              </details>
+            </template>
+
+            <p
+              v-if="reviewMessage"
+              role="status"
+              class="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 font-medium text-teal-900 dark:border-teal-900/50 dark:bg-teal-950/40 dark:text-teal-200"
+            >
+              {{ reviewMessage }}
+            </p>
+            <p
+              v-if="reviewError"
+              role="alert"
+              class="rounded-xl border border-red-200 bg-red-50 px-3 py-2 font-medium text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200"
+            >
+              {{ reviewError }}
+            </p>
+          </section>
+
+          <form v-if="canManage" class="space-y-2 border-t pt-4" @submit.prevent="saveNotes">
+            <label for="admin-notes" class="block font-semibold text-gray-900 dark:text-white">
+              Catatan admin (tidak tampil ke peserta)
+            </label>
+            <textarea
+              id="admin-notes"
+              v-model="reviewNotes"
+              rows="3"
+              maxlength="4000"
+              class="w-full rounded-xl border bg-white px-3 py-2 text-sm dark:bg-gray-900"
+            />
+            <BaseButton
+              type="submit"
+              variant="outline"
+              :disabled="isSaving || reviewNotes === selectedApp.admin_notes"
+            >
+              Simpan catatan
+            </BaseButton>
+          </form>
+
           <!-- Rate highlight -->
           <div
             class="rounded-xl border border-brand-200 bg-brand-50/60 p-4 dark:border-brand-800 dark:bg-brand-950/30"
@@ -547,83 +898,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleEscape))
               </p>
             </div>
           </div>
-
-          <!-- Status update form (Super Admin) -->
-          <form v-if="canManage" class="space-y-4 border-t pt-4" @submit.prevent="saveReview">
-            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-              Keputusan &amp; Catatan Internal
-            </h3>
-
-            <div>
-              <label
-                for="admin-status"
-                class="block text-xs font-semibold text-gray-600 dark:text-gray-300"
-              >
-                Status Pendaftaran
-              </label>
-              <select
-                id="admin-status"
-                v-model="reviewStatus"
-                class="mt-1 w-full rounded-xl border bg-white px-3 py-2.5 text-sm dark:bg-gray-900"
-              >
-                <option value="registered">Terdaftar</option>
-                <option value="invited">Diundang Seleksi</option>
-                <option value="accepted">Diterima</option>
-                <option value="waitlisted">Cadangan</option>
-                <option value="rejected">Belum Diterima</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                for="admin-notes"
-                class="block text-xs font-semibold text-gray-600 dark:text-gray-300"
-              >
-                Catatan Admin (tidak pernah tampil ke peserta)
-              </label>
-              <textarea
-                id="admin-notes"
-                v-model="reviewNotes"
-                rows="3"
-                maxlength="4000"
-                placeholder="Catatan hasil review profil, kecocokan peran tim, atau jadwal wawancara..."
-                class="mt-1 w-full rounded-xl border bg-white px-3 py-2 text-sm dark:bg-gray-900"
-              />
-            </div>
-
-            <label class="flex items-center gap-2.5 text-xs text-gray-700 dark:text-gray-300">
-              <input
-                v-model="notifyEmail"
-                type="checkbox"
-                class="size-4 rounded accent-brand-600"
-              />
-              <span>Kirim email pemberitahuan pembaruan status ke {{ selectedApp.email }}</span>
-            </label>
-
-            <p
-              v-if="reviewMessage"
-              role="status"
-              class="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-medium text-teal-900 dark:border-teal-900/50 dark:bg-teal-950/40 dark:text-teal-200"
-            >
-              {{ reviewMessage }}
-            </p>
-            <p
-              v-if="reviewError"
-              role="alert"
-              class="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200"
-            >
-              {{ reviewError }}
-            </p>
-
-            <div class="flex justify-end gap-2">
-              <BaseButton type="button" variant="secondary" @click="closeReview">Tutup</BaseButton>
-              <BaseButton type="submit" :disabled="statusMutation.isPending.value">
-                {{ statusMutation.isPending.value ? 'Menyimpan...' : 'Simpan Keputusan' }}
-              </BaseButton>
-            </div>
-          </form>
         </div>
       </div>
     </div>
+
+    <StatusChangeDialog
+      :change="change"
+      :loading="isSaving"
+      @cancel="cancelChange"
+      @confirm="confirmChange"
+    />
   </div>
 </template>

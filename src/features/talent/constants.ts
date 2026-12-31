@@ -1,4 +1,5 @@
 import type {
+  ProgramPhase,
   TalentApplicationStatus,
   TalentBackground,
   TalentBatchStatus,
@@ -61,46 +62,135 @@ export const RATE_UNIT_OPTIONS: ReadonlyArray<{
   },
 ]
 
+export type StatusTone = 'sky' | 'amber' | 'teal' | 'slate' | 'rose'
+
+const STATUS_BADGE: Record<StatusTone, string> = {
+  sky: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-800',
+  amber:
+    'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800',
+  teal: 'bg-teal-50 text-teal-900 border-teal-200 dark:bg-teal-950/60 dark:text-teal-200 dark:border-teal-800',
+  slate:
+    'bg-gray-100 text-gray-800 border-gray-300 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-700',
+  rose: 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/60 dark:text-red-200 dark:border-red-800',
+}
+
+function statusMeta(label: string, tone: StatusTone, adminHint: string, description: string) {
+  return { label, tone, adminHint, description, badgeClass: STATUS_BADGE[tone] }
+}
+
+/** `description` untuk peserta, `adminHint` untuk panduan di halaman Pendaftar.
+ * Satu-satunya daftar nama status peserta di frontend, sama dengan label di backend. */
 export const APPLICATION_STATUS_META: Record<
   TalentApplicationStatus,
-  { label: string; description: string; badgeClass: string }
+  ReturnType<typeof statusMeta>
 > = {
-  registered: {
-    label: 'Terdaftar',
-    description:
-      'Data pendaftaran Anda sudah tercatat. Tim Zyad Cloud akan meninjau profil sebelum mengirimkan undangan seleksi tugas mandiri.',
-    badgeClass:
-      'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-800',
-  },
-  invited: {
-    label: 'Diundang Seleksi',
-    description:
-      'Anda masuk ke tahap seleksi tugas mandiri. Cek email terdaftar untuk instruksi pengerjaan dan batas waktu pengumpulan.',
-    badgeClass:
-      'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800',
-  },
-  accepted: {
-    label: 'Diterima',
-    description:
-      'Selamat, Anda diterima sebagai peserta Batch 1 Bootcamp Zero to Project. Pantau email untuk jadwal sesi pembuka.',
-    badgeClass:
-      'bg-teal-50 text-teal-900 border-teal-200 dark:bg-teal-950/60 dark:text-teal-200 dark:border-teal-800',
-  },
-  waitlisted: {
-    label: 'Cadangan',
-    description:
-      'Pendaftaran Anda berada di daftar cadangan. Kami akan menghubungi jika kursi di batch ini terbuka kembali.',
-    badgeClass:
-      'bg-gray-100 text-gray-800 border-gray-300 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-700',
-  },
-  rejected: {
-    label: 'Belum Diterima',
-    description:
-      'Untuk batch ini Anda belum terpilih. Anda tetap dapat memperbarui portofolio dan mendaftar kembali pada batch berikutnya.',
-    badgeClass:
-      'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/60 dark:text-red-200 dark:border-red-800',
-  },
+  registered: statusMeta(
+    'Terdaftar',
+    'sky',
+    'Sudah mendaftar, belum diundang seleksi.',
+    'Pendaftaran Anda tercatat. Setelah pendaftaran ditutup, Anda diundang mengerjakan tugas seleksi.',
+  ),
+  invited: statusMeta(
+    'Ikut Seleksi',
+    'amber',
+    'Sedang mengerjakan tugas seleksi.',
+    'Kerjakan tugas seleksi sebelum tenggatnya. Hasilnya menentukan siapa yang mendapat kursi.',
+  ),
+  waitlisted: statusMeta(
+    'Cadangan',
+    'slate',
+    'Layak, tetapi menunggu kursi kosong.',
+    'Anda ada di daftar cadangan. Kami mengabari bila ada kursi yang kosong.',
+  ),
+  accepted: statusMeta(
+    'Diterima',
+    'teal',
+    'Peserta kelas minggu 1-4.',
+    'Anda peserta kelas minggu 1-4. Di akhir minggu 4 ada evaluasi untuk masuk tim proyek.',
+  ),
+  project: statusMeta(
+    'Tim Proyek',
+    'teal',
+    'Mengerjakan proyek tim minggu 5-8.',
+    'Anda mengerjakan proyek bersama tim di minggu 5-8, lalu mengikuti asesmen akhir.',
+  ),
+  listener: statusMeta(
+    'Pendengar',
+    'sky',
+    'Mengikuti materi sampai selesai, tanpa proyek tim.',
+    'Anda tetap mengikuti materi dan forum sampai selesai, tanpa tugas proyek tim.',
+  ),
+  graduated: statusMeta(
+    'Lulus',
+    'teal',
+    'Lulus asesmen akhir di level L1 atau L2.',
+    'Anda lulus asesmen akhir. Materi dan hasil tugas tetap bisa dibaca.',
+  ),
+  alumni: statusMeta(
+    'Alumni',
+    'slate',
+    'Mengikuti sampai selesai, belum lulus.',
+    'Anda mengikuti program sampai selesai, tetapi belum lulus. Anda boleh mengulang di batch berikutnya.',
+  ),
+  rejected: statusMeta(
+    'Belum Diterima',
+    'rose',
+    'Tidak terpilih dalam seleksi.',
+    'Anda belum terpilih di batch ini dan boleh mendaftar lagi di batch berikutnya.',
+  ),
+  withdrawn: statusMeta(
+    'Mengundurkan Diri',
+    'slate',
+    'Berhenti sebelum program selesai.',
+    'Anda sudah berhenti dari batch ini.',
+  ),
 }
+
+/** Pengelompokan status di halaman Pendaftar, mengikuti urutan program. */
+export const APPLICATION_STATUS_GROUPS: ReadonlyArray<{
+  id: string
+  label: string
+  statuses: readonly TalentApplicationStatus[]
+}> = [
+  {
+    id: 'intake',
+    label: 'Pendaftaran & Seleksi',
+    statuses: ['registered', 'invited', 'waitlisted'],
+  },
+  { id: 'class', label: 'Kelas', statuses: ['accepted', 'listener'] },
+  { id: 'project', label: 'Proyek Tim', statuses: ['project'] },
+  {
+    id: 'result',
+    label: 'Hasil Akhir',
+    statuses: ['graduated', 'alumni', 'rejected', 'withdrawn'],
+  },
+]
+
+export const PROGRAM_PHASE_OPTIONS: ReadonlyArray<{
+  value: ProgramPhase
+  label: string
+  taskHint: string
+  materialHint: string
+}> = [
+  {
+    value: 'selection',
+    label: 'Seleksi',
+    taskHint: 'Terbuka sejak peserta berstatus Ikut Seleksi.',
+    materialHint: 'Terbuka sejak peserta berstatus Ikut Seleksi.',
+  },
+  {
+    value: 'class',
+    label: 'Kelas (minggu 1-4)',
+    taskHint: 'Terbuka untuk Diterima, Pendengar, dan Tim Proyek.',
+    materialHint: 'Terbuka setelah peserta diterima.',
+  },
+  {
+    value: 'project',
+    label: 'Proyek tim (minggu 5-8)',
+    taskHint: 'Hanya terbuka untuk Tim Proyek.',
+    materialHint: 'Terbuka setelah peserta diterima.',
+  },
+]
 
 export const BATCH_STATUS_META: Record<TalentBatchStatus, { label: string; badgeClass: string }> = {
   draft: {
@@ -124,48 +214,6 @@ export const BATCH_STATUS_META: Record<TalentBatchStatus, { label: string; badge
       'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-900 dark:text-gray-400 dark:border-gray-800',
   },
 }
-
-export const PROGRAM_STAGES = [
-  {
-    step: '01',
-    title: 'Daftar dengan Akun Google',
-    detail: 'Masuk dengan akun Google dan lengkapi formulir onboarding peserta.',
-  },
-  {
-    step: '02',
-    title: 'Pelajari Materi di Modul',
-    detail: 'Pelajari materi fondasi secara terstruktur melalui modul yang telah disediakan.',
-  },
-  {
-    step: '03',
-    title: 'Tugas Mandiri & Fondasi (Minggu 1-4)',
-    detail:
-      'Latihan praktik cara kerja software, pemrograman, data & SQL, dan disiplin spesifikasi.',
-  },
-  {
-    step: '04',
-    title: 'Gerbang Minggu 4',
-    detail:
-      'Jelaskan aplikasi buatan sendiri selama 10 menit tanpa AI sebelum lanjut ke proyek tim.',
-  },
-  {
-    step: '05',
-    title: 'Proyek Tim & Verifikasi QA (Minggu 5-8)',
-    detail:
-      'Kolaborasi Solution Engineer (SA & Builder) bersama QA mengerjakan studi kasus nyata hingga deploy VPS.',
-  },
-  {
-    step: '06',
-    title: 'Asesmen Pemahaman & Praktik',
-    detail: 'Uji praktik mandiri dan wawancara terstruktur untuk menentukan kesiapan masuk proyek.',
-  },
-  {
-    step: '07',
-    title: 'Kesempatan Proyek Internal Pertama',
-    detail:
-      'Peserta yang lolos asesmen berkesempatan mengerjakan proyek internal pertama. Proyek dibayar apabila mendapat nilai QA baik dan dapat digunakan.',
-  },
-] as const
 
 export const CURRICULUM_WEEKS = {
   foundation: [

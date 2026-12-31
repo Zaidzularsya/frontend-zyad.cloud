@@ -1,7 +1,12 @@
 import type { BatchRoleScope, BatchTask, BatchTaskKind } from '../types'
 import { formatDateShortWib } from './format'
 
-export type TaskSubmissionDisplayStatus = 'not_submitted' | 'draft' | 'submitted' | 'graded'
+export type TaskSubmissionDisplayStatus =
+  | 'not_submitted'
+  | 'draft'
+  | 'submitted'
+  | 'revision_requested'
+  | 'graded'
 
 export interface DeliverableChip {
   text: string
@@ -47,6 +52,8 @@ export function splitDeliverableItems(raw: string): DeliverableChip[] {
   })
 }
 
+export const MAX_QA_ITEMS = 12
+
 export function splitQaCriteriaItems(raw: string): string[] {
   const cleaned = raw.trim()
   if (!cleaned) return []
@@ -61,7 +68,7 @@ export function splitQaCriteriaItems(raw: string): string[] {
     .filter(Boolean)
 
   if (byLines.length > 1) {
-    return byLines.slice(0, 6)
+    return byLines.slice(0, MAX_QA_ITEMS)
   }
 
   const single = byLines[0]
@@ -88,7 +95,7 @@ export function splitQaCriteriaItems(raw: string): string[] {
       out.push(sentence.replace(/\.$/, ''))
     }
   }
-  return out.length > 0 ? out.slice(0, 6) : [cleaned]
+  return out.length > 0 ? out.slice(0, MAX_QA_ITEMS) : [cleaned]
 }
 
 export function kindMeta(kind: BatchTaskKind) {
@@ -96,7 +103,7 @@ export function kindMeta(kind: BatchTaskKind) {
     return {
       label: 'Kuesioner',
       badgeClass:
-        'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200',
+        'border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',
     }
   }
   if (kind === 'project_requirement') {
@@ -134,6 +141,14 @@ export function statusMeta(status: TaskSubmissionDisplayStatus) {
       badgeClass:
         'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200',
       dotClass: 'bg-emerald-500',
+    }
+  }
+  if (status === 'revision_requested') {
+    return {
+      label: 'Perlu Revisi',
+      badgeClass:
+        'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200',
+      dotClass: 'bg-rose-500',
     }
   }
   if (status === 'draft') {
@@ -197,6 +212,7 @@ export function deadlineMeta(
 export function primaryCtaLabel(task: BatchTask, status: TaskSubmissionDisplayStatus): string {
   if (status === 'graded') return 'Lihat Penilaian'
   if (status === 'submitted') return 'Edit Pengumpulan'
+  if (status === 'revision_requested') return 'Perbaiki & Kirim Ulang'
   if (status === 'draft') return 'Lanjutkan Draf'
   return task.kind === 'questionnaire' ? 'Isi Kuesioner' : 'Kumpulkan Tugas'
 }

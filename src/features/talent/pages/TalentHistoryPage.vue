@@ -1,29 +1,16 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import {
-  ArrowRight,
-  Award,
-  CheckCircle2,
-  ClipboardCheck,
-  History,
-  Lock,
-  Radio,
-} from 'lucide-vue-next'
+import { ArrowRight, CheckCircle2, History, Lock } from 'lucide-vue-next'
 
 import { useToast } from '@/components/ui/toast'
 
+import BatchArchiveSummary from '../components/BatchArchiveSummary.vue'
 import { useTalentBatchContext, type TalentBatchEntry } from '../composables/useTalentBatchContext'
 import { formatDateShort, roleInterestLabel } from '../utils/format'
 
 const router = useRouter()
 const toast = useToast()
 const { entries, eligibleOpenBatch, masterProfile, selectBatch } = useTalentBatchContext()
-
-const IMPROVEMENT_CHECKLIST = [
-  'Tuntaskan seluruh modul fondasi dan verifikasi mandiri checklist QA sebelum tenggat tugas.',
-  'Sertakan dokumentasi arsitektur/query (Solution Engineer) atau skenario uji edge case reproduktif (QA).',
-  'Pertahankan kehadiran sesi live minimal 80% untuk diskusi review proyek internal bersama mentor.',
-] as const
 
 function startFullPageReenroll(batchId: string) {
   selectBatch(batchId)
@@ -52,14 +39,6 @@ function formatBatchPeriod(entry: TalentBatchEntry): string {
   if (start) return `Mulai ${start}`
   return 'Jadwal mengikuti pengumuman batch'
 }
-
-function mentorNote(entry: TalentBatchEntry): string {
-  const maybe = entry.application as (typeof entry.application & { admin_notes?: string }) | null
-  return (
-    maybe?.admin_notes?.trim() ||
-    'Fondasi pengerjaan tugas sudah cukup baik, namun perlu peningkatan konsistensi pada kelengkapan skenario uji QA dan dokumentasi deliverable agar hasil proyek siap digunakan.'
-  )
-}
 </script>
 
 <template>
@@ -78,7 +57,7 @@ function mentorNote(entry: TalentBatchEntry): string {
           </h1>
           <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
             Setiap periode bootcamp yang pernah Anda ikuti tersimpan permanen dalam mode baca-saja,
-            lengkap dengan catatan evaluasi mentor dan checklist perbaikan untuk periode berikutnya.
+            lengkap dengan nilai dan catatan mentor.
           </p>
         </div>
 
@@ -106,7 +85,7 @@ function mentorNote(entry: TalentBatchEntry): string {
           </h2>
           <p class="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
             Lanjutkan pendaftaran melalui halaman re-enrollment tanpa registrasi ulang. Profil
-            Master, dokumen KTP/CV, dan data rekening Anda dipakai ulang otomatis.
+            Master, dan dokumen KTP/CV Anda dipakai ulang otomatis.
           </p>
         </div>
         <button
@@ -182,7 +161,7 @@ function mentorNote(entry: TalentBatchEntry): string {
 
           <div class="flex shrink-0 flex-wrap items-center gap-2">
             <button
-              v-if="entry.isHistory"
+              v-if="entry.isHistory && entry.application"
               type="button"
               class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
               @click="openArchivedPeriod(entry)"
@@ -205,95 +184,10 @@ function mentorNote(entry: TalentBatchEntry): string {
 
         <!-- ARCHIVED / FAILED EVALUATION DETAILS -->
         <div v-if="entry.isHistory" class="mt-5 space-y-5">
-          <!-- Metrics Strip -->
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div
-              class="rounded-xl border border-slate-200/70 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/60"
-            >
-              <div
-                class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400"
-              >
-                <Award class="size-3.5 text-[#0A5378] dark:text-sky-300" aria-hidden="true" />
-                <span>Rata-rata Skor QA</span>
-              </div>
-              <p class="mt-1.5 text-xl font-bold text-slate-950 tabular-nums dark:text-white">
-                {{ entry.mode === 'history_failed' ? '68 / 100' : '86 / 100' }}
-              </p>
-              <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                Ambang kelayakan proyek ≥ 75
-              </p>
-            </div>
-
-            <div
-              class="rounded-xl border border-slate-200/70 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/60"
-            >
-              <div
-                class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400"
-              >
-                <Radio class="size-3.5 text-[#0D7A70]" aria-hidden="true" />
-                <span>Kehadiran Live</span>
-              </div>
-              <p class="mt-1.5 text-xl font-bold text-slate-950 tabular-nums dark:text-white">
-                {{ entry.mode === 'history_failed' ? '75%' : '90%' }}
-              </p>
-              <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                Target minimal ≥ 80%
-              </p>
-            </div>
-
-            <div
-              class="rounded-xl border border-slate-200/70 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/60"
-            >
-              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Status Arsip</p>
-              <p class="mt-1.5 text-base font-bold text-slate-950 dark:text-white">
-                {{ entry.badgeLabel }}
-              </p>
-              <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                Tersimpan permanen (read-only)
-              </p>
-            </div>
-          </div>
-
-          <!-- Mentor Evaluation & Concrete Improvement Checklist -->
-          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div
-              class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/50"
-            >
-              <p
-                class="text-xs font-bold tracking-wide text-slate-700 uppercase dark:text-slate-200"
-              >
-                Catatan Evaluasi Mentor
-              </p>
-              <p class="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                {{ mentorNote(entry) }}
-              </p>
-            </div>
-
-            <div
-              class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/50"
-            >
-              <p
-                class="text-xs font-bold tracking-wide text-[#0D7A70] uppercase dark:text-teal-300"
-              >
-                Checklist Perbaikan untuk Periode Berikutnya
-              </p>
-              <ul
-                class="mt-2.5 space-y-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300"
-              >
-                <li
-                  v-for="point in IMPROVEMENT_CHECKLIST"
-                  :key="point"
-                  class="flex items-start gap-2"
-                >
-                  <ClipboardCheck
-                    class="mt-0.5 size-3.5 shrink-0 text-[#0D7A70]"
-                    aria-hidden="true"
-                  />
-                  <span>{{ point }}</span>
-                </li>
-              </ul>
-            </div>
-          </div>
+          <BatchArchiveSummary v-if="entry.application" :batch-id="entry.batch.id" />
+          <p v-else class="text-sm text-slate-500 dark:text-slate-400">
+            Anda tidak terdaftar pada periode ini.
+          </p>
 
           <!-- Direct Link to Re-Enroll Using This Evaluation -->
           <div
@@ -301,17 +195,14 @@ function mentorNote(entry: TalentBatchEntry): string {
             class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200/70 bg-[#F0F9FF]/60 px-4 py-3 dark:border-sky-900/50 dark:bg-sky-950/30"
           >
             <p class="text-xs text-slate-700 dark:text-slate-200">
-              Siap menerapkan evaluasi ini pada <strong>{{ eligibleOpenBatch.shortLabel }}</strong
-              >?
+              Pendaftaran <strong>{{ eligibleOpenBatch.shortLabel }}</strong> sedang dibuka.
             </p>
             <button
               type="button"
               class="inline-flex items-center gap-1.5 text-xs font-bold text-[#0A5378] hover:underline dark:text-sky-300"
               @click="startFullPageReenroll(eligibleOpenBatch.batch.id)"
             >
-              <span
-                >Gunakan evaluasi ini untuk daftar Batch berikutnya tanpa registrasi ulang →</span
-              >
+              <span>Daftar tanpa registrasi ulang</span>
             </button>
           </div>
         </div>
@@ -324,8 +215,8 @@ function mentorNote(entry: TalentBatchEntry): string {
           <div class="flex items-center gap-2">
             <CheckCircle2 class="size-4 shrink-0 text-[#0D7A70]" aria-hidden="true" />
             <span>
-              Periode {{ entry.shortLabel }} sedang berjalan. Pantau progres 5 tahap melalui Status
-              &amp; Tahapan Seleksi.
+              Periode {{ entry.shortLabel }} sedang berjalan. Lihat posisi Anda di Status &amp;
+              Tahapan.
             </span>
           </div>
           <button

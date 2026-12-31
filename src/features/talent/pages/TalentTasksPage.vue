@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import {
+  AlertCircle,
   ArrowRight,
   Award,
   BookOpen,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-vue-next'
 
 import { useMyBatchContentQuery } from '../api/talent.queries'
+import AccessLockedCard from '../components/AccessLockedCard.vue'
 import { useTalentBatchContext } from '../composables/useTalentBatchContext'
 import type { BatchRoleScope, BatchTask, BatchTaskKind, TalentTaskSubmission } from '../types'
 import { formatDateShortWib, formatDateTime } from '../utils/format'
@@ -43,16 +45,21 @@ import {
 type SortOption = 'order' | 'deadline_asc' | 'weight_desc'
 
 const router = useRouter()
-const { selectedEntry, masterProfile, openReenroll, selectBatch } = useTalentBatchContext()
+const { contentBatchId, selectedEntry, masterProfile, openReenroll, selectBatch, access } =
+  useTalentBatchContext()
 
-const batchId = computed(() => selectedEntry.value?.batch.id ?? '')
-const batchContentQuery = useMyBatchContentQuery(() => batchId.value)
+const batchContentQuery = useMyBatchContentQuery(() => contentBatchId.value)
 
 const tasks = computed(() => batchContentQuery.data.value?.tasks ?? [])
 const submissions = computed(() => batchContentQuery.data.value?.submissions ?? [])
 
 const isLocked = computed(() => Boolean(selectedEntry.value?.isProgramLocked))
 const isReadOnlyHistory = computed(() => Boolean(selectedEntry.value?.isHistory))
+// Tugas yang pernah dikumpulkan tetap boleh dibaca, jadi kunci hanya bila memang tidak ada isinya.
+const lockedApplication = computed(() => {
+  const app = selectedEntry.value?.application
+  return app && access.value.task_phases.length === 0 && tasks.value.length === 0 ? app : null
+})
 
 // Map taskId -> TalentTaskSubmission
 const submissionByTaskId = computed(() => {
@@ -109,7 +116,7 @@ const kpiStats = computed(() => {
       unsubmittedCount += 1
     }
 
-    if ((st === 'not_submitted' || st === 'draft') && task.due_at) {
+    if (st !== 'submitted' && st !== 'graded' && task.due_at) {
       const dueMs = new Date(task.due_at).getTime()
       if (Number.isFinite(dueMs)) {
         if (!nearestDue) {
@@ -311,7 +318,7 @@ function handleEnroll() {
 
         <!-- Right Submission Progress Card -->
         <div
-          v-if="!isLocked"
+          v-if="!isLocked && !lockedApplication"
           class="min-w-0 rounded-2xl border border-sky-200/80 bg-white/95 p-4 shadow-xs sm:p-5 dark:border-slate-700/80 dark:bg-slate-900/85"
         >
           <div class="flex items-center justify-between gap-2">
@@ -399,6 +406,12 @@ function handleEnroll() {
       </button>
     </section>
 
+    <AccessLockedCard
+      v-else-if="lockedApplication && batchContentQuery.isSuccess.value"
+      title="Tugas terkunci"
+      :application="lockedApplication"
+    />
+
     <!-- =============================================================== -->
     <!-- MAIN WORKSPACE                                                  -->
     <!-- =============================================================== -->
@@ -406,7 +419,7 @@ function handleEnroll() {
       <!-- Read-only History Notice -->
       <div
         v-if="isReadOnlyHistory && selectedEntry"
-        class="rounded-2xl border border-rose-200 bg-rose-50/80 px-4 py-3 text-xs font-semibold text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200"
+        class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200"
       >
         Anda sedang membuka arsip {{ selectedEntry.shortLabel }} ({{ selectedEntry.badgeLabel }}).
         Riwayat tugas dan penilaian tetap dapat dilihat dalam mode baca saja.
@@ -649,6 +662,7 @@ function handleEnroll() {
                 <option value="not_submitted">Belum Dikumpulkan</option>
                 <option value="draft">Draf</option>
                 <option value="submitted">Terkumpul</option>
+                <option value="revision_requested">Perlu Revisi</option>
                 <option value="graded">Dinilai</option>
               </select>
 
@@ -801,7 +815,9 @@ function handleEnroll() {
                 ? 'border-emerald-200/90 dark:border-emerald-900/60'
                 : getTaskStatus(task.id) === 'draft'
                   ? 'border-amber-200/90 dark:border-amber-900/60'
-                  : 'border-gray-200 dark:border-gray-800'
+                  : getTaskStatus(task.id) === 'revision_requested'
+                    ? 'border-rose-300 dark:border-rose-900/60'
+                    : 'border-gray-200 dark:border-gray-800'
             "
           >
             <div class="space-y-4">
@@ -988,12 +1004,12 @@ function handleEnroll() {
               <!-- Questionnaire Preview Pill -->
               <div
                 v-if="task.kind === 'questionnaire' && task.questions.length > 0"
-                class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/50 px-3.5 py-2.5 text-xs dark:border-indigo-900/50 dark:bg-indigo-950/25"
+                class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3.5 py-2.5 text-xs dark:border-slate-900/50 dark:bg-slate-950/25"
               >
-                <span class="font-bold text-indigo-900 dark:text-indigo-200">
+                <span class="font-bold text-slate-900 dark:text-slate-200">
                   Formulir Kuesioner Terstruktur ({{ task.questions.length }} pertanyaan)
                 </span>
-                <span class="text-indigo-700 dark:text-indigo-300">
+                <span class="text-slate-700 dark:text-slate-300">
                   Dapat disimpan sebagai draf kapan saja
                 </span>
               </div>

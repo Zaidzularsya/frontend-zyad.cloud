@@ -12,7 +12,7 @@ import { roleInterestLabel } from '../utils/format'
 
 const router = useRouter()
 const auth = useAuthStore()
-const { selectedEntry, masterProfile, selectBatch } = useTalentBatchContext()
+const { selectedEntry, masterProfile, selectBatch, access } = useTalentBatchContext()
 
 const batchId = computed(() => selectedEntry.value?.batch.id ?? '')
 const batchContentQuery = useMyBatchContentQuery(() => batchId.value)
@@ -23,7 +23,7 @@ const officialAnnouncementCount = computed(
 )
 
 const isLocked = computed(() => Boolean(selectedEntry.value?.isProgramLocked))
-const isReadOnlyHistory = computed(() => Boolean(selectedEntry.value?.isHistory))
+const isReadOnly = computed(() => access.value.forum !== 'write')
 
 const currentUserName = computed(
   () =>
@@ -42,11 +42,12 @@ const errorMessage = computed(() =>
   batchContentQuery.isError.value ? 'Gagal memuat feed forum & pengumuman batch saat ini.' : '',
 )
 
-const readOnlyNotice = computed(() =>
-  selectedEntry.value
-    ? `Periode ${selectedEntry.value.shortLabel} dalam mode arsip baca-saja. Anda tetap dapat membaca diskusi dan menyalin referensi kode.`
-    : '',
-)
+const readOnlyNotice = computed(() => {
+  const label = selectedEntry.value?.badgeLabel
+  return access.value.forum === 'official'
+    ? `Status Anda ${label}. Yang tampil hanya pengumuman resmi. Forum diskusi terbuka untuk peserta yang diterima.`
+    : `Status Anda ${label}. Diskusi tetap bisa dibaca, tetapi tidak bisa ditambah.`
+})
 
 function handleEnroll() {
   if (!selectedEntry.value) return
@@ -126,7 +127,7 @@ function handleEnroll() {
       :current-user-id="auth.user?.id || ''"
       :current-user-name="currentUserName"
       :current-user-role="currentUserRole"
-      :is-read-only="isReadOnlyHistory"
+      :is-read-only="isReadOnly"
       :read-only-notice="readOnlyNotice"
       :loading="batchContentQuery.isLoading.value"
       :error-message="errorMessage"

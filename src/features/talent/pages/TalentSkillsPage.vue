@@ -6,7 +6,6 @@ import { ArrowRight, Check, Plus, Trash2, Wrench } from 'lucide-vue-next'
 import { useToast } from '@/components/ui/toast'
 import { useAuthStore } from '@/stores/auth.store'
 
-import { useTalentBatchContext } from '../composables/useTalentBatchContext'
 import {
   RECOMMENDED_ZYAD_STACK,
   type SkillCategory,
@@ -19,11 +18,10 @@ import {
 
 const auth = useAuthStore()
 const toast = useToast()
-const { masterProfile } = useTalentBatchContext()
 
 watch(
-  () => [auth.user?.id, masterProfile.value?.full_name] as const,
-  ([uid, name]) => ensureCareerStateLoaded(uid, name),
+  () => [auth.user?.id] as const,
+  ([uid]) => ensureCareerStateLoaded(uid),
   { immediate: true },
 )
 
@@ -92,7 +90,7 @@ function addSkillFromForm() {
   })
   persistCareerState(auth.user?.id)
   newSkill.name = ''
-  toast.success(`"${trimmed}" ditambahkan dan langsung tampil di Portofolio Talent.`)
+  toast.success(`"${trimmed}" ditambahkan.`)
 }
 
 function quickAddRecommended(rec: (typeof RECOMMENDED_ZYAD_STACK)[number]) {
@@ -117,14 +115,14 @@ function quickAddRecommended(rec: (typeof RECOMMENDED_ZYAD_STACK)[number]) {
       <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div class="min-w-0 space-y-1.5">
           <p class="text-xs font-bold tracking-wide text-[#0A5378] uppercase dark:text-sky-300">
-            Profil Talent Global · Lintas Batch
+            Profil Talent
           </p>
           <h1 class="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl dark:text-white">
             Keahlian &amp; Tools
           </h1>
           <p class="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-            Kelola matriks kompetensi Solution Engineer (SA &amp; Builder) dan QA (Quality
-            Assurance). Perubahan otomatis tersinkronisasi ke Portofolio Publik Anda.
+            Catat keahlian dan tools yang Anda kuasai. Daftar ini baru tersimpan di browser ini,
+            belum terkirim ke tim.
           </p>
         </div>
 
@@ -140,7 +138,7 @@ function quickAddRecommended(rec: (typeof RECOMMENDED_ZYAD_STACK)[number]) {
             :to="{ name: 'talent-portfolio' }"
             class="inline-flex items-center gap-1 text-[#0284C7] hover:underline dark:text-sky-300"
           >
-            <span>Lihat di Portofolio</span>
+            <span>Buka Portofolio</span>
             <ArrowRight class="size-3.5" aria-hidden="true" />
           </RouterLink>
         </div>

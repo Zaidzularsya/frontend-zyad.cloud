@@ -23,7 +23,9 @@ import type {
   SubmitTalentApplicationPayload,
   TalentDocument,
   TalentDocumentType,
+  ReviewSubmissionPayload,
   TalentTaskSubmission,
+  TaskResponses,
   UpdateMyTalentApplicationPayload,
   UpdateTalentBatchPayload,
   UpdateTalentStatusPayload,
@@ -33,11 +35,14 @@ import type {
   UpsertBatchSchedulePayload,
   UpsertBatchTaskPayload,
   UpsertMyTaskSubmissionPayload,
+  BulkTalentStatusPayload,
+  BulkTalentStatusResult,
 } from '../types'
 
 function buildMaterialFormData(input: UpsertBatchMaterialForm): FormData {
   const fd = new FormData()
   fd.append('week_label', input.week_label)
+  fd.append('phase', input.phase)
   fd.append('title', input.title)
   fd.append('description', input.description)
   fd.append('role_scope', input.role_scope)
@@ -291,6 +296,32 @@ export const talentApi = {
     await http.delete(`/platform/talent/tasks/${encodeURIComponent(taskId)}`)
   },
 
+  async getTaskResponses(taskId: string): Promise<TaskResponses> {
+    const { data } = await http.get<ApiEnvelope<TaskResponses>>(
+      `/platform/talent/tasks/${encodeURIComponent(taskId)}/responses`,
+    )
+    return data.data
+  },
+
+  async exportTaskResponsesCsv(taskId: string): Promise<Blob> {
+    const response = await http.get<Blob>(
+      `/platform/talent/tasks/${encodeURIComponent(taskId)}/responses/export.csv`,
+      { responseType: 'blob' },
+    )
+    return response.data
+  },
+
+  async reviewSubmission(
+    submissionId: string,
+    payload: ReviewSubmissionPayload,
+  ): Promise<TalentTaskSubmission> {
+    const { data } = await http.patch<ApiEnvelope<TalentTaskSubmission>>(
+      `/platform/talent/submissions/${encodeURIComponent(submissionId)}/review`,
+      payload,
+    )
+    return data.data
+  },
+
   async createAdminBatchAnnouncement(
     batchId: string,
     payload: UpsertBatchAnnouncementPayload,
@@ -418,6 +449,16 @@ export const talentApi = {
   ): Promise<UpdateTalentStatusResult> {
     const { data } = await http.patch<ApiEnvelope<UpdateTalentStatusResult>>(
       `/platform/talent/applications/${encodeURIComponent(id)}/status`,
+      payload,
+    )
+    return data.data
+  },
+
+  async bulkUpdateApplicationStatus(
+    payload: BulkTalentStatusPayload,
+  ): Promise<BulkTalentStatusResult> {
+    const { data } = await http.post<ApiEnvelope<BulkTalentStatusResult>>(
+      '/platform/talent/applications/bulk-status',
       payload,
     )
     return data.data

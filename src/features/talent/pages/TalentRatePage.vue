@@ -347,8 +347,8 @@ async function saveRate() {
             <li class="flex items-start gap-2">
               <CheckCircle2 class="mt-0.5 size-3.5 shrink-0 text-[#0D7A70]" aria-hidden="true" />
               <span
-                >Nominal dan lingkup kerja selalu disepakati secara transparan dalam dokumen SPK
-                digital sebelum proyek dimulai.</span
+                >Angka ini adalah harapan Anda, bukan nilai kontrak. Nominal disepakati terpisah
+                sebelum proyek dimulai.</span
               >
             </li>
           </ul>

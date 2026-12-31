@@ -181,13 +181,28 @@ const visibleGroups = computed(() => {
 
 function isTalentItemLocked(item: MenuItem): boolean {
   if (!isTalentMode.value || !item.batchScoped) return false
-  // Status Pendaftaran stays unlocked so talent always sees the conditional Onboarding Jumbotron or enrollment summary.
+  // Status & Tahapan stays unlocked so talent always sees the conditional Onboarding Jumbotron or enrollment summary.
   if (item.route === 'talent-status') return false
-  return talentBatch.isProgramLocked.value
+  if (talentBatch.isProgramLocked.value) return true
+  return isTalentStatusLocked(item)
+}
+
+// Terdaftar tetapi bagian ini belum terbuka untuk statusnya. Halamannya tetap bisa dibuka untuk
+// membaca alasannya, dan riwayat batch tetap memakai label Arsip.
+function isTalentStatusLocked(item: MenuItem): boolean {
+  const entry = talentBatch.selectedEntry.value
+  if (!entry?.application || entry.isHistory) return false
+  const { material_phases, task_phases } = talentBatch.access.value
+  if (item.route === 'talent-curriculum') return material_phases.length === 0
+  if (item.route === 'talent-tasks') return task_phases.length === 0
+  return false
 }
 
 function talentLockTooltip(item: MenuItem): string | undefined {
   if (!isTalentItemLocked(item)) return undefined
+  if (!talentBatch.isProgramLocked.value) {
+    return `Belum terbuka untuk status ${talentBatch.selectedEntry.value?.badgeLabel}`
+  }
   const label = talentBatch.selectedEntry.value?.shortLabel || 'Batch Baru'
   return `Enroll ${label} untuk membuka akses`
 }
@@ -516,7 +531,7 @@ function closeMobileSidebar() {
         </button>
       </template>
       <div v-else-if="isTalentMode" class="space-y-3">
-        <!-- Mini Progress Widget for Active/Enrolled Batch -->
+        <!-- Batch yang sedang diikuti -->
         <div
           v-if="
             talentBatch.selectedEntry.value &&
@@ -525,21 +540,10 @@ function closeMobileSidebar() {
           "
           class="rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 to-teal-50/70 p-3.5 text-xs dark:border-sky-900/60 dark:from-sky-950/40 dark:to-teal-950/30"
         >
-          <div class="flex items-center justify-between gap-2">
-            <p class="truncate font-bold text-[#0B1F3A] dark:text-white">
-              {{ talentBatch.selectedEntry.value.shortLabel }}
-            </p>
-            <span class="font-extrabold tabular-nums text-[#0369A1] dark:text-sky-300">
-              {{ talentBatch.activeBatchProgressPercent.value }}%
-            </span>
-          </div>
-          <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sky-200/70 dark:bg-sky-900">
-            <div
-              class="h-full rounded-full bg-gradient-to-r from-[#0369A1] to-[#0F766E] transition-all"
-              :style="{ width: `${talentBatch.activeBatchProgressPercent.value}%` }"
-            />
-          </div>
-          <p class="mt-2 text-[11px] font-medium text-gray-600 dark:text-gray-300">
+          <p class="truncate font-bold text-[#0B1F3A] dark:text-white">
+            {{ talentBatch.selectedEntry.value.shortLabel }}
+          </p>
+          <p class="mt-1 text-[11px] font-medium text-gray-600 dark:text-gray-300">
             Status: {{ talentBatch.selectedEntry.value.badgeLabel }}
           </p>
         </div>

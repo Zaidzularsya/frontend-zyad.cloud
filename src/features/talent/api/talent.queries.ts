@@ -15,8 +15,10 @@ import type {
   UpsertBatchAnnouncementPayload,
   UpsertBatchMaterialForm,
   UpsertBatchSchedulePayload,
+  ReviewSubmissionPayload,
   UpsertBatchTaskPayload,
   UpsertMyTaskSubmissionPayload,
+  BulkTalentStatusPayload,
 } from '../types'
 
 export const talentKeys = {
@@ -28,6 +30,7 @@ export const talentKeys = {
   adminBatches: () => [...talentKeys.all, 'admin', 'batches'] as const,
   adminBatchControl: (batchId: string) =>
     [...talentKeys.all, 'admin', 'batch-control', batchId] as const,
+  taskResponses: (taskId: string) => ['talent', 'admin', 'task-responses', taskId] as const,
   adminApplications: (params: AdminTalentFilterParams) =>
     [...talentKeys.all, 'admin', 'applications', params] as const,
   adminApplicationDetail: (id: string) => [...talentKeys.all, 'admin', 'application', id] as const,
@@ -304,6 +307,7 @@ export function useUpdateAdminBatchTaskMutation() {
       payload: UpsertBatchTaskPayload
     }) => talentApi.updateAdminBatchTask(taskId, payload),
     onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.taskResponses(vars.taskId) })
       void qc.invalidateQueries({ queryKey: talentKeys.adminBatchControl(vars.batchId) })
     },
   })
@@ -317,6 +321,34 @@ export function useDeleteAdminBatchTaskMutation() {
     onSuccess: (_res, vars) => {
       void qc.invalidateQueries({ queryKey: talentKeys.adminBatchControl(vars.batchId) })
       void qc.invalidateQueries({ queryKey: talentKeys.adminBatches() })
+    },
+  })
+}
+
+export function useTaskResponsesQuery(taskId: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => talentKeys.taskResponses(toValue(taskId))),
+    queryFn: () => talentApi.getTaskResponses(toValue(taskId)),
+    enabled: computed(() => Boolean(toValue(taskId))),
+  })
+}
+
+export function useReviewSubmissionMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      submissionId,
+      payload,
+    }: {
+      batchId: string
+      taskId: string
+      submissionId: string
+      payload: ReviewSubmissionPayload
+    }) => talentApi.reviewSubmission(submissionId, payload),
+    // Juga saat gagal: 409 berarti peserta baru mengirim versi lain.
+    onSettled: (_res, _err, vars) => {
+      void qc.invalidateQueries({ queryKey: talentKeys.taskResponses(vars.taskId) })
+      void qc.invalidateQueries({ queryKey: talentKeys.adminBatchControl(vars.batchId) })
     },
   })
 }
@@ -512,6 +544,17 @@ export function useUpdateTalentStatusMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateTalentStatusPayload }) =>
       talentApi.updateApplicationStatus(id, payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: [...talentKeys.all, 'admin'] })
+    },
+  })
+}
+
+export function useBulkTalentStatusMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: BulkTalentStatusPayload) =>
+      talentApi.bulkUpdateApplicationStatus(payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: [...talentKeys.all, 'admin'] })
     },

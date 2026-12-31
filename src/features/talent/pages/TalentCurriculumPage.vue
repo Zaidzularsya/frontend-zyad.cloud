@@ -29,6 +29,7 @@ import { useAuthStore } from '@/stores/auth.store'
 
 import { talentApi } from '../api/talent.api'
 import { useMyBatchContentQuery } from '../api/talent.queries'
+import AccessLockedCard from '../components/AccessLockedCard.vue'
 import { useTalentBatchContext } from '../composables/useTalentBatchContext'
 import type { BatchMaterial, BatchRoleScope } from '../types'
 import { formatDateShort } from '../utils/format'
@@ -45,17 +46,27 @@ interface WeekGroup {
 const router = useRouter()
 const auth = useAuthStore()
 const toast = useToast()
-const { selectedEntry, masterProfile, openReenroll, selectBatch } = useTalentBatchContext()
+const { contentBatchId, selectedEntry, masterProfile, openReenroll, selectBatch, access } =
+  useTalentBatchContext()
 
 const batchId = computed(() => selectedEntry.value?.batch.id ?? '')
-const batchContentQuery = useMyBatchContentQuery(() => batchId.value)
+const batchContentQuery = useMyBatchContentQuery(() => contentBatchId.value)
 
 const materials = computed(() => batchContentQuery.data.value?.materials ?? [])
 const tasks = computed(() => batchContentQuery.data.value?.tasks ?? [])
-const announcements = computed(() => batchContentQuery.data.value?.announcements ?? [])
+// The feed also carries peer posts; only official ones belong here.
+const announcements = computed(() =>
+  (batchContentQuery.data.value?.announcements ?? []).filter(
+    (a) => !a.category || a.category === 'pengumuman',
+  ),
+)
 
 const isLocked = computed(() => Boolean(selectedEntry.value?.isProgramLocked))
 const isReadOnlyHistory = computed(() => Boolean(selectedEntry.value?.isHistory))
+const lockedApplication = computed(() => {
+  const app = selectedEntry.value?.application
+  return app && access.value.material_phases.length === 0 ? app : null
+})
 
 // =========================================================================
 // LOCAL STUDY PROGRESS (persisted per user + batch)
@@ -517,7 +528,7 @@ function handleEnroll() {
 
         <!-- Right Progress Card (Focal Action) -->
         <div
-          v-if="!isLocked"
+          v-if="!isLocked && !lockedApplication"
           class="min-w-0 rounded-2xl border border-sky-200/80 bg-white/95 p-4 shadow-xs sm:p-5 dark:border-slate-700/80 dark:bg-slate-900/85"
         >
           <div class="flex items-center justify-between gap-2">
@@ -600,6 +611,12 @@ function handleEnroll() {
       </button>
     </section>
 
+    <AccessLockedCard
+      v-else-if="lockedApplication"
+      title="Materi terkunci"
+      :application="lockedApplication"
+    />
+
     <!-- =============================================================== -->
     <!-- MAIN CURRICULUM WORKSPACE                                       -->
     <!-- =============================================================== -->
@@ -607,7 +624,7 @@ function handleEnroll() {
       <!-- Read-only History Notice -->
       <div
         v-if="isReadOnlyHistory && selectedEntry"
-        class="rounded-2xl border border-rose-200 bg-rose-50/80 px-4 py-3 text-xs font-semibold text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200"
+        class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200"
       >
         Anda sedang membuka arsip {{ selectedEntry.shortLabel }} ({{ selectedEntry.badgeLabel }}).
         Materi tetap dapat dibaca atau diunduh sebagai referensi, namun penandaan progres tidak

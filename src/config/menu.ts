@@ -671,11 +671,11 @@ export const talentMenuGroups: MenuGroup[] = [
     label: 'Program Bootcamp',
     items: [
       {
-        label: 'Status Pendaftaran',
+        label: 'Status & Tahapan',
         route: 'talent-status',
         icon: CheckCircle2,
         batchScoped: true,
-        description: 'Peta tahapan bootcamp, onboarding kondisional, materi, dan tugas.',
+        description: 'Status Anda, tahapan program, dan kelengkapan yang belum selesai.',
       },
       {
         label: 'Kurikulum & Materi',
@@ -703,7 +703,7 @@ export const talentMenuGroups: MenuGroup[] = [
         route: 'talent-attendance',
         icon: CheckSquare,
         batchScoped: true,
-        description: 'Rekap kehadiran sesi live dan progres modul mingguan.',
+        description: 'Rekap kehadiran sesi live.',
       },
       {
         label: 'Forum & Pengumuman',
@@ -716,7 +716,7 @@ export const talentMenuGroups: MenuGroup[] = [
         label: 'Riwayat & Evaluasi Batch',
         route: 'talent-history',
         icon: History,
-        description: 'Arsip batch sebelumnya, catatan evaluasi, dan checklist perbaikan.',
+        description: 'Arsip batch sebelumnya, nilai, dan catatan mentor.',
       },
       {
         label: 'Daftar Batch Berikutnya',
@@ -733,7 +733,7 @@ export const talentMenuGroups: MenuGroup[] = [
         label: 'Portofolio Talent',
         route: 'talent-portfolio',
         icon: FolderKanban,
-        description: 'Kumpulan studi kasus dan artefak proyek lulus QA.',
+        description: 'Tautan portofolio dan catatan karya Anda.',
       },
       {
         label: 'Proyek Tersedia',
@@ -780,7 +780,7 @@ export const talentMenuGroups: MenuGroup[] = [
         label: 'Rekening & Pembayaran',
         route: 'talent-payout',
         icon: CreditCard,
-        description: 'Rekening pencairan proyek freelance lulus QA.',
+        description: 'Rekening tujuan dan riwayat pembayaran proyek.',
       },
     ],
   },
